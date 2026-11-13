@@ -1,0 +1,18 @@
+# Raw scanned sources (large binary files)
+Dictionary/Source/*.zip
+Dictionary/Source/extracted/
+
+# Intermediate OCR work files
+Dictionary/.work/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
