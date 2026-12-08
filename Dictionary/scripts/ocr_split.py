@@ -17,6 +17,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image
 
+# These are our own high-resolution scans, not untrusted uploads, so the
+# default decompression-bomb guard would wrongly reject some large pages.
+Image.MAX_IMAGE_PIXELS = None
+
 TESS_PSM = "4"
 TESS_LANG = "eng"
 

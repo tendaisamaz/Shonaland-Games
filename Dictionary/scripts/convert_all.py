@@ -10,6 +10,7 @@ matches an existing batch dir, that dir is reused.
 """
 import csv
 import os
+import re
 import subprocess
 import sys
 
@@ -17,8 +18,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ocr_split import render, split_page, ocr, find_gutter
 from parse_entries import process as parse_process
 
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+CACHE_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".work", "ocr_cache"))
+ENTRY_CSV_NAME = "shona_dictionary_entries.csv"
+PROVERB_CSV_NAME = "shona_proverbs_tsumo.csv"
+
 FIELDS = ["headword", "part_of_speech", "definition", "example",
-          "dialect", "notes", "source_page"]
+          "dialect", "notes", "flag", "source_page"]
 
 
 def write_rows(out_csv, rows, write_header):
@@ -30,16 +36,46 @@ def write_rows(out_csv, rows, write_header):
         w.writerows(rows)
 
 
+def page_no(path):
+    m = re.search(r"-(\d+)\.jpg$", os.path.basename(path))
+    return int(m.group(1)) if m else None
+
+
 def convert_one(pdf, label, start, end, work_dir):
     os.makedirs(work_dir, exist_ok=True)
     base = os.path.splitext(os.path.basename(pdf))[0]
-    # Render only if the page images are not already present.
-    imgs = []
-    for f in sorted(os.listdir(work_dir)):
-        if f.startswith(base + "-") and f.endswith(".jpg"):
-            imgs.append(os.path.join(work_dir, f))
-    if not imgs:
-        imgs = render(pdf, start, end, work_dir)
+    # Render only the requested page range if not already present.  The
+    # range is re-applied after render so a single PDF can be processed in
+    # incremental batches without re-parsing pages from earlier batches.
+    def existing_pages():
+        pages = set()
+        for f in os.listdir(work_dir):
+            if f.startswith(base + "-") and f.endswith(".jpg"):
+                p = page_no(os.path.join(work_dir, f))
+                if p is not None and start <= p <= end:
+                    pages.add(p)
+        return pages
+
+    # Render only the pages in [start, end] that are missing, so partial
+    # caches (e.g. a previously OCR'd page 1-2) don't suppress rendering of
+    # the rest of the range.
+    missing = sorted(set(range(start, end + 1)) - existing_pages())
+    if missing:
+        # Render contiguous runs of missing pages individually so that
+        # already-cached pages are left untouched.
+        run_start = missing[0]
+        prev = missing[0]
+        for p in missing[1:] + [None]:
+            if p is None or p != prev + 1:
+                render(pdf, run_start, prev, work_dir)
+                run_start = p
+            prev = p
+    imgs = sorted(
+        os.path.join(work_dir, f) for f in os.listdir(work_dir)
+        if f.startswith(base + "-") and f.endswith(".jpg")
+        and page_no(os.path.join(work_dir, f)) is not None
+        and start <= page_no(os.path.join(work_dir, f)) <= end
+    )
 
     gutter_frac = None
     from PIL import Image
@@ -65,25 +101,43 @@ def convert_one(pdf, label, start, end, work_dir):
     if tasks:
         with ThreadPoolExecutor(max_workers=3) as ex:
             list(ex.map(lambda t: ocr(t[0], t[1]), tasks))
-    return parse_process(work_dir, label, None)
+    # Match OCR files by the PDF filename stem (not the spec label), so
+    # labels like "D55 Tsumo" resolve to their "<stem>_NN_L.tsv" cache files.
+    return parse_process(work_dir, base, (start, end))
 
 
 def main():
-    out_csv = sys.argv[1]
+    out_dir = sys.argv[1]
     specs = sys.argv[2:]
-    write_header = True
-    total = 0
+    os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    entry_csv = os.path.join(out_dir, ENTRY_CSV_NAME)
+    proverb_csv = os.path.join(out_dir, PROVERB_CSV_NAME)
+    write_entry_header = not os.path.exists(entry_csv)
+    write_proverb_header = not os.path.exists(proverb_csv)
+    total = total_proverbs = 0
     for spec in specs:
         label, pdf, start, end = spec.split(":")
         start, end = int(start), int(end)
-        work_dir = os.path.join(os.path.dirname(out_csv), f".work_{label}")
         print(f"processing {label}:{start}-{end}", flush=True)
-        rows = convert_one(pdf, label, start, end, work_dir)
-        write_rows(out_csv, rows, write_header)
-        write_header = False
-        total += len(rows)
-        print(f"  {label} -> {len(rows)} entries", flush=True)
-    print(f"TOTAL {total} entries -> {out_csv}")
+        rows = convert_one(pdf, label, start, end, CACHE_DIR)
+        entries = [r for r in rows if r.get("entry_type") != "proverb"]
+        proverbs = [r for r in rows if r.get("entry_type") == "proverb"]
+        for r in entries:
+            r.pop("entry_type", None)
+        for r in proverbs:
+            r.pop("entry_type", None)
+        if entries:
+            write_rows(entry_csv, entries, write_entry_header)
+            write_entry_header = False
+        if proverbs:
+            write_rows(proverb_csv, proverbs, write_proverb_header)
+            write_proverb_header = False
+        total += len(entries)
+        total_proverbs += len(proverbs)
+        print(f"  {label} -> {len(entries)} entries, {len(proverbs)} proverbs",
+              flush=True)
+    print(f"TOTAL {total} entries, {total_proverbs} proverbs")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
 # Raw scanned sources (large binary files)
-Dictionary/Source/*.zip
-Dictionary/Source/extracted/
+Dictionary/Source/
+
+# Pre-migration backups of the entries CSV
+Dictionary/Processed/shona_dictionary_entries.backup_*.csv
 
 # Intermediate OCR work files
 Dictionary/.work/

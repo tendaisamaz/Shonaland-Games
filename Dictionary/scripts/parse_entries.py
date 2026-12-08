@@ -17,7 +17,9 @@ from collections import defaultdict
 
 POS_RE = (
     r"[zZ]+\s+[0-9A-Za-z]+(?:[>/][0-9A-Za-z]+)*"
-    r"|kanu|itik|it|bvunz|ny|VS|V|dc|tik"
+    r"|kanu|itik|it|bvunz|ny|VS|vs|V|dc|pr|rp|rk|ts|kr|dimik"
+    r"|ndor|saz|bat|isw|vak|vakis|mwene|rebes|manje|nzv|vm|mw|om|vp|rm|rn"
+    r"|nhanha|nyadzo|tuko|rupawo|wand|vereng"
 )
 
 ENTRY_START = re.compile(
@@ -35,6 +37,53 @@ XREF_RE = re.compile(
     r"\b(ONA|oNA|ona|FAN|TAR)\s+([A-Za-z’'\-–—=]+(?:\s+[A-Za-z’'\-–—=]+)*?)\s*\d*\s*[ab]?[.,]?",
     re.IGNORECASE,
 )
+
+# Characters that never occur in Shona dictionary text: their presence means
+# the OCR produced garbage (accented Latin, currency/math/typographic symbols).
+GARBLED_CHARS = set(
+    "éèêëáàâäíìîïóòôöúùûüãñõç"
+    "€©®™¥§¶¢¤µ²³½¾…→←↔"
+)
+
+# Stray punctuation that signals an OCR artifact in a definition line.
+GARBLED_PAT = re.compile(r"[{|}~^@#&*]")
+
+# A digit sandwiched between letters ("é4vemagetsi", "a4ra") is a misread.
+DIGIT_IN_WORD = re.compile(r"[A-Za-z]\d[A-Za-z]")
+
+# Valid noun-class marker, e.g. 1a, 5>6, 9>10/6, 2b, 17a, 5/9>10.
+CLASS_RE = re.compile(r"^[0-9]{1,2}[ab]?(?:[>/][0-9]{1,2}[ab]?)*$")
+
+# Tesseract word confidence below this is treated as uncertain.
+CONF_LOW = 60
+
+PROVERB_POS = {"ts", "kr"}
+
+
+def min_conf(words):
+    vals = []
+    for w in words:
+        try:
+            c = int(w.get("conf", ""))
+            if c >= 0:
+                vals.append(c)
+        except (TypeError, ValueError):
+            pass
+    return min(vals) if vals else 100
+
+
+def flag_reasons(text, conf):
+    """Return a set of OCR-uncertainty reasons for one line of text."""
+    reasons = set()
+    if conf is not None and conf < CONF_LOW:
+        reasons.add("low_confidence")
+    for ch in text:
+        if ch in GARBLED_CHARS:
+            reasons.add("garbled")
+            break
+    if GARBLED_PAT.search(text) or DIGIT_IN_WORD.search(text):
+        reasons.add("garbled")
+    return reasons
 
 
 def normalize_brackets(text):
@@ -79,6 +128,7 @@ def lines_of(tsv_path):
             "top": int(ws[0]["top"]),
             "text": " ".join(w["text"] for w in
                              sorted(groups[key], key=lambda r: int(r["left"]))),
+            "conf": min_conf(ws),
         })
     # Join hyphen-wrapped lines before entry detection so that headwords and
     # variants split across two OCR lines are reconstructed as one unit.  Only
@@ -92,12 +142,14 @@ def lines_of(tsv_path):
     while i < len(raw):
         line = raw[i]
         text = line["text"]
+        conf = line["conf"]
         while (text.rstrip().endswith("-") and i + 1 < len(raw)
                and adjacent(raw[i], raw[i + 1])):
             i += 1
             text = text.rstrip()[:-1] + raw[i]["text"]
+            conf = min(conf, raw[i]["conf"])
         merged.append({"left": line["left"], "top": line["top"],
-                       "text": normalize_brackets(text)})
+                       "text": normalize_brackets(text), "conf": conf})
         i += 1
     # Second pass: join a line with an unclosed `[` to the next line when the
     # next line opens with a token ending in `]` (a variant tail split across
@@ -108,13 +160,15 @@ def lines_of(tsv_path):
     while i < len(merged):
         line = merged[i]
         text = line["text"]
+        conf = line["conf"]
         while (text.count("[") > text.count("]") and i + 1 < len(merged)
                and adjacent(merged[i], merged[i + 1])
                and re.match(r"^\S*\]", merged[i + 1]["text"])):
             i += 1
             text = text + " " + merged[i]["text"]
+            conf = min(conf, merged[i]["conf"])
         final.append({"left": line["left"], "top": line["top"],
-                      "text": normalize_brackets(text)})
+                      "text": normalize_brackets(text), "conf": conf})
         i += 1
     return final
 
@@ -132,6 +186,11 @@ def column_tsv_pairs(batch_dir, label):
         m = re.search(r"_(\d+)_([LR])$", stem)
         return (int(m.group(1)), 0 if m.group(2) == "L" else 1)
     return [p[0] for p in sorted(pairs, key=key)]
+
+
+def _page_of(base):
+    m = re.search(r"_(\d+)_[LR]$", base)
+    return int(m.group(1)) if m else None
 
 
 def parse_start(line):
@@ -204,13 +263,15 @@ ABBREV = {
     "kr": "pithy saying",
     "ts": "proverb",
     "rp": "demonstrative (near)",
-    "tk": "demonstrative (far)",
+    "rk": "demonstrative (far)",
     "vs": "prefix",
     "vp": "infix",
     "ndor": "copulative",
     "saz": "pronoun",
     "rm": "subject concord",
-    "m": "tense sign",
+    "rn": "tense sign",
+    "nan": "selector",
+    "nan'": "selector",
     "v": "letter/vowel",
     "a": "letter",
     "bat": "combining form",
@@ -228,6 +289,12 @@ ABBREV = {
     "rupawo": "trademark",
     "wand": "quantitative",
     "vereng": "enumerative",
+    "mw": "defective verb",
+    "mwene": "possessive",
+    "rebes": "extension",
+    "vak": "morpheme",
+    "vakis": "formative",
+    "vm": "vowel",
 }
 
 
@@ -264,15 +331,24 @@ def extract_xrefs(text):
 
 
 def process(batch_dir, label, page_range):
-    """Return list of entry dicts in reading order."""
+    """Return list of entry dicts in reading order.
+
+    When page_range is (start, end), only pages in that range are parsed so
+    a single PDF can be processed in incremental batches.
+    """
     bases = column_tsv_pairs(batch_dir, label)
+    if page_range:
+        lo, hi = page_range
+        bases = [b for b in bases
+                 if _page_of(b) is not None and lo <= _page_of(b) <= hi]
     entries = []
     current = None  # open entry (carried across columns/pages)
 
     for base in bases:
         lines = lines_of(base + ".tsv")
         for ln in lines:
-            left, top, text = ln["left"], ln["top"], ln["text"]
+            left, top, text, conf = (ln["left"], ln["top"], ln["text"],
+                                     ln.get("conf", 100))
             parsed = parse_start(text)
             if parsed:
                 if current:
@@ -284,6 +360,7 @@ def process(batch_dir, label, page_range):
                     "variant": parsed["variant"],
                     "body": [parsed["body"]],
                     "page": None,
+                    "flags": flag_reasons(text, conf),
                 }
                 # Determine page number from the tsv stem.
                 m = re.search(r"_(\d+)_[LR]$", os.path.basename(base))
@@ -300,6 +377,7 @@ def process(batch_dir, label, page_range):
                 continue
             if current is not None:
                 current["body"].append(text)
+                current["flags"] |= flag_reasons(text, conf)
     if current:
         entries.append(current)
 
@@ -310,6 +388,12 @@ def process(batch_dir, label, page_range):
         # Strip cross-reference tail markers from the definition body.
         definition = XREF_RE.sub("", body)
         definition = re.sub(r"\s{2,}", " ", definition).strip()
+        flags = set(e["flags"])
+        pos_key = e["pos"].strip().rstrip(".").lower()
+        if pos_key.startswith("z"):
+            cls = re.sub(r"^[zZ]+", "", e["pos"].strip()).strip()
+            if cls and not CLASS_RE.match(cls):
+                flags.add("garbled_class")
         notes = []
         notes.append(f"pos: {e['pos']}")
         if e["variant"]:
@@ -325,6 +409,8 @@ def process(batch_dir, label, page_range):
             "example": "",
             "dialect": "",
             "notes": "; ".join(notes),
+            "flag": "; ".join(sorted(flags)),
+            "entry_type": ("proverb" if pos_key in PROVERB_POS else "entry"),
             "source_page": f"{label} p.{e['page']}" if e["page"] else label,
         })
     return rows

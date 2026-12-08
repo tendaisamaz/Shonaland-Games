@@ -421,3 +421,859 @@ chirimo / chando.
 ### Cherechedzo (Note)
 1. Words with the same meaning are shown with a horizontal stroke like this: **-**
 2. The same word with different pronunciations is shown in square brackets: **[ ]**
+
+---
+
+### Mhendero 7: Madzishe nemitupo nezvidao zvavo (Chiefs, Totems and Praise Names by District)
+
+> Transcribed from "D58 Additional Info.pdf" (pages 4–10). The 4-column layout
+> (Dunhu | Mambo/ishe | Mutupo | Chidao) is noisy in the scan and some cells are
+> blank in the original; spot-check against the scan before use.
+
+#### Mashonaland West
+
+| Dunhu | Mambo/ishe | Mutupo | Chidao |
+|---|---|---|---|
+| Chegutu | Chivero | Shava | Mwendamberi |
+| Nherera | | Shava | Vhuramai |
+| Nyamweda | | Shava | Zuruvi |
+| Mashayamombe | | Shava | Mbuya Chikonamombe |
+| Rwizi | | Shava | Mazarura |
+| Ngezi | | Shava | Mupamombe |
+| Kariba | Msampakaruma | Soko | Vhudzijena |
+| Mola | | Nzou | Samanyanga |
+| Negande | | Shava | Mhofu |
+| Nebiri | | Soko | Chirongo Wafawanaka |
+| Kadoma | Benhura | Tembo | Wakapiwa / Dhuve / Chiota |
+| Nyika | | Tembo | Simboti / Mudyanevana |
+| Whozheri | | Nyati | Chirombowe |
+| Neuso | | Shava | Museyamwa |
+| Murambwa | | Moyo | Moyondizvo |
+
+#### Mashonaland Central
+
+| Dunhu | Mambo/ishe | Mutupo | Chidao |
+|---|---|---|---|
+| Bindura | Masembura | Moyo | Muzukuru |
+| Musana | | Gumbo | Mukuvapasi |
+| Centenary | Hwata / Kasekete | | |
+| Chiweshe | | Nzou | Samanyanga |
+| Guruve | Bepura | Shumba | Mhazipwere |
+| Chapoto | | Shiri | Marunga |
+| Chisunga | | Nzou | Samanyanga |
+| Chitsungo | | Nzou | Samanyanga |
+| Chipuriro | | Soko | Wafawanaka |
+| Matsiwo | | Nzou | Samanyanga |
+| Chiweshe | | Shava | Mutenhesanwa |
+| Makope | | Shumba | Nechinanga |
+| Negomo | | Moyo | Nematombo |
+| Mt. Darwin | Chiswiti / Dotito / Kandeya / Matope / Nembire / Rushinga / Makuni / Nyakusengwa / Rusambo | | |
+| Shamva | Bushu | Tembo | Mubaiwa |
+| Madziwa | | Soko | Murehwa |
+| Mutumba | | Tembo | Mazvimbakupa |
+| Nyamaropa | | Moyo | Nematombo |
+
+#### Mashonaland East
+
+| Dunhu | Mambo/ishe | Mutupo | Chidao |
+|---|---|---|---|
+| Mutoko | Mutoko | Shumba | Nyamuzihwa |
+| Chimoyo | | Soko | Mbire |
+| Charewa | | Shumba | Nyamuzihwa |
+| Goromonzi | Chikwaka | Nzou | Matemai |
+| Rusike | | Moyo | Wadyegora |
+| Chinamhora | | Soko | Murehwa |
+| Hwedza | Svosve | Soko | Mbire / Jena |
+| Ruzane | | Moyo | Moyondizvo |
+| Uzumba-Maramba-Pfungwe | Nyajina / Chirinda / Chitsungo | | |
+| Seke | Seke | Shava | Vhuramavi |
+| Murewa | Mangwende | Moyo | Muzukuru |
+| Marondera | Chihota | Tembo | Mazvimbakupa |
+| Nenguwo | | Shumba | Nyamuzihwa |
+| Mudzimurema | | Soko | Kumene |
+| Nyandoro | Nhari | | Unendoro |
+| Samuriwo | | Moyo | Chirandu |
+| Chikomba | Neshangwe | Moyo | Sinyoro |
+| Chivese | | Moyo | Sinyoro |
+| Mutekedza | | Shava | Mhofu / Museyamwa |
+| Musarurwa | | Moyo | Moyondizvo |
+| Nyoka | | Shava | Museyamwa |
+
+#### Masvingo
+
+| Dunhu | Mambo/ishe | Mutupo | Chidao |
+|---|---|---|---|
+| Masvingo | Murinye | Moyo | Chirandu |
+| Chikwanda | | Moyo | Chirandu |
+| Zimuto | Negara | | Wamambo |
+| Mapanzure | | Shava | Mhofu |
+| Shumba | | Moyo | Chirandu |
+| Mugabe | | Moyo | Chirandu |
+| Nyajena | | Moyo | Yavajena |
+| Charumbira | | Shumba | Sipambi |
+| Chiredzi | Gudo / Tshovani / Sengwa | Moyo / Chauke | |
+| Chivi | Chivi | Shumba | Murambwi |
+| Shindi | | Shava | |
+| Nemauzhe | | Negara | |
+| Bikita | Mazungunye | Moyo | Chirandu |
+| Mabika | | Moyo | Chirandu |
+| Ziki | | Moyo | Chirandu |
+| Budzi | | Moyo | Chirandu |
+| Marozva | | Moyo | Chirandu |
+| Mukanganwi | | Moyo | Chirandu |
+| Zaka | Ndanga / Nhema / Nyakunhuwa / Bota | Moyo | Chirandu |
+| Mwenezi | Chitanga / Negari / Mazetese / Murove / Maranda / Neshuro / Mawarire | Chauke / Moyo / Chuma / Ngwenya / Shoko | |
+| Gutu | Gutu | Gumbo | Madyirapazhe |
+| Serima | Tsivo | Gushungo | |
+| Chingombe | | Gumbo | Madyirapazhe |
+| Chitsa | | Gumbo | Madyirapazhe |
+
+#### Manicaland
+
+| Dunhu | Mambo/ishe | Mutupo | Chidao |
+|---|---|---|---|
+| Makoni | Makoni | Nyati | Shonga |
+| Tandi | | Moyo | Chirandu |
+| Chidhuku | | Moyo | Moyondizvo |
+| Chipunza | | Nyati | Shonga |
+| Chendambuya | | Nyati | Shonga |
+| Chikore | | Gushungo | Mbwera |
+| Nyanga | Katerere | Mheta | Saunyama |
+| Saunyama | | Mheta | Saunyama |
+| Tangwena | Nhewa | | Samboti |
+| Bonde / Hata | | Mheta | Saunyama |
+| Mutasa | Mutasa | Shumba | Samaita |
+| Musikavanhu | Dziva | | Muyambo |
+| Mutema | | Moyo | Sithole |
+| Garahwa | | Moyo | Sithole / Kumbula |
+| Mapungwana | | | Mbhlanga |
+| Mahenye | | Chauke | Moto |
+| Gwenzi | | Moyo | Chirandu / Sithole |
+| Mupungu | | Khumalo | |
+| Mutare | Marange | Shava | Mhofu Yomukono |
+| Zimunya | | Soko | Mukanya |
+| Chimanimani | Chimhosha | Moyo | Chirandu |
+| Ngorima | | Moyo | Chirandu |
+| Chikukwa | | Dhliwayo | Beta |
+| Ndima | | Dziva | Muyambo |
+| Mutambara | | Sigauke | Chihwa |
+
+#### Buhera
+
+| Dunhu | Mambo/ishe | Mutupo | Chidao |
+|---|---|---|---|
+| Buhera | Nyashanu | Shava | Mhofu / Museyamwa |
+| Makumbe | | Moyo | Sinyoro |
+| Chitsunge | | Moyo | Sinyoro |
+| Chamutsa | | Shava | Museyanwa |
+| Nerutanga | | Dziva | Chimombe |
+
+#### Midlands
+
+| Dunhu | Mambo/ishe | Mutupo | Chidao |
+|---|---|---|---|
+| Chirumanzu | Chirumanzu | Shumba | Mhazi |
+| Hama | | Svoku | Mutadza |
+| Gokwe North | Chireya / Simuchembu / Nenyunga | | |
+| Gokwe South | Jahana / Jiri / Njelele / Mkoka / Sayl / Nemangwe | Khumalo / Moyo / Shava / Nkomo | Dlamadoda / Chirandu / Mhofu Golami / Mupamombe / Bvumavaranda / -Gonde |
+| Zvishavane | Mazvihwa / Mafala / Masunda / Mapanzure / Wedza | | |
+| Gweru | Bunina / Chiwundura / Gambiza / Sogwala | Moyo / Mhofu / Siziba | Nyakudiwa / Save |
+| Kwekwe | Gobo / Gwesela / Malisa / Ntabeni / Samambwa / Ruya / Sigodo | Moyo / Ndebele / Mhofu / Shumba | Gotami / Mhazi |
+
+#### Mberengwa
+
+| Dunhu | Mambo/ishe | Mutupo | Chidao |
+|---|---|---|---|
+| Mberengwa | Bankwe / Bvute / Chingoma / Chizungu / Mahlebadza / Mapiravana / Mataga / Mataruse / Mazivofa / Mposi / Mketi / Mtubayadzi / Mudavanhu / Negobe / Ngungumbane / Nyamondo | Sibanda / Hove / Dziva / Chuma / Gumbo / Shoko / Nkomo / Zhou / Ngwenya / Moyo / Mkwananzi | Pasani Kotogwe / Musaigwa / Dziriro / Gwayi / Mhizha / Maidza / Sadiki / Mbedzi / Sayl / Zariro / Gagisa |
+| Shurugwi | Banka / Ndanga / Nhema / Nyamondo | | |
+
+
+---
+
+### Mhendero 8: Mazwi anoshandiswa kutsanangura zvemaumbirwo omutauro nezvemunaranomwe (Linguistic and Literary Terminology)
+
+> Transcribed from "D58 Additional Info.pdf" (pages 11–24) and
+> "D59 Additional Info.pdf" (pages 1–7). Two-way glossary:
+> Part A Shona → English, Part B English → Shona. Spot-check spelling before use.
+
+#### A. Kubva kumazwi eChiShona (Shona → English)
+
+| ChiShona | ChiRungu |
+|---|---|
+| banganwa | sub-plot |
+| -batanidza | join / combine words / morphemes |
+| batanidzo (yemazwi) | word division |
+| batanidzo nepatsanuro | word division |
+| bazi (romutauro) | dialect |
+| bhii ~ vara | letter (of the alphabet) |
+| bumbiro | set of rules / regulations / constitution |
+| bumbiro remabhii | alphabet |
+| bumbiro remanyorerwe (omutauro) | orthography |
+| bvunzo ~ vhunzo | examination(s) |
+| bwerengedzo | content |
+| cherechedzo | reminder |
+| chibatameso ~ muzvambarara | flattery, deceit |
+| chibatanidzi ~ chibatanidzo | conjunctive |
+| chibatanidzwa | enclitic / suffix |
+| chibhende ~ nhemeramuvhu | satire |
+| chibhende chokurerutsa | euphemism |
+| chibvunzo ~ turavhunzo | question mark |
+| chidao | praise name |
+| chidavado | poetic device |
+| chidimbu | episode, abbreviation |
+| chidudzira ~ chizita | modifier |
+| chidudzirachiito | adverb(ial) |
+| ‣ chekonzero | of reason |
+| ‣ chemaitiro ~ chomuitiro | of manner |
+| ‣ chenguva | of time |
+| ‣ chenyanyo | of degree |
+| ‣ chenzvimbo | of place |
+| chidudziramuiti | relative verb / construction |
+| chidudziranzvimbo | locative |
+| chidudzirauwandu ~ chisazita chouwandu / chouzhinji | quantitative |
+| chidudzirazita | qualifier, qualificative |
+| chidudziro ~ chitaurwa | complement |
+| chidzidzo | lesson |
+| chiga | characteristic |
+| chiiswa | affix |
+| chiitirwa | object |
+| chiitisachiito | verbaliser |
+| chiito | verb |
+| chiito chokuita | transitive verb |
+| chiito chokuitika | intransitive verb |
+| chiitobatsiri | auxiliary verb |
+| chiitogama | defective / auxiliary verb |
+| chiitomwana | defective verb |
+| chiitondevo | verbal clause, verb phrase |
+| chiitwa | predicate |
+| chikamu | section, part |
+| chikomberedzo | bracket |
+| chikuwo | exclamation mark |
+| chimanjemanje ~ chizvinozvino | colloquial / slang / informal register |
+| chimiro | character, stature, form |
+| chimiso | punctuation mark |
+| chinamatidzwa | enclitic |
+| chinan'anuri | selector |
+| chinanganewe | vocative |
+| chinangwa | objective |
+| chindaguma ~ chimiso | full stop |
+| chindazorora ~ chiturafemo ~ nhurabefu | comma |
+| chindima | paragraph, stanza |
+| chindori | copulative |
+| chinyaudzira | phoneme |
+| chinyaudzirwa ~ vara | syllable |
+| chinyorwa | (written) text |
+| chinzvimbo | position, social standing |
+| chionwa | diagram, illustration (including table) |
+| chionwa ~ dariro | scene |
+| chipauro | adjective |
+| chiperengo | spelling |
+| chipfekerwa | inflection |
+| chiranduri | negative formative |
+| chiratidzakure | far demonstrative |
+| chiratidzamuiti | subject prefix |
+| chiratidzamupanda | class affix |
+| chiratidzanguva ~ chirevanguva | tense sign / formative |
+| chiratidzaped(y)o | near demonstrative |
+| chiratidzauwandu / uzhinji | quantitative |
+| chiratidzi (kure) | demonstrative (far) |
+| chiratidzi (pedo) | demonstrative (near) |
+| chiratidzi ~ chinongedzazita | demonstrative |
+| chirevadzitsi ~ chivanduriradzitsi | (verbal) extension |
+| chirevamwene | possessive |
+| chirevauwandu | quantitative |
+| chirevo | sentence, clause, saying |
+| chirevo chokuudza | statement |
+| chirevo chokubvunza | question |
+| chirevo chokukuwa | exclamation |
+| chirongwa | list, plan, table |
+| ChiRungu | English language |
+| chirungu | European ways |
+| chisazita | pronoun |
+| chisazita cheverengo | enumerative |
+| chisazitasingwi | absolute pronoun |
+| ChiShona | Shona language |
+| chiShona | Shona customs / culture |
+| chisungawiririrano | concord |
+| chitambo | act |
+| chitapwa | quotation |
+| chitaridzamuitirwi | object concord |
+| chitaridzamuiti | subject concord |
+| chitsigisi ~ tsigiso | stabiliser, stabilising vowel |
+| chitsivandevo | metaphor |
+| chiumbwa | construction |
+| chivakamberi | suffix |
+| chivakapakati | infix |
+| chivakashure | prefix |
+| chivakashure chechiito | infinitive prefix |
+| chivakashure chechindori | copulative prefix / formative |
+| chivakiso ~ chiumbazwi ~ chivakazwi | formative / morpheme |
+| chivanduriro (chechiito) ~ rebeso (yechiito) | (verbal) extension |
+| chivanhu | African ways / customs / culture |
+| chiwedzerwa | appendix |
+| chizita | substantive |
+| chizita ~ chidudzira | qualifier / modifier |
+| chizitandevo | substantive clause / phrase |
+| chizitandevo ~ ndevo | phrase |
+| chombo | instrument |
+| dambanemazwi | diction |
+| dambiranyaya | setting, atmosphere |
+| dambiro ~ dariro | stage, arena |
+| dariro ~ chionwa | scene (in play) |
+| denhe | store, container |
+| denhezivo | corpus, database |
+| -deredza | lower (tone) |
+| deredzazwi ~ dzikisazwi | low tone |
+| detembo ~ nhetembo | poem |
+| dimikira | figure of speech, idiom |
+| dingindira | theme |
+| donzo (rechiito) ~ musambo (wechiito) | mood |
+| ‣ rechishuwo | subjunctive |
+| ‣ redudziramuiti | relative |
+| ‣ rekurudziro | hortative |
+| ‣ rekwaniso | potential |
+| ‣ rezvinenge zvichiitikawo | participial |
+| ‣ rezvinoteverana ~ renhevedzano | consecutive |
+| ‣ rokuita | infinitive |
+| ‣ rokutuma | imperative |
+| ‣ rokuudza ~ rokuratidza | indicative / principal |
+| dudzirachiito ~ chidudzirachiito | adverb(ial) |
+| dudzirachombo | adverb(ial) of instrument |
+| dudziramuiti | adverb(ial) of agent |
+| dudziranguva | adverb(ial) of time |
+| dudzirawadzano | adverb(ial) of association |
+| dudzirazita | qualifier, modifier |
+| dudziro | definition, explanation, meaning |
+| dudzirofanana | synonym |
+| dunhura | expressive imagery |
+| dunhurirwa | jest |
+| dura | source, bulk supply |
+| duramazwi | dictionary |
+| durazivo | library |
+| dyorashaya | jaw breaker |
+| -dzikisa | lower (tone) |
+| dzikisazwi ~ deredzazwi | low tone |
+| dzinde ~ dzitsi | stem |
+| dzinza | clan, ancestry |
+| dzitsi dzokerero | reduplicated stem |
+| dzitsinyukira | derived radical |
+| dzitsiumbiridzwa | complex stem |
+| dzokororo | repetition |
+| -enzanisa | compare, contrast |
+| enzaniso | comparison, simile |
+| fananadudziro ~ izwifanana | synonym |
+| fananidziro | imagery |
+| fananidzo | simile |
+| fanano | likeness, similarity, parallelism |
+| fanano yepfungwa | parallelism of idea |
+| fanano yemazwi | parallelism of words |
+| fanano yemitsara ~ yemitsetse | parallelism of construction |
+| fungiramumwoyo | (interior) monologue |
+| gadziriro | preparation, plan |
+| gadziro ~ gadziridzo | correction |
+| gakava | debate |
+| gamba | hero, heroine |
+| gambakadzi | heroine |
+| gambarume | hero |
+| gudziramukanwa | hyperbole, exaggeration for effect |
+| gwashamazwi | index |
+| hapana | zero, zero prefix |
+| hurukuro | discussion |
+| hwidzazwi | high tone |
+| inzwi ~ nzwi | voice |
+| izwi | word |
+| izwi guru | headword |
+| izwi rokukanuka | interjective |
+| izwi rokutapa | loan word, adoptive, borrowed word |
+| izwifanana ~ fananadudziro | synonym |
+| jandukwa | changeling |
+| jechetere ~ muenzano | sameness, equality |
+| jerero | bibliography, references |
+| kamutsetse | hyphen |
+| kana | or |
+| kandima | section, stanza |
+| kero | address |
+| kubva | (derived) from |
+| kutendeseka | realism, credibility (of character) |
+| kwarakabva (izwi) | etymology |
+| -kwidza | raise (tone) |
+| mabvumira (enhetembo) | rhyme |
+| madetembedzo ~ nhetembo | poetry |
+| madunhurirwa ~ munemo | jest |
+| mafemo | pause |
+| maga | characteristic |
+| magumo | the end |
+| maitiro | character, behaviour |
+| makakatanwa ~ mapishapisha | conflict |
+| manhengenya ~ manhengatenga (enyaya) | climax |
+| manyorero | style (of writing) |
+| manyorerwe omutauro / bumburo remanyorerwe | orthography |
+| manyuko | sources |
+| manzwiro (omuverengi) | feeling |
+| maonero (omunyori) | point of view |
+| mapazi (omutauro) | dialects |
+| maumbirwo (omutauro) | grammar / structure (of the language) |
+| maungira | echo, resonance |
+| mavambo | prologue |
+| mavara makobvu | bold (print) |
+| mavara matete ~ mavara akareka | italics |
+| mazwi akamhan'arwa | indirect speech |
+| mazwi akataurwa | direct speech |
+| mazwifanana | synonyms |
+| mbongorori | literary critic(s), analyst(s) |
+| mhando (yechinyorwa ~ youvaranomwe) | register |
+| mhedzisiro | ending |
+| mhendashure | flashback |
+| mhenengero ~ mhenenguro | practical criticism |
+| mherevedzo ~ onekano ~ vharamusasa | epilogue |
+| miriro | symbol, symbolism |
+| mubatanidzwa | combination |
+| mubvunzo | question, interrogative |
+| mubvunzosiri | rhetorical question |
+| mudzi (wechiito) | (verb) root, radical |
+| muenzaniso | example |
+| muenzano ~ jechetere | sameness, equality |
+| mufananidzo | example, illustration |
+| mugove wemakisi | allocation of marks, marking scheme |
+| muimbi | singer |
+| muiti | subject |
+| mukwenyi | marker, examiner |
+| munemo ~ madunhurirwa ~ dunhurirwa | jest |
+| munzvengure | irony |
+| mupanda wezita | (noun) class |
+| mupendero ~ mhedziso | conclusion |
+| mupepeti | editor |
+| mureza | flag |
+| musambo (wechiito) ~ donzo (rechiito) | mood |
+| mushauri | lead singer |
+| musoro (wenyaya / werondedzero / wenhetembo) | topic, title |
+| musumo | preface |
+| mutambi | actor / actress |
+| mutambi munyaya | character |
+| mutambo | drama ~ play |
+| mutauri | speaker |
+| mutauro ~ rurimi | language, diction |
+| mutinhimira | rhythm |
+| mutsara ~ mutsetse | line |
+| mutumbi (werondedzero / wetsamba) | body |
+| ndevo ~ chizitandevo | phrase |
+| ndevobonga | clause |
+| ndevoduku | subordinate clause |
+| ndevohuru | main clause |
+| ndima | passage |
+| ndimi ~ mitauro | languages, tongues |
+| ndimisiyano | allomorph |
+| nduri | poetic fancy |
+| ndyaringo | satiric verse / poetry |
+| nepamwe | variant |
+| ngano | folklore, folk tales |
+| nganonyorwa | novel |
+| nganonyorwa dzazvino | new world novels |
+| nganonyorwa dzepasichigare | old world novels |
+| nganonyorwa yorufefeto | detective story |
+| nguva (yechiitiko) | tense |
+| ‣ ichangopfuura | recent past |
+| ‣ ichauya | future |
+| ‣ inotevedzana | consecutive |
+| ‣ yazvino | present |
+| ‣ yekare | past |
+| ‣ yerovedzero | habitual |
+| nhamba | number, figures |
+| nhanganyaya | introduction |
+| nhangirapakati | in medias res |
+| nharaunda | neighbourhood, environment |
+| nharo | argument, debate |
+| nhaurirano | dialogue |
+| nhauromumwoyo | interior monologue |
+| nhaurwa | discussion, essay |
+| nhekenyedzo | thriller |
+| nhemeramuvhu ~ chibhende | satire |
+| nhetembo | verse, poem(s), poetry |
+| nhetembo ~ detembo | poem |
+| nhetembo ~ madetembedzo | poetry |
+| nhevedzano | suspense |
+| nhoroondo | narrative, history |
+| nhurabefu ~ chindaguma | comma |
+| nhurikidzwa | hierarchy, sequence (of formatives) |
+| nyambo ~ nyn'ambo | humour |
+| nyambo ~ setso | humour, wit |
+| nyanduri | poet, declaimer, composer |
+| nyanzvira ~ varamai | consonant |
+| nyanzvira mbiri | digraph |
+| nyanzvira nhatu | trigraph |
+| nyaudzira ~ vara | syllable |
+| nyaudzosingwi | ideophone |
+| nyaya | tale, story |
+| ‣ inosetsa ~ sungaimbabvu | comedy, humorous |
+| ‣ inosetsa nokusuwisa | tragi-comedy |
+| ‣ inosuwisa | tragedy, sad |
+| ‣ nhekenyedzo | thriller |
+| ‣ yorufefeto | detective story |
+| nyaya pfupi | short story |
+| nyayadzimu | myth / legend |
+| nyora ~ chimiso | punctuation mark |
+| nyora ~ zvinyora | quotation marks |
+| nzvanyira / varamai | consonant |
+| nzvimbo (yechiitiko) | setting |
+| nzvovera ~ varamwana | vowel |
+| nzvovera yokutanga | initial vowel |
+| nzvovera susukidza / yokupedzisira | terminal vowel |
+| nzwisiso | comprehension |
+| ona | see, compare |
+| onazve | see also |
+| onekano ~ mherevedzo ~ vharamusasa | epilogue |
+| ongorora | examine, analyse |
+| ongororo | analysis, appraisal, critique |
+| -patsanura | divide, separate, parse (words, morphemes) |
+| patsanuro (yemazwi) | word division |
+| patsanuro nebatanidzo | word division |
+| -pepeta | edit, sift |
+| -pereta ~ -peretera | spell |
+| pfekedzaunhu | personification |
+| piungwa (huru) | (main) idea |
+| pfupiso ~ fupiso ~ pfupikiso | summary, precis |
+| -pikisa | contradict, counter |
+| pikiso | contradiction, rejoinder |
+| rairo | rubric(s), instruction(s) |
+| rebeso (yechiito) ~ chivanduriro | (verbal) extension |
+| ‣ yechikonzero / yesakiso | causative |
+| ‣ yedzokerero | repetitive |
+| ‣ yegoneko / yekwaniso | potential, neuter |
+| ‣ yekubatira / yebatano ~ yesungano | contactive |
+| ‣ yekuitirana ~ yedzidzano | reciprocal |
+| ‣ yekuzviitira | reflexive |
+| ‣ yemamiriro | stative |
+| ‣ yemherevedzo | perfective |
+| ‣ yenyanyiso | intensive |
+| ‣ yepfumvunuro | reversive |
+| ‣ yetambanuko | extensive |
+| ‣ yewadzano ~ yokubatana | associative |
+| ‣ yokuitira | applied, benefective |
+| ‣ yokuitwa | passive |
+| ‣ ~ refu | extended form, compound |
+| rinoumbawo | yields |
+| rinozova ~ tinozowana | becomes |
+| rondedzero | composition, essay, description |
+| rovedzero | habitual |
+| rudzi | word class, category, genre |
+| rumananzombe ~ rumano | dilemma |
+| rungano | story, tale |
+| runyaya ~ ruro | plot |
+| ruremekedzo | respect, honorific plural |
+| rurimi | language, tongue |
+| rurimi ~ mutauro | tongue ~ language |
+| ruro ~ runyaya | plot |
+| rutendo | acknowledgements |
+| ruvara | print, font |
+| rukobvu | bold |
+| rukobvu rwakarereka | bold italics |
+| rwakarereka | italics |
+| ruwadzano | resolution |
+| sandukuminya | peripety |
+| sangano | association, society, organisation |
+| sarungano | story teller, narrator |
+| sekeramugudza ~ sekeramuhapwa | sarcasm |
+| setso ~ nyambo | humour |
+| shanduko yedanho | rank shifting |
+| shoko (guru) | message |
+| shumo | proverb(s), sense |
+| simboti | nuclear |
+| singwi | proper, absolute |
+| siyano | contrast, difference |
+| sungaimbabvu ~ nyaya inosetsa | comedy |
+| sungawirirano | concordial agreement |
+| -sungikana | be tense |
+| sungikano | tension |
+| tarisawo | see also, cross reference |
+| taurawega | soliloquy |
+| tendeseko | realism |
+| tinozowana ~ rinozova | yields, becomes |
+| tsanangudzo ~ tsananguro | explanation |
+| tsigisandevo | adjunct |
+| tsigiso ~ chitsigisi | stabiliser ~ stabilising vowel |
+| tsoropodzo | criticism |
+| tsumo ~ shumo | proverbs |
+| turavhunzo ~ chibvunzo | question mark |
+| ukama | kinship, relationship |
+| umbachiito | verbaliser |
+| umwe ~ ushoma | singular (form) |
+| unhu | character, personality |
+| unhu (hwemutambi munyaya) | conduct, personality (of character in story) |
+| urefu | length |
+| urongwa | arrangement, plan, preparation |
+| ushoma | singular |
+| ushoma ~ umwe | singular (form) |
+| uvaranomwe ~ uvaranonwe | literature |
+| uwandu ~ uzhinji | plural (form) |
+| uye(zve) | also, again |
+| uzhinji | plural |
+| vara | syllable, letter (of the alphabet) |
+| varamai ~ nyanzvira | consonant |
+| varamwana ~ nzvovera | vowel |
+| varamwana rokutanga | initial vowel |
+| varamwana susukidza / rokupedzisira | terminal vowel |
+| vavariro | aim, intention |
+| vharamusasa ~ mherevedzo ~ oneko | epilogue |
+| vhenekamberi | flashback |
+| wirirano | (concordial) agreement, harmony |
+| yemuro | appreciation (literary), appraisal |
+| zadzisandevo | complement |
+| zita | noun |
+| zita remadunhurirwa | nickname |
+| zitaumbiridzwa | compound, complex nominal |
+| zvakangodaro | monotone |
+| zvichingodaro | et cetera (etc) |
+| zvidavado | poetic devices |
+| zviga | characteristics |
+| zvikomberedzo | brackets |
+| zvikomberedzwa | paraphrase |
+| zvimiso | punctuation marks |
+| zvimwewo | other(s) |
+| zvinyora | quotation marks |
+| zvizukuru | exaggeration, embellishment |
+
+
+#### B. Kubva kumazwi eChiRungu (English → Shona)
+
+| ChiRungu | ChiShona |
+|---|---|
+| (concordial) agreement, harmony | wirirano |
+| (derived) from | kubva |
+| (interior) monologue | fungiramumwoyo |
+| (main idea) | pfungwa (huru) |
+| (noun) class | mupanda wezita |
+| (verb) root, radical | mudzi (wechiito) |
+| (verbal) extension | chirevadzitsi ~ chivanduriradzitsi |
+| (verbal) extension | chivanduriro (chechiito) ~ rebeso (yechiito) |
+| (written) text | chinyorwa |
+| absolute pronoun | chisazitasingwi |
+| acknowledgements | rutendo |
+| act | chitambo |
+| actor / actress | mutambi |
+| address | kero |
+| adjective | chipauro |
+| adjunct | tsigisandevo |
+| adverb(ial) | chidudzirachiito |
+| adverb(ial) of agent | dudziramuiti |
+| adverb(ial) of association | dudzirawadzano |
+| adverb(ial) of instrument | dudzirachombo |
+| adverb(ial) of time | dudziranguva |
+| adverb(ial) of reason | chekonzero |
+| adverb(ial) of manner | chemaitiro ~ chomuitiro |
+| adverb(ial) of time | chenguva |
+| adverb(ial) of degree | chenyanyo |
+| adverb(ial) of place | chenzvimbo |
+| affix | chiiswa |
+| African ways / customs / culture | chivanhu |
+| aim, intention | vavariro |
+| allocation of marks, marking scheme | mugove wemakisi |
+| allomorph | ndimisiyano |
+| alphabet | bumbiro remabhii |
+| also, again | uye(zve) |
+| analysis, appraisal, critique | ongororo |
+| appendix | chiwedzerwa |
+| appreciation (literary), appraisal | yemuro |
+| argument, debate | nharo |
+| arrangement, plan, preparation | urongwa |
+| association, society, organisation | sangano |
+| auxiliary verb | chiitobatsiri |
+| be tense | -sungikana |
+| becomes | rinozova ~ tinozowana |
+| bibliography, references | jerero |
+| body | mutumbi (werondedzero / wetsamba) |
+| bold (print) | mavara makobvu |
+| bracket | chikomberedzo |
+| brackets | zvikomberedzo |
+| causative | yechikonzero ~ yesakiso |
+| changeling | jandukwa |
+| character | mutambi munyaya |
+| conduct, behaviour | maitiro |
+| character, personality | unhu / unhu (hwemutambi munyaya) |
+| character, stature, form | chimiro |
+| characteristic | chiga / maga |
+| climax | manhengenya ~ manhengatenga (enyaya) |
+| comedy, humorous | sungaimbabvu ~ nyaya inosetsa |
+| complement | zadzisandevo |
+| comprehension | nzwisiso |
+| concord | chisungawiririrano |
+| concordial agreement | sungawirirano |
+| conflict | makakatanwa ~ mapishapisha |
+| conjunction / conjunctive | chibatanidzi ~ chibatanidzo |
+| consonant | nyanzvira / varamai |
+| construction | chiumbwa |
+| content | bwerengedzo |
+| copulative | chindori |
+| corpus, database | denhezivo |
+| definition, explanation, meaning | dudziro |
+| demonstrative | chiratidzi ~ chinongedzazita |
+| demonstrative (far) | chiratidzi (kure) |
+| demonstrative (near) | chiratidzi (pedo) |
+| dialect | bazi (romutauro) |
+| dictionary | duramazwi |
+| dilemma | rumananzombe ~ rumano |
+| direct speech | mazwi akataurwa |
+| drama ~ play | mutambo |
+| edit, sift | -pepeta |
+| ending | mhedzisiro |
+| English language | ChiRungu |
+| epilogue | mherevedzo ~ onekano ~ vharamusasa |
+| etymology | kwarakabva (izwi) |
+| euphemism | chibhende chokurerutsa |
+| example | muenzaniso |
+| example, illustration | mufananidzo |
+| exaggeration, embellishment | zvizukuru |
+| exclamation | chirevo chokukuwa |
+| exclamation mark | chikuwo |
+| extension (verbal) | chirevadzitsi ~ chivanduriradzitsi ~ rebeso (yechiito) |
+| ‣ causative | yechikonzero ~ yesakiso |
+| ‣ repetitive | yedzokerero |
+| ‣ potential, neuter | yegoneko ~ yekwaniso |
+| ‣ contactive | yekubatira / yebatano ~ yesungano |
+| ‣ reciprocal | yekuitirana ~ yedzidzano |
+| ‣ reflexive | yekuzviitira |
+| ‣ stative | yemamiriro |
+| ‣ perfective | yemherevedzo |
+| ‣ intensive | yenyanyiso |
+| ‣ reversive | yepfumvunuro |
+| ‣ extensive | yetambanuko |
+| ‣ associative | yewadzano ~ yokubatana |
+| ‣ applied, benefective | yokuitira |
+| ‣ passive | yokuitwa |
+| flashback | mhendashure / vhenekamberi |
+| flattery, deceit | chibatameso ~ muzvambarara |
+| full stop | chindaguma ~ chimiso |
+| grammar / structure (of the language) | maumbirwo (omutauro) |
+| headword | izwi guru |
+| hero | gambarume |
+| heroine | gambakadzi |
+| high tone | hwidzazwi |
+| humour | nyambo ~ setso |
+| hyperbole, exaggeration for effect | gudziramukanwa |
+| hyphen | kamutsetse |
+| ideophone | nyaudzosingwi |
+| idiom / figure of speech | dimikira |
+| imagery | fananidziro |
+| in medias res | nhangirapakati |
+| index | gwashamazwi |
+| indirect speech | mazwi akamhan'arwa |
+| infinitive | rokuita |
+| inflection | chipfekerwa |
+| interjective | izwi rokukanuka |
+| interrogative | mubvunzo |
+| irony | munzvengure |
+| italics | mavara matete ~ mavara akareka / rwakarereka |
+| jest | madunhurirwa ~ munemo ~ dunhurirwa |
+| language | mutauro ~ rurimi |
+| length | urefu |
+| letter (of the alphabet) | bhii ~ vara |
+| library | durazivo |
+| line | mutsara ~ mutsetse |
+| list, plan, table | chirongwa |
+| literary critic(s), analyst(s) | mbongorori |
+| literature | uvaranomwe ~ uvaranonwe |
+| loan word, adoptive, borrowed word | izwi rokutapa |
+| locative | chidudziranzvimbo |
+| low tone | deredzazwi ~ dzikisazwi |
+| main clause | ndevohuru |
+| metaphor | chitsivandevo |
+| modifier | chidudzira ~ chizita |
+| mood | donzo (rechiito) ~ musambo (wechiito) |
+| narrative, history | nhoroondo |
+| negative formative | chiranduri |
+| neighbourhood, environment | nharaunda |
+| nickname | zita remadunhurirwa |
+| noun | zita |
+| novel | nganonyorwa |
+| object | chiitirwa |
+| object concord | chitaridzamuitirwi |
+| orthography | bumbiro remanyorerwe (omutauro) / manyorerwe omutauro |
+| paragraph, stanza | chindima |
+| paraphrase | zvikomberedzwa |
+| pause | mafemo |
+| personification | pfekedzaunhu |
+| phoneme | chinyaudzira |
+| phrase | ndevo ~ chizitandevo |
+| plot | runyaya ~ ruro |
+| poem | detembo ~ nhetembo |
+| poetry | nhetembo ~ madetembedzo |
+| point of view | maonero (omunyori) |
+| possessive | chirevamwene |
+| practical criticism | mhenengero ~ mhenenguro |
+| praise name | chidao |
+| predicate | chiitwa |
+| prefix | chivakashure |
+| preparation, plan | gadziriro |
+| pronoun | chisazita |
+| proverb(s) | tsumo ~ shumo |
+| punctuation mark | chimiso / nyora |
+| punctuation marks | zvimiso |
+| qualifier, qualificative | chidudzirazita |
+| quantitative | chidudzirauwandu ~ chisazita chouwandu |
+| question | chirevo chokubvunza |
+| question mark | chibvunzo ~ turavhunzo |
+| quotation | chitapwa |
+| quotation marks | zvinyora |
+| realism, credibility (of character) | kutendeseka / tendeseko |
+| register | mhando (yechinyorwa ~ youvaranomwe) |
+| relative verb / construction | chidudziramuiti |
+| repetition | dzokororo |
+| rhyme | mabvumira (enhetembo) |
+| rhythm | mutinhimira |
+| sarcasm | sekeramugudza ~ sekeramuhapwa |
+| satire | chibhende ~ nhemeramuvhu |
+| scene (in play) | dariro ~ chionwa |
+| section, part | chikamu |
+| selector | chinan'anuri |
+| setting | nzvimbo (yechiitiko) |
+| setting, atmosphere | dambiranyaya |
+| short story | nyaya pfupi |
+| simile | fananidzo |
+| singular | ushoma |
+| singular (form) | umwe ~ ushoma |
+| soliloquy | taurawega |
+| sources | manyuko |
+| speaker | mutauri |
+| spelling | chiperengo |
+| stabiliser, stabilising vowel | chitsigisi ~ tsigiso |
+| stage, arena | dambiro ~ dariro |
+| statement | chirevo chokuudza |
+| stem | dzinde ~ dzitsi |
+| story, tale | rungano |
+| style (of writing) | manyorero |
+| subject | muiti |
+| subject concord | chitaridzamuiti |
+| subject prefix | chiratidzamuiti |
+| subordinate clause | ndevoduku |
+| substantive | chizita |
+| substantive clause / phrase | chizitandevo |
+| suffix | chivakamberi |
+| summary, precis | pfupiso ~ fupiso ~ pfupikiso |
+| suspense | nhevedzano |
+| syllable | chinyaudzirwa ~ vara / nyaudzira |
+| symbol, symbolism | miriro |
+| synonym | dudzirofanana / izwifanana ~ fananadudziro |
+| synonyms | mazwifanana |
+| tale, story | nyaya |
+| tense | nguva (yechiitiko) |
+| tension | sungikano |
+| theme | dingindira |
+| thriller | nhekenyedzo |
+| topic, title | musoro (wenyaya / werondedzero / wenhetembo) |
+| tragedy, sad | nyaya inosuwisa |
+| tragi-comedy | nyaya inosetsa nokusuwisa |
+| transitive verb | chiito chokuita |
+| intransitive verb | chiito chokuitika |
+| variant | nepamwe |
+| verb | chiito |
+| verb phrase / verbal clause | chiitondevo |
+| verbaliser | chiitisachiito / umbachiito |
+| vocative | chinanganewe |
+| voice | inzwi ~ nzwi |
+| vowel | nzvovera ~ varamwana |
+| word | izwi |
+| word division | batanidzo (yemazwi) / patsanuro (yemazwi) |
+| word class, category, genre | rudzi |
+| yields | rinoumbawo |
+| yields, becomes | tinozowana ~ rinozova |
+| zero, zero prefix | hapana |
+
