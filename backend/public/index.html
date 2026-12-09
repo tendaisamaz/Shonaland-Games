@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shona Dictionary Review</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>Shona Dictionary — Review</h1>
+    <div id="stats" class="stats"></div>
+  </header>
+
+  <aside id="filters" class="filters">
+    <select id="statusFilter">
+      <option value="needs_review" selected>Needs review</option>
+      <option value="">All statuses</option>
+      <option value="accepted">Accepted</option>
+      <option value="approved">Approved</option>
+      <option value="edited">Edited</option>
+      <option value="rejected">Rejected</option>
+    </select>
+    <select id="flagFilter">
+      <option value="">All flags</option>
+      <option value="garbled">garbled</option>
+      <option value="garbled_class">garbled_class</option>
+      <option value="garbled; garbled_class">garbled; garbled_class</option>
+    </select>
+    <input id="search" type="search" placeholder="Search headword or definition…" />
+    <label class="check"><input type="checkbox" id="multiwordOnly" /> multiword only</label>
+  </aside>
+
+  <main>
+    <div id="queue" class="queue"></div>
+    <div id="detail" class="detail hidden"></div>
+  </main>
+
+  <footer id="pager" class="pager"></footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

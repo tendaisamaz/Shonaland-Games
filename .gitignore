@@ -14,6 +14,12 @@ __pycache__/
 .venv/
 venv/
 
+# Node
+node_modules/
+
+# Backend runtime data (SQLite DB, generated word lists)
+backend/data/
+
 # OS / editor
 .DS_Store
 Thumbs.db

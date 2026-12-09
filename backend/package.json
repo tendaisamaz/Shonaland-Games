@@ -1,0 +1,17 @@
+{
+  "name": "shonaland-games-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Review backend + REST API for the Shona dictionary word-game data",
+  "scripts": {
+    "start": "node src/server.js",
+    "import": "node src/import.js",
+    "letters": "node src/letters.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "csv-parse": "^5.6.0",
+    "express": "^4.21.2"
+  }
+}
