@@ -1,0 +1,310 @@
+# Shona Scrabble — Build Plan
+
+**Version:** 1.0 · 2026-12-29
+**Goal:** build the v1.0 app described in `docs/specs/`, phase by phase, with a checkable progress log.
+**Stack:** Expo (React Native, TypeScript) · SQLite (`expo-sqlite`) · Supabase (online, later) · AdMob (boosts, later).
+
+---
+
+## How to use this plan
+
+1. Work one phase at a time, top to bottom.
+2. Do not start a phase until the previous phase passes its **exit gate**.
+3. Mark a step done by changing `[ ]` to `[x]` and adding the date and commit, for example:
+   `- [x] T1/T2/T3 tests pass on the v1 lexicon — 2026-01-10 (a1b2c3d)`
+4. Update the **Progress tracker** table in the same commit.
+5. Each phase ends with one commit (or pull request) named `phase N: <short name>`.
+6. Steps marked **(user)** need a decision or a human action from you or the Shona reviewer. All other steps are for me.
+
+### Progress tracker
+
+| Phase | Name | Status | Started | Finished | Commit |
+|---|---|---|---|---|---|
+| 0 | Docs and discovery | ✅ Done | 2026-12-29 | 2026-12-29 | docs |
+| 1 | Lexicon audit and licensing **(user)** | ⬜ Not started | | | |
+| 2 | Core logic package (tokeniser, board, rules, scoring) | ⬜ Not started | | | |
+| 3 | Lexicon pipeline and tileset generator | ⬜ Not started | | | |
+| 4 | Turn engine, bag and persistence | ⬜ Not started | | | |
+| 5 | App shell and Scrabble Go visual system | ⬜ Not started | | | |
+| 6 | Playable board loop (local pass-and-play) | ⬜ Not started | | | |
+| 7 | Local UX completion (handoff, cards, overlays, results) | ⬜ Not started | | | |
+| 8 | Learning loop (Learn tab, Word Detail, Suggest a Word) | ⬜ Not started | | | |
+| 9 | Bot opponent and tileset tuning | ⬜ Not started | | | |
+| 10 | Boosts, wallet, ads (monetisation v1.0) | ⬜ Not started | | | |
+| 11 | Polish, stats, settings, accessibility, cross-promo | ⬜ Not started | | | |
+| 12 | Store release build (v1.0) | ⬜ Not started | | | |
+| 13 | v1.1: async friend play, purchases, Supporter | ⬜ Later | | | |
+
+**Legend:** ⬜ Not started · 🟨 In progress · ✅ Done · ⏸ Blocked
+
+---
+
+## Phase 0 — Docs and discovery
+
+**Why:** put the three specs in the repo so every later step points to a written rule.
+
+- [x] Transcribe Consolidated Spec v1.1 to `docs/specs/01-consolidated-spec.md`
+- [x] Transcribe Monetisation Spec v1.0 to `docs/specs/02-monetisation-spec.md`
+- [x] Transcribe Screens & Workflows v1.1 to `docs/specs/03-screens-and-workflows.md`
+- [x] Write this build plan and progress tracker
+- [x] Write improvement notes and the UI direction
+- [ ] **(user)** Read and confirm the suggested changes in `IMPROVEMENTS.md`
+
+**Exit gate:** docs are committed and readable on GitHub.
+
+---
+
+## Phase 1 — Lexicon audit and licensing **(user)**
+
+**Why:** the word list is the foundation. A wrong word list or a wrong licence stops every later phase. The spec's stage 0 audit (§12.2) comes first.
+
+**Decision needed:** the existing `Dictionary/Processed/` CSV is from scanned Duramazwi pages. Duramazwi is proprietary (spec §12.1: "Commercial use: No"). Choose one path:
+
+- **Path A (spec default, D3):** build a new open-licence lexicon from Crúbadán, Kaikki/Wiktionary and Leipzig.
+- **Path B:** get written permission from the Duramazwi publisher for the scanned data.
+- **Path C:** use the scan data only for internal testing, never in a shipped build.
+
+Steps:
+
+- [ ] **(user)** Choose Path A, B or C
+- [ ] **(user)** Name the Shona reviewer who signs off the alphabet and the word list
+- [ ] **(user)** Confirm D1: is `rw` a unit? Are `ts`, `pf`, `bv` units? Is `nj` a unit?
+- [ ] Download Crúbadán (sna) word list and frequencies
+- [ ] Download Kaikki Shona entries (definitions, part of speech)
+- [ ] Check Leipzig terms for Shona
+- [ ] Write `tools/audit.ts`: count glossed Kaikki entries, usable Crúbadán/Leipzig words, and the overlap
+- [ ] Set the v1.0 word-count target and floor from the audit
+- [ ] Write `ATTRIBUTION.md` and record every source licence
+- [ ] **(user)** Get a short legal read on CC BY-SA (share-alike) for a bundled database in a proprietary app
+
+**Exit gate:** audit report written, licence path picked, reviewer named, alphabet confirmed.
+
+---
+
+## Phase 2 — Core logic package (no UI)
+
+**Why:** the spec says do not start UI until rules and scoring are green (§21). This phase is pure TypeScript, testable with no phone.
+
+New folder: `packages/core/`
+
+- [ ] Set up the monorepo: `packages/core` (logic), `apps/mobile` (Expo), `tools/lexicon-pipeline`
+- [ ] `alphabet.ts`: the 49 candidate units, normalisation of `'`, `’`, `` ` ``; reject words with `l`, `x`, `q`
+- [ ] `tokenise.ts`: longest-match-first, 3 → 2 → 1
+- [ ] `tokenise.test.ts`: all 21 reference words from spec §3.2 pass, plus apostrophe cases
+- [ ] `board.ts`: 15×15 board, premium map, 61 premium squares
+- [ ] `board.test.ts`: counts 8/17/12/24, symmetry (H, V, transpose), centre DW, corners TW
+- [ ] `words.ts`: `extractWords` (single-tile, main word, cross-words, dedupe)
+- [ ] `validate.ts`: R1–R7 with reason codes `NO_TILES`, `NOT_IN_LINE`, `GAP`, `OFF_CENTRE`, `DISCONNECTED`, `TOO_SHORT`, `NOT_IN_LEXICON`
+- [ ] `validate.test.ts`: at least 2 cases per reason code, plus the spec's special cases (one-tile extension, bridge play, multi-word play, `mpeni`/`nkuni`/`ntene`)
+- [ ] `score.ts`: `computeScore` with DL/TL/DW/TW, stacking, bingo +50, blanks = 0
+- [ ] `score.test.ts`: all spec §20 scoring cases, including the `chikoro` worked example
+- [ ] `tileset.ts` types: `Tile`, `PlacedTile`, `TileSet`, `Lexicon` lookup by `token_key`
+
+**Exit gate:** `pnpm test` in `packages/core` is green. Every test in spec §20 ("Board", "Validation", "Scoring") passes.
+
+---
+
+## Phase 3 — Lexicon pipeline and tileset generator
+
+**Why:** turn raw word sources into the bundled database and the tile bag. The spec says the table is generated, not hand-set.
+
+New folder: `tools/lexicon-pipeline/` (spec §12.9)
+
+- [ ] `ingest.ts`: read sources, keep provenance, dedupe on normalised form
+- [ ] `clean.ts`: the ordered filters from §12.2 (length 2–15 tokens, no l/x/q, uppercase, stopwords, URLs, repeated chars, unspellable single tokens)
+- [ ] `tokenise` step: log failures to `unrecognised.txt`; fail if failure rate > 1%
+- [ ] `derive.ts`: collect the units actually used (expect 40–49; fail under 35)
+- [ ] `tileset.ts`: the generator (§5.2) — sqrt shares, max 1, cap 14, total 98 + 2 blanks, vowel gate 38–45%, points by cumulative-frequency tier, `n'` = 8
+- [ ] `validate.ts`: invariants T1, T2, T3; `make lexicon` fails loudly on any failure
+- [ ] `package.ts`: write `lexicon.sqlite`, `tileset.json`, `manifest.json` with version strings and hashes
+- [ ] Tests for T1–T3 and the generator
+- [ ] `enrich.ts`: definitions from Kaikki, frequency rank, part of speech vocabulary, examples
+- [ ] **(user)** Curator review: 200 accepted samples, 100 rejected samples, every flagged entry
+- [ ] Choose the curated set: single-word entries first; decide on single-token ideophones (spec rejects them in v1.0)
+- [ ] Build the v1 lexicon bundle and commit the output
+
+**Exit gate:** `make lexicon` is deterministic. T1–T3 pass. `lexicon.sqlite` is under 2 MB compressed with 5–8k words (or the audited target). Reviewer signs off 300 samples.
+
+> Note: the current `backend/data/` review app can be reused to review the new lexicon CSV, or replaced by a simple CSV workflow.
+
+---
+
+## Phase 4 — Turn engine, bag and persistence
+
+**Why:** a full game must run headless before any UI. Spec §21 steps 5–6.
+
+New folder: `packages/engine/`
+
+- [ ] `state.ts`: `GameState`, `Player`, `Move`, actions `PLACE_TILE`, `RECALL_TILES`, `SUBMIT`, `EXCHANGE`, `PASS`, `SHUFFLE_RACK`, `USE_BOOST` (stub)
+- [ ] `bag.ts`: seeded random (seeded PRNG, store seed), draw to 7, exchange, refill when bag is empty
+- [ ] `turn.ts`: commit sequence from §7.1, scoreless counter, advance player/turn
+- [ ] `endgame.ts`: end conditions (rack empty + bag empty, 6 scoreless turns), final rack penalties and breakdown
+- [ ] `engine.test.ts`: seeded games run to the end; exchange limits; bag invariants; end scoring
+- [ ] `storage.ts`: SQLite schema (game header, placed tiles, racks/bag, move log, `lexicon_meta`)
+- [ ] Save after each committed turn and each provisional placement
+- [ ] Resume: restore exact state; version mismatch warning; keep last 20 finished games
+
+**Exit gate:** 100 seeded headless games terminate with valid scores. Save → kill → resume → submit gives the same score as an uninterrupted game.
+
+---
+
+## Phase 5 — App shell and Scrabble Go visual system
+
+**Why:** set the look before the board, so every later screen is consistent. See `UI_DIRECTION.md`.
+
+New folder: `apps/mobile/` (Expo, TypeScript)
+
+- [ ] Create the Expo app (development build ready for later native modules: ads)
+- [ ] Theme tokens: colours, spacing, radii, shadows, tile styles, fonts
+- [ ] Reusable pieces: `Tile`, `Board`, `PremiumSquare`, `Button`, `Sheet`, `Toast`, `ScoreChip`, `Avatar`
+- [ ] Assets: app icon, splash, tile textures, board texture — all original, made for this app
+- [ ] Navigation (Expo Router): routes for every v1.0 screen in spec §2
+- [ ] S-01 Splash, S-04 Home (silent guest, placeholder Play)
+- [ ] Show the app on a phone simulator or preview
+
+**Exit gate:** the app starts on a phone, Home looks like the target style, and there is no dependency on another app.
+
+---
+
+## Phase 6 — Playable board loop (local pass-and-play)
+
+**Why:** the core loop. Spec §21 step 7 and screens build order steps 2–3.
+
+- [ ] S-07 Local Game Setup: players 2–4, names, bot toggle, difficulty, Boosts toggle
+- [ ] S-11 Game Board: scoreboard header, board view, 7-slot rack, action bar (Recall, Shuffle, Boosts, Submit/Pass ▾)
+- [ ] Board tap input: tap rack tile, tap board; first tap zooms 2×, next tap places
+- [ ] Board drag input: ghost tile 48 pt above finger, target highlight, auto-pan
+- [ ] Pinch to zoom, double-tap or fit button
+- [ ] S-15 Blank Picker
+- [ ] Provisional tile recall (long-press a placed tile, Recall all)
+- [ ] S-33 Rejection Toast with the six copy strings from WF-7 and amber outline on the failing word
+- [ ] S-13 Exchange Sheet and Pass confirm
+- [ ] S-14 Pause Menu
+
+**Exit gate:** two people can play a full game on one phone: place, submit, reject, exchange, pass, see scores.
+
+---
+
+## Phase 7 — Local UX completion
+
+**Why:** close the game loop and match the target feel.
+
+- [ ] S-16 Post-Play Card: main word with gloss, cross-word chips, Add to vocabulary, collapse to a mini bar
+- [ ] S-12 Handoff overlay ("Pass the device to [Name]"), Quick pass mode option
+- [ ] S-20 Tiles Remaining
+- [ ] S-21 Results: winner, rack-penalty breakdown, words played, boosts used, Play Again / Share / Home
+- [ ] S-30 Resume Prompt and S-31 Version warning
+- [ ] S-02 How to Play tour (one minute)
+- [ ] Score animation, tile placement animation, refill animation; respect Reduce Motion
+- [ ] Haptics (optional setting)
+
+**Exit gate:** the local pass-and-play game is complete, including handoff, post-play card and results.
+
+---
+
+## Phase 8 — Learning loop
+
+**Why:** learning is what makes this different from a clone. Spec §16 and WF-12.
+
+- [ ] Save every played word to a local "My vocabulary" table (played / mastered / favourite)
+- [ ] S-22 Learn tab: search, filter chips (All / Played / Mastered / Favourites), empty state
+- [ ] S-23 Word Detail: word, tokens, part of speech, definition, example, toggles; audio only when available
+- [ ] S-24 Suggest a Word: save locally, upload when online (stub endpoint for now)
+- [ ] Home words-learned count
+- [ ] Tap any word on the board to show its gloss (free, always)
+- [ ] S-25 Stats
+
+**Exit gate:** words from a finished game appear in the Learn tab; Suggest a Word saves and confirms.
+
+---
+
+## Phase 9 — Bot opponent and tileset tuning
+
+**Why:** solo play, and the data needed to lock the tile bag. Spec §13.
+
+- [ ] Token-level prefix trie loaded from the lexicon at launch
+- [ ] Anchor-based move generator (`enumeratePlays(state, rack)`, 500 ms cap)
+- [ ] Cross-check sets for perpendicular words; blank branches over all units
+- [ ] Difficulty tiers: Easy (top 5, 20% pass), Medium (top 30% by frequency), Hard (full)
+- [ ] `bot.test.ts`: every bot move passes the same `validatePlacement` as human moves
+- [ ] S-05 with bot setup; bot turn animation and its post-play words
+- [ ] Bot-vs-bot simulation (100+ games): pass/exchange rate, stuck-rack rate
+- [ ] Tune tile counts or vowel gate if pass/exchange is above 15% or under 5%; rebuild tileset
+
+**Exit gate:** bot plays legal moves in under 500 ms on a mid-range phone; simulation results recorded; final tileset locked.
+
+---
+
+## Phase 10 — Boosts, wallet, ads (monetisation v1.0)
+
+**Why:** the monetisation spec defines v1.0 boosts and tokens. Spec §14.
+
+- [ ] SQLite `wallet` and `boost_ledger` tables; wallet cap 20
+- [ ] `USE_BOOST` action in the turn engine with ledger writes in the same transaction
+- [ ] Earn rules: welcome 3, daily 1, learning 1 per 10 words (max 3/day)
+- [ ] Hint (median-score play, gloss first, Show where), Quick Word (separate seeded RNG), Word Spy (bot only, disabled in pass-and-play), Swap a Tile (save before show)
+- [ ] Caps per player per game; 1 free Hint per player per game
+- [ ] S-17 Boost Tray, S-18 Boost Offer, S-19 Hint & Spy Reveal
+- [ ] S-28 Wallet
+- [ ] AdMob rewarded ads in a development build, test ad units first; preload next ad; pending-reward recovery
+- [ ] S-36 Ad Consent (Google UMP); Wi-Fi-only videos setting
+- [ ] Remote config with bundled fallback defaults and a kill switch per boost
+- [ ] Boosts On/Off toggle in setup; hide boost UI when Off
+- [ ] Analytics events from the monetisation spec §12
+
+**Exit gate:** every boost test in the monetisation spec §14 passes; ads show only in test builds with test units; no ad before eligibility check.
+
+---
+
+## Phase 11 — Polish, settings, accessibility, cross-promo
+
+**Why:** finish the edges before release.
+
+- [ ] S-26 Settings, S-27 About / Licences (with `ATTRIBUTION.md` text), S-32 Offline banner
+- [ ] Screen-reader labels for tiles and cells; "Place at…" accessible placement with steppers
+- [ ] Colour is never the only signal; text scaling; 44 pt targets
+- [ ] Sound effects (optional setting)
+- [ ] Score preview setting (default off)
+- [ ] Cross-promotion: "Learn more Shona" link; deep links
+- [ ] Onboarding card and first-run flag; S-03 Sign In / Save Your Games placeholder (online)
+- [ ] Full test pass against spec §20
+
+**Exit gate:** the ship-gate test plan passes. A small usability test on a small phone with 3–5 people is done.
+
+---
+
+## Phase 12 — Store release build (v1.0)
+
+- [ ] Production build with real AdMob ad units (after M6 age rating is decided)
+- [ ] Privacy policy, licence screen, store listings, screenshots
+- [ ] App size check: under 60 MB total, lexicon under 5 MB
+- [ ] Test on a physical iPhone and Android phone
+- [ ] Submit to App Store and Google Play
+
+**Exit gate:** v1.0 is live, or submitted and waiting for review.
+
+---
+
+## Phase 13 — v1.1 and later (after launch)
+
+Only start when v1.0 is live and stable.
+
+- [ ] v1.1: Supabase async friend play (S-08, S-09, S-10, S-06, S-03, S-34, S-35) if D4 says build it now
+- [ ] v1.1: server-side validation using the shared `packages/core` logic
+- [ ] v1.1: Supporter unlock, token packs, online boosts with server ledger
+- [ ] v1.2: cosmetic themes, daily puzzle with streak freeze
+- [ ] Tier 2 account linking with the Learning App (S-29)
+
+---
+
+## Risk list (check at each phase)
+
+| Risk | Effect | Control |
+|---|---|---|
+| Lexicon licence | Cannot ship | Phase 1 decision. Do not bundle data without a written licence. |
+| Reviewer availability | Alphabet or words frozen wrong | Name the reviewer in Phase 1; sign-off in Phase 3 |
+| Lexicon quality (OCR damage) | Wrong words accepted or rejected | Curator review; Suggest a Word; versioned lexicon |
+| Tile bag balance | Too many passes or exchanges | Bot-vs-bot simulation in Phase 9 before lock |
+| Board input on small phones | Board hard to use | Tap-and-drag prototypes tested early in Phase 6 |
+| Ad SDK in Expo | Needs a development build | Create the dev build in Phase 5, before Phase 10 |
+| Scope creep | v1.0 late | Async play and purchases stay in Phase 13 |
