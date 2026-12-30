@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "version": "0.1.0-draft",
+  "tileSetVersion": "0.1.0-draft",
+  "buildDate": "2026-12-30",
+  "wordCount": 116777,
+  "alphabetHash": "6fba4d01ba571991c4b57711344be16324621a6a59905412f933edda71a434f1",
+  "tilesetHash": "8c8c7d514e664d9d77c35f683489e870888a4cbbe5bf52232f197b8ff820be6d",
+  "sha256": "59657bad38cb8436c020535a3031140286f0168ff5a7d6c1086e0d4c48d332cb",
+  "sizeBytes": 15765504,
+  "minAppVersion": "1.0.0",
+  "downloadUrl": "https://example.invalid/shona-lexicon/0.1.0-draft/lexicon.sqlite",
+  "licence": "DRAFT: pending licence review — see ATTRIBUTION.md",
+  "attributionUrl": "https://github.com/tendaisamaz/Shonaland-Games/blob/main/tools/lexicon-pipeline/ATTRIBUTION.md"
+}

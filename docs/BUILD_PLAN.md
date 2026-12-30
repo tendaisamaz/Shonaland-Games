@@ -22,8 +22,8 @@
 |---|---|---|---|---|---|
 | 0 | Docs and discovery | ✅ Done | 2026-12-29 | 2026-12-29 | docs |
 | 1 | Lexicon audit and licensing **(user)** | 🟨 In progress — blocks: Crúbadán and Leipzig downloads; reviewer; D1 | 2026-12-30 | | |
-| 2 | Core logic package (tokeniser, board, rules, scoring, lexicon version rules) | 🟨 In progress — alphabet, tokeniser, lexicon lookup and version rules done | 2026-12-30 | | |
-| 3 | Lexicon pipeline and tileset generator | ⬜ Not started | | | |
+| 2 | Core logic package (tokeniser, board, rules, scoring, lexicon version rules) | 🟨 In progress — alphabet, tokeniser, lexicon lookup, version rules, board, extraction, validation and scoring done (65 tests) | 2026-12-30 | | |
+| 3 | Lexicon pipeline and tileset generator | 🟨 In progress — draft stages built from both review CSVs (116,777 words); T1–T3 pass; curator review and v1 bundle pending | 2026-12-30 | | |
 | 4 | Turn engine, bag and persistence | ⬜ Not started | | | |
 | 5 | App shell and Scrabble Go visual system | ⬜ Not started | | | |
 | 6 | Playable board loop (local pass-and-play) | ⬜ Not started | | | |
@@ -102,14 +102,14 @@ New folder: `packages/core/`
 - [x] `tokenise.test.ts`: all 21 reference words from spec §3.2 pass, plus apostrophe cases — 26 tests pass (2026-12-30)
 - [x] `lexicon.ts`: in-memory lookup by `token_key`, duplicate and unplayable-word checks — `packages/core/src/lexicon.ts`, 4 tests pass (2026-12-30)
 - [x] `version.ts`: MAJOR/MINOR/PATCH update class, minimum app version check, manifest validation — `packages/core/src/version.ts`, 5 tests pass (2026-12-30). Design in `docs/LEXICON_UPDATES.md`.
-- [ ] `board.ts`: 15×15 board, premium map, 61 premium squares
-- [ ] `board.test.ts`: counts 8/17/12/24, symmetry (H, V, transpose), centre DW, corners TW
-- [ ] `words.ts`: `extractWords` (single-tile, main word, cross-words, dedupe)
-- [ ] `validate.ts`: R1–R7 with reason codes `NO_TILES`, `NOT_IN_LINE`, `GAP`, `OFF_CENTRE`, `DISCONNECTED`, `TOO_SHORT`, `NOT_IN_LEXICON`
-- [ ] `validate.test.ts`: at least 2 cases per reason code, plus the spec's special cases (one-tile extension, bridge play, multi-word play, `mpeni`/`nkuni`/`ntene`)
-- [ ] `score.ts`: `computeScore` with DL/TL/DW/TW, stacking, bingo +50, blanks = 0
-- [ ] `score.test.ts`: all spec §20 scoring cases, including the `chikoro` worked example
-- [ ] `tileset.ts` types: `Tile`, `PlacedTile`, `TileSet`, `Lexicon` lookup by `token_key`
+- [x] `board.ts`: 15×15 board, premium map, 61 premium squares — `packages/core/src/board.ts` (2026-12-30)
+- [x] `board.test.ts`: counts 8/17/12/24, symmetry (H, V, transpose), centre DW, corners TW — 4 tests pass (2026-12-30)
+- [x] `words.ts`: `extractWords` (single-tile, main word, cross-words, dedupe) — `packages/core/src/words.ts` and `words.test.ts`, 5 tests pass (2026-12-30)
+- [x] `validate.ts`: R1–R7 with reason codes `NO_TILES`, `NOT_IN_LINE`, `GAP`, `OFF_CENTRE`, `DISCONNECTED`, `TOO_SHORT`, `NOT_IN_LEXICON` — `packages/core/src/validate.ts` (2026-12-30)
+- [x] `validate.test.ts`: at least 2 cases per reason code, plus the spec's special cases (one-tile extension, bridge play, multi-word play, `mpeni`/`nkuni`/`ntene`) — 16 tests pass (2026-12-30)
+- [x] `score.ts`: `computeScore` with DL/TL/DW/TW, stacking, bingo +50, blanks = 0 — `packages/core/src/score.ts` (2026-12-30)
+- [x] `score.test.ts`: all spec §20 scoring cases, including the `chikoro` worked example — 7 tests pass (2026-12-30)
+- [x] `tileset.ts` types: `Tile`, `PlacedTile`, `TileSet`, `Lexicon` lookup by `token_key` — `packages/core/src/tileset.ts`; lookup is in `lexicon.ts` (2026-12-30)
 
 **Exit gate:** `pnpm test` in `packages/core` is green. Every test in spec §20 ("Board", "Validation", "Scoring") passes.
 
@@ -121,23 +121,25 @@ New folder: `packages/core/`
 
 New folder: `tools/lexicon-pipeline/` (spec §12.9)
 
-- [ ] `ingest.ts`: read sources, keep provenance, dedupe on normalised form
-- [ ] `clean.ts`: the ordered filters from §12.2 (length 2–15 tokens, no l/x/q, uppercase, stopwords, URLs, repeated chars, unspellable single tokens)
-- [ ] `tokenise` step: log failures to `unrecognised.txt`; fail if failure rate > 1%
-- [ ] `derive.ts`: collect the units actually used (expect 40–49; fail under 35)
-- [ ] `tileset.ts`: the generator (§5.2) — sqrt shares, max 1, cap 14, total 98 + 2 blanks, vowel gate 38–45%, points by cumulative-frequency tier, `n'` = 8
-- [ ] `validate.ts`: invariants T1, T2, T3; `make lexicon` fails loudly on any failure
-- [ ] `package.ts`: write `lexicon.sqlite`, `tileset.json`, `manifest.json` with version strings and hashes
-- [ ] Apply curator CSV decisions: keep `accept` and `fix` rows, apply `merge` targets, drop `reject` rows; record them in the next build
-- [ ] Bump the lexicon version in the manifest: MAJOR for alphabet, tileset or word removal; MINOR for added words; PATCH for metadata only
+- [x] `ingest.ts`: read sources, keep provenance, dedupe on normalised form — reads both review CSVs, applies reviewer decisions including merge targets, keeps unglossed rows as `needs_gloss`, dedupes by `token_key` (2026-12-30)
+- [x] `clean.ts`: the ordered filters from §12.2 (length 2–15 tokens, no l/x/q, uppercase, stopwords, URLs, repeated chars, unspellable single tokens) — done earlier and reused in ingest (2026-12-30)
+- [x] `tokenise` step: log failures to `unrecognised.txt`; fail if failure rate > 1% — `src/tokenise.ts`; 0 failures on the draft input (2026-12-30)
+- [x] `derive.ts`: collect the units actually used (expect 40–49; fail under 35) — `src/derive.ts`; the full draft uses all 49 units (2026-12-30)
+- [x] `tileset.ts`: the generator (§5.2) — sqrt shares, max 1, cap 14, total 98 + 2 blanks, vowel gate 38–45%, points by cumulative-frequency tier, `n'` = 8 — `src/tileset.ts`; draft: 98 + 2 tiles, 40.0% vowels, 2.80 vowels per rack (2026-12-30)
+- [x] `validate.ts`: invariants T1, T2, T3; `make lexicon` fails loudly on any failure — `src/validate.ts`; T1–T3 and lexicon checks pass on the draft (2026-12-30)
+- [x] `package.ts`: write `lexicon.sqlite`, `tileset.json`, `manifest.json` with version strings and hashes — `src/package.ts`; writes SQLite schema, meta, hashes and manifest (2026-12-30)
+- [x] Apply curator CSV decisions: keep `accept` and `fix` rows, apply `merge` targets, drop `reject` rows; record them in the next build — handled in `src/ingest.ts`; merge rows move their gloss and POS to the named target, and drafts keep gloss-only rows for later POS review. The current review CSVs have no decisions yet (2026-12-30)
+- [ ] Bump the lexicon version in the manifest: MAJOR for alphabet, tileset or word removal; MINOR for added words; PATCH for metadata only — build accepts `--version`, but automatic bump against the last manifest is not built yet
 - [ ] `publish` target: upload the lexicon package and manifest to the stable HTTPS URL; keep old versions for saved games
-- [ ] Tests for T1–T3 and the generator
-- [ ] `enrich.ts`: definitions from Kaikki, frequency rank, part of speech vocabulary, examples
+- [x] Tests for T1–T3 and the generator — `src/pipeline-*.test.ts`; 26 pipeline tests pass (2026-12-30)
+- [x] `enrich.ts`: definitions from Kaikki, frequency rank, part of speech vocabulary, examples — `src/enrich.ts`; validates glosses, maps POS to a controlled vocabulary and assigns dense frequency ranks. Draft builds allow unglossed `needs_gloss` placeholders; `--require-gloss` enforces the v1 gloss and POS rule. Examples stay empty because the review CSV has none (2026-12-30)
 - [ ] **(user)** Curator review: 200 accepted samples, 100 rejected samples, every flagged entry
 - [ ] Choose the curated set: single-word entries first; decide on single-token ideophones (spec rejects them in v1.0)
-- [ ] Build the v1 lexicon bundle and commit the output
+- [ ] Build the v1 lexicon bundle and commit the output — draft bundle built from both review CSVs (`output/lexicon.sqlite`, 116,777 words, version `0.1.0-draft`; 407 unreviewed glossed words and 116,370 `needs_gloss` placeholders); not a v1 bundle
 
-**Exit gate:** `make lexicon` is deterministic. T1–T3 pass. `lexicon.sqlite` is under 2 MB compressed with 5–8k words (or the audited target). Reviewer signs off 300 samples.
+**Draft build result (2026-12-30):** `make lexicon` reads `output/curator-review-glossed.csv` and `output/curator-review-needs-gloss.csv` and writes `output/lexicon.sqlite` (116,777 words, 16 MB), `output/tileset.json`, `output/manifest.json` (version `0.1.0-draft`), `output/lexicon-build-report.md` and `output/unrecognised.txt`. The lexicon holds 407 glossed but unreviewed words and 116,370 `needs_gloss` placeholders (empty `definition_english` and `part_of_speech`). The derived alphabet has all 49 candidate units. The tile set has 98 unit tiles + 2 blanks, 40.0% vowels and 2.80 vowels per rack. T1–T3 and lexicon checks pass. The build is deterministic: two runs give the same SQLite, tileset and manifest bytes. Use `--require-gloss` for the final v1 build. The manifest download URL is a placeholder and the licence note is still a draft.
+
+**Exit gate:** `make lexicon` is deterministic. T1–T3 pass. `lexicon.sqlite` is under 2 MB compressed with 5–8k words (or the audited target). Reviewer signs off 300 samples. Not met yet: 116,777 draft words (above target, mostly unglossed), 0 reviewed, reviewer sign-off and licence read open.
 
 > Note: the current `backend/data/` review app can be reused to review the new lexicon CSV, or replaced by a simple CSV workflow.
 

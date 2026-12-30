@@ -1,8 +1,10 @@
 NODE ?= node
 RAW := data/raw
 OUT := output
+VERSION ?= 0.1.0-draft
+BUILD_DATE ?= 2026-12-30
 
-.PHONY: fetch-kaikki fetch-crubadan fetch-leipzig fetch-opus fetch-wikipedia fetch-madlad fetch-mc4 fetch-speech fetch-corpus audit review test
+.PHONY: fetch-kaikki fetch-crubadan fetch-leipzig fetch-opus fetch-wikipedia fetch-madlad fetch-mc4 fetch-speech fetch-corpus audit review lexicon test
 
 # Kaikki (English Wiktionary extract for Shona). Licence: CC BY-SA 3.0.
 fetch-kaikki:
@@ -63,6 +65,11 @@ audit:
 review:
 	$(NODE) --max-old-space-size=4096 src/review.ts
 
-# Tokeniser tests (packages/core).
+# Phase 3 draft lexicon build from both review CSVs (unglossed entries become needs_gloss).
+lexicon:
+	$(NODE) src/build.ts --version=$(VERSION) --build-date=$(BUILD_DATE)
+
+# Core tokeniser/rules tests and pipeline tests.
 test:
 	cd ../../packages/core && $(NODE) --test src/*.test.ts
+	$(NODE) --test src/*.test.ts
