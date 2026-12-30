@@ -1,0 +1,10 @@
+{
+  "name": "@shona-scrabble/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure Shona Scrabble rules: alphabet, tokeniser, board, validation, scoring.",
+  "scripts": {
+    "test": "node --test src/*.test.ts"
+  }
+}

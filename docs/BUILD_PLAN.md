@@ -21,8 +21,8 @@
 | Phase | Name | Status | Started | Finished | Commit |
 |---|---|---|---|---|---|
 | 0 | Docs and discovery | ✅ Done | 2026-12-29 | 2026-12-29 | docs |
-| 1 | Lexicon audit and licensing **(user)** | ⬜ Not started | | | |
-| 2 | Core logic package (tokeniser, board, rules, scoring) | ⬜ Not started | | | |
+| 1 | Lexicon audit and licensing **(user)** | 🟨 In progress — blocks: Crúbadán and Leipzig downloads; reviewer; D1 | 2026-12-30 | | |
+| 2 | Core logic package (tokeniser, board, rules, scoring) | 🟨 In progress — alphabet and tokeniser done early for the audit | 2026-12-30 | | |
 | 3 | Lexicon pipeline and tileset generator | ⬜ Not started | | | |
 | 4 | Turn engine, bag and persistence | ⬜ Not started | | | |
 | 5 | App shell and Scrabble Go visual system | ⬜ Not started | | | |
@@ -66,18 +66,25 @@
 
 Steps:
 
-- [ ] **(user)** Choose Path A, B or C
+- [x] **(user)** Choose Path A, B or C — Path A chosen on 2026-12-30
 - [ ] **(user)** Name the Shona reviewer who signs off the alphabet and the word list
 - [ ] **(user)** Confirm D1: is `rw` a unit? Are `ts`, `pf`, `bv` units? Is `nj` a unit?
-- [ ] Download Crúbadán (sna) word list and frequencies
-- [ ] Download Kaikki Shona entries (definitions, part of speech)
-- [ ] Check Leipzig terms for Shona
-- [ ] Write `tools/audit.ts`: count glossed Kaikki entries, usable Crúbadán/Leipzig words, and the overlap
-- [ ] Set the v1.0 word-count target and floor from the audit
-- [ ] Write `ATTRIBUTION.md` and record every source licence
+- [ ] Download Crúbadán (sna) word list and frequencies — blocked: crubadan.org timed out from the build VM on 2026-12-30; no archived copy of `sna.zip` exists. Run `make fetch-crubadan` or drop `sna.zip` in `data/raw/`.
+- [x] Download Kaikki Shona entries (definitions, part of speech) — 2026-12-30 (554 rows, sha256 `46c32808…`, in `data/raw/kaikki-shona.jsonl`, gitignored)
+- [ ] Check Leipzig terms for Shona — page archived; live site and download host unreachable on 2026-12-30. Listed corpora: `sna_web_2012` (10K, 30K, full), `sna_community_2017` (full).
+- [x] Write the audit script: count glossed Kaikki entries, usable Crúbadán/Leipzig words, and the overlap — `tools/lexicon-pipeline/src/audit.ts` (2026-12-30)
+- [ ] Set the v1.0 word-count target and floor from the audit — wait for Crúbadán and Leipzig numbers
+- [x] Write `ATTRIBUTION.md` and record every source licence — draft at `tools/lexicon-pipeline/ATTRIBUTION.md` (2026-12-30)
 - [ ] **(user)** Get a short legal read on CC BY-SA (share-alike) for a bundled database in a proprietary app
 
-**Exit gate:** audit report written, licence path picked, reviewer named, alphabet confirmed.
+- [x] Fetch extra open text sources from OPUS and Hugging Face: OPUS (bible-uedin, Tatoeba, translatewiki, wikimedia, CCAligned), Shona Wikipedia, MADLAD-400 clean, mC4, Shona speech transcripts — 2026-12-30. Licences in `tools/lexicon-pipeline/ATTRIBUTION.md`.
+- [x] Build the first curator review CSV of candidate headwords — `tools/lexicon-pipeline/src/review.ts`, output in `tools/lexicon-pipeline/output/curator-review-*.csv` (2026-12-30). Clear-licence forms in 2+ sources; proper-noun, English and spelling filters; split by Kaikki gloss status.
+
+**Audit result (2026-12-30):** Kaikki gives 554 entries → **474 usable words**, all with an English gloss. The 9 clear-licence corpus sources give **620,292 raw candidate word forms** (197,218 from non-web sources; 150,493 seen in 2+ sources; 60,735 in 3+). These are word forms, not headwords: they include inflected verbs, names and foreign noise. mC4 is very noisy. Crúbadán and Leipzig are still missing. The real bottleneck is now glosses: 445 of 474 Kaikki words appear in the corpora, but 619,847 corpus forms have no gloss yet. See `tools/lexicon-pipeline/output/audit-report.md`.
+
+**Review list result (2026-12-30):** from the 150,491 clear-licence forms seen in 2+ sources, the review filters drop 33,714 (proper nouns 15,879; foreign/noise 17,418; English 417) and keep **116,777** candidates: **407 already glossed** by Kaikki (`curator-review-glossed.csv`) and **116,370 that need an English gloss** (`curator-review-needs-gloss.csv`). The rejected list with reasons is in `curator-review-rejected.csv`. See `tools/lexicon-pipeline/output/curator-review-report.md`.
+
+**Exit gate:** audit report written, licence path picked, reviewer named, alphabet confirmed. Not met yet: reviewer, D1, and the two corpus sources are open.
 
 ---
 
@@ -87,10 +94,10 @@ Steps:
 
 New folder: `packages/core/`
 
-- [ ] Set up the monorepo: `packages/core` (logic), `apps/mobile` (Expo), `tools/lexicon-pipeline`
-- [ ] `alphabet.ts`: the 49 candidate units, normalisation of `'`, `’`, `` ` ``; reject words with `l`, `x`, `q`
-- [ ] `tokenise.ts`: longest-match-first, 3 → 2 → 1
-- [ ] `tokenise.test.ts`: all 21 reference words from spec §3.2 pass, plus apostrophe cases
+- [x] Set up the monorepo: `packages/core` (logic), `apps/mobile` (Expo), `tools/lexicon-pipeline` — partial: `packages/core` and `tools/lexicon-pipeline` exist; `apps/mobile` starts in Phase 5 (2026-12-30)
+- [x] `alphabet.ts`: the 49 candidate units, normalisation of `'`, `’`, `` ` ``; reject words with `l`, `x`, `q` — done early for the audit (2026-12-30). Reject `l`/`x`/`q` is in `clean.ts`.
+- [x] `tokenise.ts`: longest-match-first, 3 → 2 → 1 — done early (2026-12-30)
+- [x] `tokenise.test.ts`: all 21 reference words from spec §3.2 pass, plus apostrophe cases — 26 tests pass (2026-12-30)
 - [ ] `board.ts`: 15×15 board, premium map, 61 premium squares
 - [ ] `board.test.ts`: counts 8/17/12/24, symmetry (H, V, transpose), centre DW, corners TW
 - [ ] `words.ts`: `extractWords` (single-tile, main word, cross-words, dedupe)

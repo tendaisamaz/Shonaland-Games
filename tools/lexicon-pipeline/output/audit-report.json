@@ -1,0 +1,1142 @@
+{
+  "generatedAt": "2026-12-30T02:50:17.323Z",
+  "alphabetSize": 49,
+  "rawDir": "tools/lexicon-pipeline/data/raw",
+  "sources": {
+    "kaikki": {
+      "status": "ok",
+      "kind": "headwords",
+      "name": "Kaikki / Wiktionary (Shona)",
+      "licence": "CC BY-SA 3.0",
+      "licenceStatus": "clear",
+      "url": "https://kaikki.org/dictionary/Shona/kaikki.org-dictionary-Shona.jsonl",
+      "files": [
+        "data/raw/kaikki-shona.jsonl"
+      ],
+      "bytes": 720188,
+      "sha256": "46c328088fea60c1c41e4f93df4ab1a2972b901408d631322e1f4c0949998c39",
+      "rawEntries": 554,
+      "usableWords": 474,
+      "usableWithGloss": 474,
+      "byPos": {
+        "noun": 381,
+        "verb": 59,
+        "adj": 30,
+        "prefix": 14,
+        "adv": 3,
+        "pron": 2,
+        "infix": 2,
+        "intj": 1
+      },
+      "rejected": {
+        "counts": {
+          "uppercase": 51,
+          "too_short": 6,
+          "characters": 4,
+          "stopword": 1,
+          "untokenisable": 1
+        },
+        "examples": {
+          "uppercase": [
+            "A",
+            "China",
+            "Zimbabwe",
+            "Simba",
+            "Sv",
+            "chiShona",
+            "Harare",
+            "Josefa"
+          ],
+          "stopword": [
+            "-i"
+          ],
+          "too_short": [
+            "u-",
+            "sv",
+            "vh",
+            "zv",
+            "dzv",
+            "tsv"
+          ],
+          "characters": [
+            "ɀ",
+            "ȿ",
+            "dɀ",
+            "tȿ"
+          ],
+          "untokenisable": [
+            "muzvcazi"
+          ]
+        }
+      },
+      "sample": [
+        "fa",
+        "ba",
+        "simba",
+        "hanzi",
+        "kopa",
+        "na",
+        "pa",
+        "baba",
+        "mate",
+        "kamu",
+        "tema",
+        "ona",
+        "ani",
+        "kuba",
+        "toki",
+        "kama",
+        "hope",
+        "funda",
+        "zizi",
+        "gore",
+        "roto",
+        "ropa",
+        "mari",
+        "rota",
+        "bara"
+      ],
+      "note": "Headword rows from the English Wiktionary extract (Kaikki). Non-headword forms were not counted."
+    },
+    "corpora": [
+      {
+        "id": "crubadan",
+        "status": "missing",
+        "kind": "wordlist",
+        "name": "Crúbadán (sna) word list",
+        "licence": "CC BY 4.0",
+        "licenceStatus": "clear",
+        "url": "http://crubadan.org/files/sna.zip",
+        "files": [],
+        "bytes": null,
+        "sha256": null,
+        "rawUnits": 0,
+        "rawWordTokens": 0,
+        "rawUniqueForms": 0,
+        "minCount": 1,
+        "usableWords": 0,
+        "rejected": {
+          "counts": {},
+          "examples": {}
+        },
+        "sample": [],
+        "topWords": [],
+        "note": "Not downloaded: crubadan.org timed out from the build VM on 2026-12-30; no archived copy of sna.zip exists. Save the zip as data/raw/sna.zip and rerun."
+      },
+      {
+        "id": "leipzig",
+        "status": "missing",
+        "kind": "lines",
+        "name": "Leipzig Corpora Collection (Shona)",
+        "licence": "Leipzig terms (check current terms)",
+        "licenceStatus": "check",
+        "url": "https://downloads.wortschatz-leipzig.de/corpora/sna_web_2012_10K.tar.gz",
+        "files": [],
+        "bytes": null,
+        "sha256": null,
+        "rawUnits": 0,
+        "rawWordTokens": 0,
+        "rawUniqueForms": 0,
+        "minCount": 1,
+        "usableWords": 0,
+        "rejected": {
+          "counts": {},
+          "examples": {}
+        },
+        "sample": [],
+        "topWords": [],
+        "note": "Not downloaded: downloads.wortschatz-leipzig.de timed out from the build VM, and the Hugging Face Leipzig loader points back to that same host. Save a Shona corpus as data/raw/sna_*.tar.gz (or its *-sentences.txt) and rerun."
+      },
+      {
+        "id": "opus-bible-uedin",
+        "status": "ok",
+        "kind": "opus-zip",
+        "name": "OPUS bible-uedin (en–sn)",
+        "licence": "CC0 1.0",
+        "licenceStatus": "clear",
+        "url": "https://object.pouta.csc.fi/OPUS-bible-uedin/v1/moses/en-sn.txt.zip",
+        "files": [
+          "data/raw/opus-bible-uedin.en-sn.zip"
+        ],
+        "bytes": 5126032,
+        "sha256": "f78c7a66fdd2f079c70ef43aba96d4b88e6fe5a58e437edcc6ce2ac2791d2c6b",
+        "rawUnits": 62049,
+        "rawWordTokens": 912847,
+        "rawUniqueForms": 62390,
+        "minCount": 1,
+        "usableWords": 62390,
+        "rejected": {
+          "counts": {
+            "too_long": 467,
+            "lxq": 81,
+            "untokenisable": 11,
+            "stopword": 7,
+            "too_short": 3
+          },
+          "examples": {
+            "stopword": [
+              "here",
+              "as",
+              "no",
+              "she",
+              "i",
+              "a",
+              "we"
+            ],
+            "lxq": [
+              "nloa",
+              "valjipiti",
+              "muljipiti",
+              "lshimaeri",
+              "kwalsaka",
+              "ralsaka",
+              "alshimaeri",
+              "alsaka"
+            ],
+            "too_long": [
+              "kwandakakubatirai",
+              "sezvandakakubatirai",
+              "chinonditungamirira",
+              "ndichakutungamirira",
+              "ndichanyatsozvisesedza",
+              "erieroheisiraeri",
+              "zvamakanditengesera",
+              "ndichavaparadzanisa"
+            ],
+            "too_short": [
+              "zv",
+              "v",
+              "r"
+            ],
+            "untokenisable": [
+              "ngavamubatsirc",
+              "napacireadhi",
+              "'ndianiko",
+              "'",
+              "vacipiwa",
+              "aciti",
+              "acivatungamirira",
+              "cenardo"
+            ]
+          }
+        },
+        "sample": [
+          "kuti",
+          "zvino",
+          "kana",
+          "nokuti",
+          "asi",
+          "jehovha",
+          "akati",
+          "mwari",
+          "mwanakomana",
+          "iye",
+          "pamusoro",
+          "kuna"
+        ],
+        "topWords": [
+          "kuti (11672)",
+          "zvino (10994)",
+          "kana (10055)",
+          "nokuti (9786)",
+          "asi (8890)",
+          "jehovha (8318)",
+          "akati (7422)",
+          "mwari (5305)",
+          "mwanakomana (4277)",
+          "iye (4246)"
+        ],
+        "note": "Shona side of the aligned Bible sentences."
+      },
+      {
+        "id": "opus-tatoeba",
+        "status": "ok",
+        "kind": "opus-zip",
+        "name": "OPUS Tatoeba (en–sn)",
+        "licence": "CC BY 2.0 FR",
+        "licenceStatus": "clear",
+        "url": "https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/en-sn.txt.zip",
+        "files": [
+          "data/raw/opus-Tatoeba.en-sn.zip"
+        ],
+        "bytes": 7701,
+        "sha256": "e2d06f002d9d626416bcf3ee4c1f25bed5bf3d00a4e20147b7b15aa3cccde791",
+        "rawUnits": 42,
+        "rawWordTokens": 103,
+        "rawUniqueForms": 84,
+        "minCount": 1,
+        "usableWords": 84,
+        "rejected": {
+          "counts": {
+            "lxq": 3
+          },
+          "examples": {
+            "lxq": [
+              "khalifa",
+              "emily",
+              "kubelgium"
+            ]
+          }
+        },
+        "sample": [
+          "nyama",
+          "dovi",
+          "parafini",
+          "kuguta",
+          "imba",
+          "kuenda",
+          "anoda",
+          "ndinozogara",
+          "pano",
+          "chitoro",
+          "yakadini",
+          "ndinokuda"
+        ],
+        "topWords": [
+          "nyama (3)",
+          "dovi (3)",
+          "parafini (3)",
+          "kuguta (3)",
+          "imba (3)",
+          "kuenda (2)",
+          "anoda (2)",
+          "ndinozogara (2)",
+          "pano (2)",
+          "chitoro (2)"
+        ],
+        "note": "Shona side of Tatoeba example sentences."
+      },
+      {
+        "id": "opus-translatewiki",
+        "status": "ok",
+        "kind": "opus-zip",
+        "name": "OPUS translatewiki (en–sn)",
+        "licence": "CC BY 3.0",
+        "licenceStatus": "clear",
+        "url": "https://object.pouta.csc.fi/OPUS-translatewiki/v2026-07-01/moses/en-sn.txt.zip",
+        "files": [
+          "data/raw/opus-translatewiki.en-sn.zip"
+        ],
+        "bytes": 39052,
+        "sha256": "41fe2d069dd44535d08b0c03f2faae34b6f2dedfa779273e7bf56850b663bef7",
+        "rawUnits": 1678,
+        "rawWordTokens": 5840,
+        "rawUniqueForms": 1837,
+        "minCount": 1,
+        "usableWords": 1837,
+        "rejected": {
+          "counts": {
+            "lxq": 50,
+            "untokenisable": 24,
+            "stopword": 8,
+            "too_long": 4,
+            "too_short": 3
+          },
+          "examples": {
+            "lxq": [
+              "plural",
+              "uhlovo",
+              "special",
+              "reuhlovo",
+              "html",
+              "blockedtext",
+              "expiration",
+              "blockee"
+            ],
+            "stopword": [
+              "a",
+              "we",
+              "here",
+              "i",
+              "by",
+              "of",
+              "the",
+              "on"
+            ],
+            "untokenisable": [
+              "project",
+              "css",
+              "javascript",
+              "preferences",
+              "contact",
+              "action",
+              "chejavascript",
+              "recentchanges"
+            ],
+            "too_short": [
+              "e",
+              "u",
+              "zh"
+            ],
+            "too_long": [
+              "kunodzokororedzeka",
+              "zvichangobvakubudiswa",
+              "muchinjirudziweruono",
+              "muwikidzupuramanzwi"
+            ]
+          }
+        },
+        "sample": [
+          "zanhi",
+          "ye",
+          "strong",
+          "mazanhi",
+          "kuti",
+          "ringa",
+          "gender",
+          "mushandisi",
+          "kana",
+          "hapana",
+          "rino",
+          "fayera"
+        ],
+        "topWords": [
+          "zanhi (143)",
+          "ye (84)",
+          "strong (82)",
+          "mazanhi (77)",
+          "kuti (55)",
+          "ringa (53)",
+          "gender (53)",
+          "mushandisi (49)",
+          "kana (47)",
+          "hapana (42)"
+        ],
+        "note": "Shona side of software interface strings (short phrases, few full words)."
+      },
+      {
+        "id": "opus-wikimedia",
+        "status": "ok",
+        "kind": "opus-zip",
+        "name": "OPUS wikimedia (en–sn)",
+        "licence": "CC BY-SA 4.0",
+        "licenceStatus": "clear",
+        "url": "https://object.pouta.csc.fi/OPUS-wikimedia/v20260327/moses/en-sn.txt.zip",
+        "files": [
+          "data/raw/opus-wikimedia.en-sn.zip"
+        ],
+        "bytes": 189613,
+        "sha256": "75129d55d97a3a4c7f25c575ebe6cf170bf95b0c9ee16c0df299297cf78f8b61",
+        "rawUnits": 1374,
+        "rawWordTokens": 27680,
+        "rawUniqueForms": 9150,
+        "minCount": 1,
+        "usableWords": 9150,
+        "rejected": {
+          "counts": {
+            "lxq": 1006,
+            "untokenisable": 472,
+            "stopword": 51,
+            "too_short": 22,
+            "too_long": 12
+          },
+          "examples": {
+            "untokenisable": [
+              "october",
+              "vomuafrica",
+              "african",
+              "track",
+              "city",
+              "africa",
+              "associated",
+              "c"
+            ],
+            "lxq": [
+              "olympic",
+              "weaustralia",
+              "wilderness",
+              "medal",
+              "mexican",
+              "kubulawayo",
+              "kulibanon",
+              "makilomita"
+            ],
+            "stopword": [
+              "a",
+              "of",
+              "as",
+              "for",
+              "and",
+              "the",
+              "in",
+              "some"
+            ],
+            "too_short": [
+              "s",
+              "e",
+              "o",
+              "h",
+              "m",
+              "p",
+              "w",
+              "b"
+            ],
+            "too_long": [
+              "rwunowanzokanganisa",
+              "vakadzivanoonekwa",
+              "dzakasiyanasiyana",
+              "kumaruzevaekwachiota",
+              "kunosanganisirawo",
+              "zvakasiyanansiyana",
+              "pietermaritzburg",
+              "rwechisanisikiriti"
+            ]
+          }
+        },
+        "sample": [
+          "uye",
+          "muna",
+          "kuti",
+          "kubva",
+          "kana",
+          "zimbabwe",
+          "empty",
+          "rake",
+          "basa",
+          "yake",
+          "asi",
+          "gurira"
+        ],
+        "topWords": [
+          "uye (652)",
+          "muna (362)",
+          "kuti (256)",
+          "kubva (131)",
+          "kana (102)",
+          "zimbabwe (92)",
+          "empty (89)",
+          "rake (85)",
+          "basa (78)",
+          "yake (78)"
+        ],
+        "note": "Shona side of Wikimedia interface strings."
+      },
+      {
+        "id": "opus-ccaligned",
+        "status": "ok",
+        "kind": "opus-zip",
+        "name": "OPUS CCAligned (en–sn)",
+        "licence": "Web sources; OPUS says \"same licence as the original sources\"",
+        "licenceStatus": "check",
+        "url": "https://object.pouta.csc.fi/OPUS-CCAligned/v1/moses/en-sn.txt.zip",
+        "files": [
+          "data/raw/opus-CCAligned.en-sn.zip"
+        ],
+        "bytes": 9132665,
+        "sha256": "433c656291ac6e365a1195166b14400267a580339fc10336a8f665fe5db815ec",
+        "rawUnits": 86867,
+        "rawWordTokens": 1191582,
+        "rawUniqueForms": 82881,
+        "minCount": 1,
+        "usableWords": 82881,
+        "rejected": {
+          "counts": {
+            "lxq": 16120,
+            "untokenisable": 7387,
+            "too_long": 440,
+            "stopword": 85,
+            "too_short": 40,
+            "repeated": 38
+          },
+          "examples": {
+            "lxq": [
+              "disbelievers",
+              "sterilized",
+              "sesaline",
+              "excellent",
+              "allah",
+              "disassembled",
+              "discolor",
+              "plugin"
+            ],
+            "stopword": [
+              "no",
+              "with",
+              "the",
+              "and",
+              "for",
+              "more",
+              "to",
+              "just"
+            ],
+            "untokenisable": [
+              "'anouya",
+              "'",
+              "cuckoo",
+              "acetate",
+              "service",
+              "cm",
+              "currency",
+              "c"
+            ],
+            "too_long": [
+              "zvisingatsananguriki",
+              "unonyanyozivikanwa",
+              "nezvechisarudzopamusoro",
+              "yezvokutengeserana",
+              "yekukurukurirana",
+              "vangakurukurirana",
+              "rakanyatsogadziriswa",
+              "zvichakutungamirirwa"
+            ],
+            "too_short": [
+              "p",
+              "d",
+              "m",
+              "ts",
+              "f",
+              "b",
+              "u",
+              "nd"
+            ],
+            "repeated": [
+              "haaaaaa",
+              "rikoooo",
+              "mmmmmmmmmmmmmm",
+              "shhhhhh",
+              "sooooo",
+              "aaaa",
+              "dariussssss",
+              "whooooa"
+            ]
+          }
+        },
+        "sample": [
+          "uye",
+          "kuti",
+          "kana",
+          "pamusoro",
+          "kubva",
+          "iwe",
+          "kune",
+          "pamwe",
+          "iyo",
+          "asi",
+          "chete",
+          "nguva"
+        ],
+        "topWords": [
+          "uye (36008)",
+          "kuti (17177)",
+          "kana (11727)",
+          "pamusoro (6389)",
+          "kubva (5733)",
+          "iwe (4890)",
+          "kune (3416)",
+          "pamwe (3368)",
+          "iyo (3271)",
+          "asi (3193)"
+        ],
+        "note": "Shona side of web-crawled sentence pairs. Check source licences before shipping a shipped build that uses these words."
+      },
+      {
+        "id": "wikipedia-shona",
+        "status": "ok",
+        "kind": "lines",
+        "name": "Shona Wikipedia plain-text dump",
+        "licence": "CC BY-SA 4.0 (Wikimedia text)",
+        "licenceStatus": "clear",
+        "url": "https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-shona",
+        "files": [
+          "data/raw/snwiki_01_of_01.txt.gz"
+        ],
+        "bytes": 3245107,
+        "sha256": "f36afa5d1f1e1053284ce1f59cc07c82b75a5c5542c1893b947aaed9e7a8e3df",
+        "rawUnits": 24452,
+        "rawWordTokens": 1360382,
+        "rawUniqueForms": 120217,
+        "minCount": 1,
+        "usableWords": 120217,
+        "rejected": {
+          "counts": {
+            "lxq": 24135,
+            "untokenisable": 7317,
+            "too_long": 459,
+            "stopword": 85,
+            "too_short": 47,
+            "repeated": 16
+          },
+          "examples": {
+            "untokenisable": [
+              "notoc",
+              "create",
+              "category",
+              "ndinomuchena'",
+              "dzemuafrica",
+              "africa",
+              "vemuafrica",
+              "yemuafrica"
+            ],
+            "stopword": [
+              "here",
+              "no",
+              "is",
+              "the",
+              "of",
+              "this",
+              "a",
+              "to"
+            ],
+            "lxq": [
+              "clement",
+              "buttonlabel",
+              "lsu",
+              "navasolomon",
+              "bgcolor",
+              "searchbuttonlabel",
+              "atlandiki",
+              "chifulani"
+            ],
+            "too_long": [
+              "hamungaburukirewo",
+              "vanotitungamirira",
+              "kuchamhembechemabvazuva",
+              "nechekuchamhemhembechemadokero",
+              "chamhembechemabvazuva",
+              "anovamutungumiriri",
+              "anowanzokonzereswa",
+              "chamhembechemadokero"
+            ],
+            "too_short": [
+              "y",
+              "m",
+              "z",
+              "b",
+              "bh",
+              "bv",
+              "dh",
+              "w"
+            ],
+            "repeated": [
+              "aaaa",
+              "eaaaambaj",
+              "ffff",
+              "ffffbf",
+              "ffffff",
+              "ndimamboooo",
+              "dgouaaaayaaj",
+              "rcapaaaayaaj"
+            ]
+          }
+        },
+        "sample": [
+          "vanoti",
+          "kureva",
+          "kana",
+          "mazwi",
+          "mitauro",
+          "inoti",
+          "ari",
+          "iri",
+          "mazita",
+          "zita",
+          "mamwe",
+          "zvinoreva"
+        ],
+        "topWords": [
+          "vanoti (26861)",
+          "kureva (26339)",
+          "kana (17979)",
+          "mazwi (15505)",
+          "mitauro (15137)",
+          "inoti (13426)",
+          "ari (11380)",
+          "iri (11130)",
+          "mazita (10999)",
+          "zita (10091)"
+        ],
+        "note": "Plain text of sn.wikipedia.org articles (CC BY-SA). Web text: many inflected forms and names."
+      },
+      {
+        "id": "madlad-sn-clean",
+        "status": "ok",
+        "kind": "jsonl-text",
+        "name": "MADLAD-400 clean Shona (sn)",
+        "licence": "ODC-BY",
+        "licenceStatus": "clear",
+        "url": "https://huggingface.co/datasets/allenai/MADLAD-400",
+        "files": [
+          "data/raw/madlad-sn-clean.jsonl.gz"
+        ],
+        "bytes": 96958105,
+        "sha256": "60b9ce5549d73ef5014d4df81ed7c9f5ad84d1c8871b8f2173b122206918a9f7",
+        "rawUnits": 60196,
+        "rawWordTokens": 32512919,
+        "rawUniqueForms": 890661,
+        "minCount": 3,
+        "usableWords": 289296,
+        "rejected": {
+          "counts": {
+            "lxq": 306035,
+            "untokenisable": 156091,
+            "too_long": 19236,
+            "repeated": 939,
+            "stopword": 765,
+            "too_short": 392
+          },
+          "examples": {
+            "untokenisable": [
+              "picker",
+              "emergency",
+              "diagnostic",
+              "factory",
+              "nmagnetic",
+              "script",
+              "cost",
+              "packard"
+            ],
+            "lxq": [
+              "pothole",
+              "nself",
+              "propelled",
+              "suppliers",
+              "tabletop",
+              "beachflag",
+              "lightweight",
+              "pole"
+            ],
+            "stopword": [
+              "are",
+              "in",
+              "here",
+              "a",
+              "and",
+              "is",
+              "on",
+              "as"
+            ],
+            "too_short": [
+              "h",
+              "n",
+              "b",
+              "e",
+              "s",
+              "t",
+              "g",
+              "z"
+            ],
+            "too_long": [
+              "vachanyatsotsinhanisa",
+              "sezvatinotarisira",
+              "ndakanyatsoiteerera",
+              "zvichindikorokotedza",
+              "watinotungamirirwa",
+              "kuzovatsanangurira",
+              "sezvatakatarisira",
+              "kuteereramagariro"
+            ],
+            "repeated": [
+              "rikoooo",
+              "fuuuudora",
+              "tyoooo",
+              "ngrrrrr",
+              "ngrrrr’",
+              "iweeeeeeee",
+              "kkkkkkk",
+              "aaaa"
+            ]
+          }
+        },
+        "sample": [
+          "uye",
+          "kuti",
+          "kana",
+          "iyo",
+          "kune",
+          "iwe",
+          "kubva",
+          "asi",
+          "iri",
+          "pane",
+          "nguva",
+          "mune"
+        ],
+        "topWords": [
+          "uye (791732)",
+          "kuti (526351)",
+          "kana (341512)",
+          "iyo (217935)",
+          "kune (158985)",
+          "iwe (157459)",
+          "kubva (130481)",
+          "asi (127843)",
+          "iri (97928)",
+          "pane (96751)"
+        ],
+        "note": "Clean, document-level web text from Common Crawl. Contains ads, foreign text and inflected forms. Counts only word forms seen at least 3 times in the file."
+      },
+      {
+        "id": "mc4-sn",
+        "status": "ok",
+        "kind": "jsonl-text",
+        "name": "mC4 Shona (sn)",
+        "licence": "ODC-BY",
+        "licenceStatus": "clear",
+        "url": "https://huggingface.co/datasets/allenai/c4 (multilingual c4-sn shards)",
+        "files": [
+          "data/raw/c4-sn-00000.json.gz",
+          "data/raw/c4-sn-00001.json.gz",
+          "data/raw/c4-sn-00002.json.gz",
+          "data/raw/c4-sn-00003.json.gz",
+          "data/raw/c4-sn-00004.json.gz",
+          "data/raw/c4-sn-00005.json.gz",
+          "data/raw/c4-sn-00006.json.gz",
+          "data/raw/c4-sn-00007.json.gz"
+        ],
+        "bytes": 242372611,
+        "sha256": "8 files; joined hash dd8105efa82b06e8cc622ef7b460a7dba202d5be1afced69f8a21187c91c4189",
+        "rawUnits": 326392,
+        "rawWordTokens": 64257997,
+        "rawUniqueForms": 4268588,
+        "minCount": 3,
+        "usableWords": 339577,
+        "rejected": {
+          "counts": {
+            "lxq": 1205565,
+            "untokenisable": 884173,
+            "too_long": 98712,
+            "repeated": 6856,
+            "stopword": 2719,
+            "too_short": 1444
+          },
+          "examples": {
+            "lxq": [
+              "max",
+              "blauw",
+              "online",
+              "flyknit",
+              "outlet",
+              "sale",
+              "belasting",
+              "model"
+            ],
+            "untokenisable": [
+              "abercrombie",
+              "casa",
+              "fc",
+              "docp",
+              "uncensored",
+              "c",
+              "rctd",
+              "oyc"
+            ],
+            "stopword": [
+              "and",
+              "at",
+              "in",
+              "on",
+              "is",
+              "an",
+              "of",
+              "to"
+            ],
+            "too_short": [
+              "p",
+              "n",
+              "d",
+              "m",
+              "r",
+              "k",
+              "f",
+              "u"
+            ],
+            "too_long": [
+              "thiruvananthapuram",
+              "thiruvanathapuram",
+              "amarpuraraarariaaurangabadbagahabahadurganjbairagniabakhtiyarpurbangaonbankabanmankhibansdihbar",
+              "sharifbihariganjbikramganjbirpurbodh",
+              "biharbigenderedfemmem",
+              "yakanyatsogadziriswa",
+              "pradeshassambiharchandigarhchhattisgarhdadra",
+              "pradeshuttarakhandwest"
+            ],
+            "repeated": [
+              "mutabikoze''''",
+              "hhhhh",
+              "hahahhhhhh",
+              "hhhhhhh",
+              "doggggy",
+              "iiii",
+              "orrrrgy",
+              "ahaaaaaa"
+            ]
+          }
+        },
+        "sample": [
+          "mu",
+          "ko",
+          "ku",
+          "kuti",
+          "muri",
+          "uye",
+          "na",
+          "rwanda",
+          "wa",
+          "ari",
+          "ngo",
+          "ya"
+        ],
+        "topWords": [
+          "mu (1028530)",
+          "ko (511011)",
+          "ku (375008)",
+          "kuti (343729)",
+          "muri (305028)",
+          "uye (294813)",
+          "na (251188)",
+          "rwanda (233885)",
+          "wa (202892)",
+          "ari (197317)"
+        ],
+        "note": "Web-crawl text. Noisy: many pages are not Shona. Counts only word forms seen at least 3 times in one shard; treat them as raw, not reviewed."
+      },
+      {
+        "id": "shona-speech",
+        "status": "ok",
+        "kind": "jsonl-text",
+        "name": "Shona speech transcripts (Professor/shona-speech-data)",
+        "licence": "CC BY 4.0",
+        "licenceStatus": "clear",
+        "url": "https://huggingface.co/datasets/Professor/shona-speech-data",
+        "files": [
+          "data/raw/shona-speech-manifest.jsonl"
+        ],
+        "bytes": 6566647,
+        "sha256": "68116a85bad9132e570ee261a7364cc2b8105b51e7db2d8cff3bf7ed63c27a64",
+        "rawUnits": 14809,
+        "rawWordTokens": 342618,
+        "rawUniqueForms": 36453,
+        "minCount": 1,
+        "usableWords": 36453,
+        "rejected": {
+          "counts": {
+            "lxq": 345,
+            "untokenisable": 245,
+            "too_long": 174,
+            "stopword": 17,
+            "too_short": 15
+          },
+          "examples": {
+            "too_short": [
+              "p",
+              "e",
+              "n",
+              "t",
+              "g",
+              "k",
+              "m",
+              "pf"
+            ],
+            "too_long": [
+              "inowanzokuwanikwa",
+              "yakanochenerukira",
+              "dzakasiyanasiyana",
+              "pasingatomboonekwi",
+              "asingawanzowanikwa",
+              "emudirikidzanwakuratidza",
+              "dzamuzvinabhizimusi",
+              "rechimanjenjerinenge"
+            ],
+            "untokenisable": [
+              "center",
+              "bucket",
+              "yemijacaranda",
+              "'night",
+              "cucumber",
+              "cerevita",
+              "ccc",
+              "africa"
+            ],
+            "lxq": [
+              "kuluxemburg",
+              "fila",
+              "lite",
+              "sales",
+              "adq",
+              "club'",
+              "basketball",
+              "electric"
+            ],
+            "stopword": [
+              "in",
+              "we",
+              "a",
+              "i",
+              "of",
+              "as",
+              "and",
+              "but"
+            ]
+          }
+        },
+        "sample": [
+          "kuti",
+          "pane",
+          "ruvara",
+          "uye",
+          "ine",
+          "vanhu",
+          "kune",
+          "iri",
+          "iyi",
+          "mune",
+          "nzvimbo",
+          "miti"
+        ],
+        "topWords": [
+          "kuti (7397)",
+          "pane (6969)",
+          "ruvara (5374)",
+          "uye (4853)",
+          "ine (4065)",
+          "vanhu (3365)",
+          "kune (2670)",
+          "iri (2184)",
+          "iyi (2167)",
+          "mune (2055)"
+        ],
+        "note": "Human-written transcripts of spoken prompts (descriptions of images). Spoken style, not dictionary headwords."
+      }
+    ]
+  },
+  "overlap": {
+    "presentSources": [
+      "opus-bible-uedin",
+      "opus-tatoeba",
+      "opus-translatewiki",
+      "opus-wikimedia",
+      "opus-ccaligned",
+      "wikipedia-shona",
+      "madlad-sn-clean",
+      "mc4-sn",
+      "shona-speech"
+    ],
+    "missingSources": [
+      "crubadan",
+      "leipzig"
+    ],
+    "corpusWordsAll": 635642,
+    "corpusWordsClear": 620292,
+    "corpusWordsClearCore": 197218,
+    "corpusWordsInTwoPlusClearSources": 150493,
+    "corpusWordsInThreePlusClearSources": 60735,
+    "kaikkiUsableInCorpusAll": 445,
+    "kaikkiUsableInCorpusClear": 445,
+    "kaikkiUsableInCorpusClearCore": 428,
+    "kaikkiGlossedInCorpusAll": 445,
+    "kaikkiGlossedInCorpusClear": 445,
+    "kaikkiGlossedInCorpusClearCore": 428,
+    "clearCorpusWordsWithoutKaikkiGloss": 619847,
+    "note": "Corpus words are raw forms from text. They include inflected verbs, names, foreign words and OCR/typing noise. They need curator review and a gloss before they can ship in v1.0."
+  },
+  "verdict": {
+    "v1TargetMin": 5000,
+    "v1TargetMax": 8000,
+    "glossedUsableWordsNow": 474,
+    "corpusUsableWordsClear": 620292,
+    "corpusUsableWordsAll": 635642,
+    "corpusUsableWordsClearCore": 197218,
+    "corpusWordsInTwoPlusClearSources": 150493,
+    "clearCorpusWordsWithoutKaikkiGloss": 619847
+  }
+}

@@ -8,6 +8,8 @@ The existing `Dictionary/Processed/shona_dictionary_entries.csv` (32,527 rows) w
 
 So the current CSV cannot be bundled in a shipped app as it is.
 
+**Status (2026-12-30):** Path A was chosen. Open text corpora are now downloaded (OPUS pairs, Shona Wikipedia, MADLAD-400, mC4, speech transcripts) and audited in `tools/lexicon-pipeline/`. Crúbadán and Leipzig are still blocked by network timeouts. The top blocker is now **glosses**: Kaikki has only 474 usable glossed words, while the corpora hold 620,292 raw word forms (mostly inflected, names or noise). Every word that ships needs a gloss and curator review.
+
 **Suggestion:** treat the current CSV as a review prototype only. Pick one path:
 
 - Build the v1 lexicon from open sources (Crúbadán + Kaikki + Leipzig), as D3 says.
@@ -19,6 +21,8 @@ So the current CSV cannot be bundled in a shipped app as it is.
 The current CSV has no English glosses, no frequency ranks, and no part-of-speech vocabulary, and about 1,800 rows are flagged as damaged OCR. The spec needs `definition_english`, `frequency_rank`, `token_key`, and a curated word list with headwords only. The current per-row `notes`/`flag` format is a review log, not the game format.
 
 **Suggestion:** keep the current `backend/` review app as the curator tool (or as an example), and add the new `tools/lexicon-pipeline/` that outputs `lexicon.sqlite`, `tileset.json` and `manifest.json` as the spec says.
+
+**Note on web dumps:** mC4 Shona includes pages that are not Shona (for example Dutch shoe ads), and Wikipedia text includes names such as `rwanda`. The first curator review list (`tools/lexicon-pipeline/output/curator-review-*.csv`, 2026-12-30) already applies 2+ source overlap, web frequency ≥ 3, a casing rule for names, an English word list and Shona spelling rules. It still needs the Shona reviewer to check the rows. OPUS CCAligned has no single clear licence; check it before shipping.
 
 ## 3. The current alphabet script differs from the spec
 

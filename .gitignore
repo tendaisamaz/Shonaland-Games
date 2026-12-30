@@ -20,6 +20,9 @@ node_modules/
 # Backend runtime data (SQLite DB, generated word lists)
 backend/data/
 
+# Lexicon pipeline raw downloads (large, rebuild with make fetch-*)
+tools/lexicon-pipeline/data/raw/
+
 # OS / editor
 .DS_Store
 Thumbs.db
