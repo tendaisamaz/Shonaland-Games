@@ -22,7 +22,7 @@
 |---|---|---|---|---|---|
 | 0 | Docs and discovery | ✅ Done | 2026-12-29 | 2026-12-29 | docs |
 | 1 | Lexicon audit and licensing **(user)** | 🟨 In progress — blocks: Crúbadán and Leipzig downloads; reviewer; D1 | 2026-12-30 | | |
-| 2 | Core logic package (tokeniser, board, rules, scoring) | 🟨 In progress — alphabet and tokeniser done early for the audit | 2026-12-30 | | |
+| 2 | Core logic package (tokeniser, board, rules, scoring, lexicon version rules) | 🟨 In progress — alphabet, tokeniser, lexicon lookup and version rules done | 2026-12-30 | | |
 | 3 | Lexicon pipeline and tileset generator | ⬜ Not started | | | |
 | 4 | Turn engine, bag and persistence | ⬜ Not started | | | |
 | 5 | App shell and Scrabble Go visual system | ⬜ Not started | | | |
@@ -77,6 +77,8 @@ Steps:
 - [x] Write `ATTRIBUTION.md` and record every source licence — draft at `tools/lexicon-pipeline/ATTRIBUTION.md` (2026-12-30)
 - [ ] **(user)** Get a short legal read on CC BY-SA (share-alike) for a bundled database in a proprietary app
 
+> **Update requirement (2026-12-30):** the app must accept new lexicon versions after release. The spec's v1.0 scope said downloadable lexicon updates were out of scope. This is now a must. The design is in `docs/LEXICON_UPDATES.md`; the build steps are added to Phases 3, 4, 5–8 and 12 below.
+
 - [x] Fetch extra open text sources from OPUS and Hugging Face: OPUS (bible-uedin, Tatoeba, translatewiki, wikimedia, CCAligned), Shona Wikipedia, MADLAD-400 clean, mC4, Shona speech transcripts — 2026-12-30. Licences in `tools/lexicon-pipeline/ATTRIBUTION.md`.
 - [x] Build the first curator review CSV of candidate headwords — `tools/lexicon-pipeline/src/review.ts`, output in `tools/lexicon-pipeline/output/curator-review-*.csv` (2026-12-30). Clear-licence forms in 2+ sources; proper-noun, English and spelling filters; split by Kaikki gloss status.
 
@@ -98,6 +100,8 @@ New folder: `packages/core/`
 - [x] `alphabet.ts`: the 49 candidate units, normalisation of `'`, `’`, `` ` ``; reject words with `l`, `x`, `q` — done early for the audit (2026-12-30). Reject `l`/`x`/`q` is in `clean.ts`.
 - [x] `tokenise.ts`: longest-match-first, 3 → 2 → 1 — done early (2026-12-30)
 - [x] `tokenise.test.ts`: all 21 reference words from spec §3.2 pass, plus apostrophe cases — 26 tests pass (2026-12-30)
+- [x] `lexicon.ts`: in-memory lookup by `token_key`, duplicate and unplayable-word checks — `packages/core/src/lexicon.ts`, 4 tests pass (2026-12-30)
+- [x] `version.ts`: MAJOR/MINOR/PATCH update class, minimum app version check, manifest validation — `packages/core/src/version.ts`, 5 tests pass (2026-12-30). Design in `docs/LEXICON_UPDATES.md`.
 - [ ] `board.ts`: 15×15 board, premium map, 61 premium squares
 - [ ] `board.test.ts`: counts 8/17/12/24, symmetry (H, V, transpose), centre DW, corners TW
 - [ ] `words.ts`: `extractWords` (single-tile, main word, cross-words, dedupe)
@@ -124,6 +128,9 @@ New folder: `tools/lexicon-pipeline/` (spec §12.9)
 - [ ] `tileset.ts`: the generator (§5.2) — sqrt shares, max 1, cap 14, total 98 + 2 blanks, vowel gate 38–45%, points by cumulative-frequency tier, `n'` = 8
 - [ ] `validate.ts`: invariants T1, T2, T3; `make lexicon` fails loudly on any failure
 - [ ] `package.ts`: write `lexicon.sqlite`, `tileset.json`, `manifest.json` with version strings and hashes
+- [ ] Apply curator CSV decisions: keep `accept` and `fix` rows, apply `merge` targets, drop `reject` rows; record them in the next build
+- [ ] Bump the lexicon version in the manifest: MAJOR for alphabet, tileset or word removal; MINOR for added words; PATCH for metadata only
+- [ ] `publish` target: upload the lexicon package and manifest to the stable HTTPS URL; keep old versions for saved games
 - [ ] Tests for T1–T3 and the generator
 - [ ] `enrich.ts`: definitions from Kaikki, frequency rank, part of speech vocabulary, examples
 - [ ] **(user)** Curator review: 200 accepted samples, 100 rejected samples, every flagged entry
@@ -149,7 +156,8 @@ New folder: `packages/engine/`
 - [ ] `engine.test.ts`: seeded games run to the end; exchange limits; bag invariants; end scoring
 - [ ] `storage.ts`: SQLite schema (game header, placed tiles, racks/bag, move log, `lexicon_meta`)
 - [ ] Save after each committed turn and each provisional placement
-- [ ] Resume: restore exact state; version mismatch warning; keep last 20 finished games
+- [ ] Local lexicon store: bundled baseline plus downloaded file; check manifest at launch; verify SHA-256; atomic swap; keep previous version
+- [ ] Resume with the exact saved lexicon version; if that file is gone and versions differ, show the S-31 version warning; keep last 20 finished games
 
 **Exit gate:** 100 seeded headless games terminate with valid scores. Save → kill → resume → submit gives the same score as an uninterrupted game.
 
@@ -167,6 +175,7 @@ New folder: `apps/mobile/` (Expo, TypeScript)
 - [ ] Assets: app icon, splash, tile textures, board texture — all original, made for this app
 - [ ] Navigation (Expo Router): routes for every v1.0 screen in spec §2
 - [ ] S-01 Splash, S-04 Home (silent guest, placeholder Play)
+- [ ] Settings / About: show lexicon version and offer "Update word list" when a compatible update exists
 - [ ] Show the app on a phone simulator or preview
 
 **Exit gate:** the app starts on a phone, Home looks like the target style, and there is no dependency on another app.
@@ -315,3 +324,4 @@ Only start when v1.0 is live and stable.
 | Board input on small phones | Board hard to use | Tap-and-drag prototypes tested early in Phase 6 |
 | Ad SDK in Expo | Needs a development build | Create the dev build in Phase 5, before Phase 10 |
 | Scope creep | v1.0 late | Async play and purchases stay in Phase 13 |
+| Lexicon update breaks saved games | Player loses a game after a word-list change | Version the lexicon from day one; save the version in each game; keep the previous lexicon file; warn on a major change (`docs/LEXICON_UPDATES.md`) |
