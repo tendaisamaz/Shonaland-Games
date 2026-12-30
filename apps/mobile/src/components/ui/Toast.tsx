@@ -1,8 +1,11 @@
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radii, shadows, spacing, type as typography } from '@/theme/theme';
 
+export type ToastKind = 'error' | 'success' | 'info';
+
 export interface ToastProps {
   message: string;
+  kind?: ToastKind;
   actionLabel?: string;
   onAction?: () => void;
   onDismiss?: () => void;
@@ -10,12 +13,19 @@ export interface ToastProps {
 }
 
 /** Dark pill toast for rejection messages and short confirmations. */
-export function Toast({ message, actionLabel, onAction, onDismiss, style }: ToastProps) {
+const ICONS: Record<ToastKind, { glyph: string; background: string }> = {
+  error: { glyph: '!', background: colors.warn },
+  success: { glyph: '✓', background: colors.accent },
+  info: { glyph: 'i', background: '#2E86C1' },
+};
+
+export function Toast({ message, kind = 'error', actionLabel, onAction, onDismiss, style }: ToastProps) {
+  const icon = ICONS[kind];
   return (
     <View accessible accessibilityLiveRegion="polite" style={[styles.toast, shadows.card, style]}>
-      <View style={styles.icon}>
+      <View style={[styles.icon, { backgroundColor: icon.background }]}>
         <Text allowFontScaling={false} style={styles.iconText}>
-          !
+          {icon.glyph}
         </Text>
       </View>
       <Text style={[typography.small, styles.message]}>{message}</Text>
@@ -46,7 +56,6 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: colors.warn,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
@@ -67,7 +76,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radii.tiny,
     backgroundColor: 'rgba(255,255,255,0.12)',
-    minHeight: 32,
+    minHeight: 44,
     justifyContent: 'center',
   },
   actionText: {

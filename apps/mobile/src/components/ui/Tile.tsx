@@ -11,6 +11,8 @@ export interface TileProps {
   blank?: boolean;
   disabled?: boolean;
   dimmed?: boolean;
+  invalid?: boolean;
+  testID?: string;
   onPress?: () => void;
   onLongPress?: () => void;
   accessibilityLabel?: string;
@@ -29,6 +31,8 @@ export function Tile({
   blank = false,
   disabled = false,
   dimmed = false,
+  invalid = false,
+  testID,
   onPress,
   onLongPress,
   accessibilityLabel,
@@ -51,6 +55,7 @@ export function Tile({
       onLongPress={onLongPress}
       disabled={disabled || (!onPress && !onLongPress)}
       accessibilityRole={onPress ? 'button' : 'image'}
+      testID={testID}
       accessibilityLabel={accessibilityLabel ?? `${label || 'blank'} tile${points !== undefined ? `, ${points} points` : ''}`}
       accessibilityState={{ disabled: disabled || (!onPress && !onLongPress), selected }}
       style={({ pressed }) => [
@@ -67,6 +72,7 @@ export function Tile({
           opacity: dimmed ? 0.55 : 1,
         },
         selected && styles.selected,
+        invalid && styles.invalid,
         pressed && styles.pressed,
         style,
       ]}
@@ -137,6 +143,11 @@ const styles = StyleSheet.create({
   selected: {
     transform: [{ translateY: -5 }, { scale: 1.04 }],
     borderColor: colors.orange,
+  },
+  invalid: {
+    borderColor: '#E09B00',
+    borderWidth: 2.5,
+    backgroundColor: '#FFF6D8',
   },
   pressed: {
     transform: [{ scale: 0.96 }],

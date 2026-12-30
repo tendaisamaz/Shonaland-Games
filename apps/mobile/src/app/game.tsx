@@ -1,22 +1,162 @@
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FeltBackground } from '@/components/FeltBackground';
-import { Board, Button, ScoreChip, Tile, Toast, type BoardTileView } from '@/components/ui';
-import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
+import { OfflineBanner } from '@/components/OfflineBanner';
+import {
+  Board,
+  Button,
+  OptionButton,
+  ScoreChip,
+  Sheet,
+  Tile,
+  Toast,
+  type BoardTileView,
+  type ToastKind,
+} from '@/components/ui';
+import { DraggableRackTile } from '@/components/game/DraggableRackTile';
+import { HandoffOverlay } from '@/components/game/HandoffOverlay';
+import { PostPlayCard, type PostPlayData } from '@/components/game/PostPlayCard';
+import { ALPHABET_GROUPS } from '@/constants/alphabet';
+import { CURRENT_VERSIONS, getGloss, getLexicon, TILESET } from '@/engine/lexicon';
+import {
+  planBotAction,
+  preloadBotTrie,
+  getBotTrie,
+  type BotDifficulty,
+} from '@/engine/bot-runtime';
+import {
+  clearActiveGame,
+  loadActiveGame,
+  saveActiveGame,
+  saveLastResult,
+  type GameMode,
+} from '@/engine/game-storage';
+import {
+  applyAction,
+  checkResumeCompatibility,
+  type GameState,
+  type Move,
+  type Player,
+} from '../../../../packages/engine/src/index.ts';
+import { cellKey } from '../../../../packages/core/src/board.ts';
+import { computeScore } from '../../../../packages/core/src/score.ts';
+import { extractWords } from '../../../../packages/core/src/words.ts';
+import { addPlayedWords, addVocabularyWord } from '@/lib/vocabulary';
+import { recordFinishedGame } from '@/lib/stats';
+import { useSettings } from '@/lib/settings';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { hapticTap, playSound, type SoundEvent } from '@/lib/sound';
 import { colors, layout, radii, shadows, spacing, type as typography } from '@/theme/theme';
 
-const SAMPLE_BOARD: Record<string, BoardTileView> = {
-  '8,6': { unit: 'ch', points: 3 },
-  '8,7': { unit: 'i', points: 1 },
-  '8,8': { unit: 'k', points: 4 },
-  '8,9': { unit: 'o', points: 1 },
-  '8,10': { unit: 'r', points: 2 },
-  '8,11': { unit: 'o', points: 1 },
-};
+type SheetName =
+  | 'pause'
+  | 'exchangeMenu'
+  | 'exchange'
+  | 'passConfirm'
+  | 'tiles'
+  | 'abandonConfirm'
+  | 'blank'
+  | 'gloss'
+  | 'placeAt'
+  | 'version'
+  | null;
 
-const SAMPLE_RACK = ['a', 'ch', 'i', 'k', 'o', 'r', "n'"];
+interface Notice {
+  message: string;
+  kind: ToastKind;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+interface DragState {
+  tileId: string;
+  x: number;
+  y: number;
+  target: { row: number; col: number } | null;
+}
+
+interface DragBox {
+  x: number;
+  y: number;
+  size: number;
+  scrollX: number;
+  scrollY: number;
+}
+
+interface GlossInfo {
+  word: string;
+  units: string[];
+  definitionEnglish?: string;
+  partOfSpeech?: string;
+  exampleSentence?: string;
+}
+
+interface HandoffState {
+  name: string;
+  playerNumber: number;
+  turnNumber: number;
+}
+
+const ALPHABET_UNITS = ALPHABET_GROUPS.flatMap((group) => group.units);
+const RACK_SLOTS = 7;
+const GHOST_SIZE = 44;
+
+function rejectionCopy(reason?: string, word?: string): string {
+  switch (reason) {
+    case 'NOT_IN_LEXICON':
+      return `'${word ?? ''}' isn't in our word list`;
+    case 'NOT_IN_LINE':
+      return 'Tiles must be in one row or column';
+    case 'GAP':
+      return "There's a gap between your tiles";
+    case 'OFF_CENTRE':
+      return 'The first word must cover the centre star';
+    case 'DISCONNECTED':
+      return 'Your word must connect to tiles on the board';
+    case 'TOO_SHORT':
+      return 'Words need at least 2 tiles';
+    case 'NO_TILES':
+      return 'Place at least one tile first';
+    default:
+      return 'That play cannot be placed.';
+  }
+}
+
+function engineErrorCopy(error?: string): string {
+  switch (error) {
+    case 'NO_TILES':
+      return 'Place at least one tile first.';
+    case 'TILES_PLACED':
+      return 'Recall your placed tiles first.';
+    case 'GAME_FINISHED':
+      return 'This game has ended.';
+    case 'CELL_OCCUPIED':
+      return 'That square already has a tile.';
+    case 'TILE_NOT_IN_RACK':
+      return 'That tile is not in the rack.';
+    case 'BAG_TOO_SMALL':
+      return 'The bag does not have enough tiles.';
+    case 'BLANK_NEEDS_TOKEN':
+      return 'Choose a unit for the blank tile.';
+    case 'INVALID_BLANK_TOKEN':
+      return 'Choose a unit from the list.';
+    case 'NO_TILES_SELECTED':
+      return 'Choose at least one tile to exchange.';
+    default:
+      return 'That action is not possible now.';
+  }
+}
 
 function BoostBadge({
   glyph,
@@ -46,7 +186,17 @@ function BoostBadge({
   );
 }
 
-function BarIcon({ glyph, count, label, onPress }: { glyph: string; count?: string; label: string; onPress: () => void }) {
+function BarIcon({
+  glyph,
+  count,
+  label,
+  onPress,
+}: {
+  glyph: string;
+  count?: number;
+  label: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       onPress={onPress}
@@ -54,33 +204,1083 @@ function BarIcon({ glyph, count, label, onPress }: { glyph: string; count?: stri
       accessibilityLabel={label}
       style={({ pressed }) => [styles.barButton, pressed && styles.pressed]}
     >
-      {count ? <Text style={styles.barCount}>{count}</Text> : <Text style={styles.barGlyph}>{glyph}</Text>}
+      {count !== undefined ? <Text style={styles.barCount}>{count}</Text> : <Text style={styles.barGlyph}>{glyph}</Text>}
     </Pressable>
   );
 }
 
-/** S-11 Game Board visual shell: green turn header, score cards, boost strip, premium board, glossy rack and green bottom bar. */
+function CoordStepper({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const lower = label.toLowerCase();
+  return (
+    <View style={styles.stepperRow}>
+      <Text style={styles.stepperLabel}>{label}</Text>
+      <View style={styles.stepper}>
+        <Pressable
+          onPress={() => onChange(Math.max(1, value - 1))}
+          accessibilityRole="button"
+          accessibilityLabel={`Decrease ${lower}`}
+          style={({ pressed }) => [styles.stepperButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.stepperButtonText}>−</Text>
+        </Pressable>
+        <Text style={styles.stepperValue} accessibilityLabel={`${label} ${value}`}>
+          {value}
+        </Text>
+        <Pressable
+          onPress={() => onChange(Math.min(15, value + 1))}
+          accessibilityRole="button"
+          accessibilityLabel={`Increase ${lower}`}
+          style={({ pressed }) => [styles.stepperButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.stepperButtonText}>+</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** S-11 Game Board: local loop with tap placement, drag, zoom, bots, post-play, handoff and saving. */
 export default function GameScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const settings = useSettings();
+  const reduceMotion = useReduceMotion();
+  const online = useOnlineStatus();
+
+  const [game, setGame] = useState<GameState | null>(null);
+  const [boosts, setBoosts] = useState(false);
+  const [mode, setMode] = useState<GameMode>('pass');
+  const [difficulty, setDifficulty] = useState<BotDifficulty>('medium');
+  const [loading, setLoading] = useState(true);
+  const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<SheetName>(null);
+  const [exchangeSelected, setExchangeSelected] = useState<string[]>([]);
+  const [blankTarget, setBlankTarget] = useState<{ row: number; col: number } | null>(null);
+  const [blankUnit, setBlankUnit] = useState('a');
+  const [invalidCells, setInvalidCells] = useState<string[]>([]);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const [zoomFocus, setZoomFocus] = useState<{ row: number; col: number } | null>(null);
+  const [postPlay, setPostPlay] = useState<PostPlayData | null>(null);
+  const [handoff, setHandoff] = useState<HandoffState | null>(null);
+  const [botThinking, setBotThinking] = useState(false);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [gloss, setGloss] = useState<GlossInfo | null>(null);
+  const [placeAt, setPlaceAt] = useState<{ row: number; col: number }>({ row: 8, col: 8 });
+  const [versionWarning, setVersionWarning] = useState<string[]>([]);
+  const zoomHRef = useRef<ScrollViewInstance>(null);
+  const zoomVRef = useRef<ScrollViewInstance>(null);
+  const boardWrapRef = useRef<ComponentRef<typeof View>>(null);
+  const zoomBoardWrapRef = useRef<ComponentRef<typeof View>>(null);
+  const dragBoxRef = useRef<DragBox | null>(null);
+  const dragPointRef = useRef<{ x: number; y: number } | null>(null);
+  const zoomScrollRef = useRef({ x: 0, y: 0 });
+  const lastBotKeyRef = useRef<string | null>(null);
+  const finishingRef = useRef(false);
+
+  const ctx = useMemo(() => ({ lexicon: getLexicon(), tileSet: TILESET }), []);
   const trayWidth = Math.max(280, Math.min(layout.maxAppWidth - 28, window.width - 28));
-  const tileSize = Math.floor((trayWidth - 18 - 7 * 4) / 7);
-  const boardMax = Math.max(250, Math.min(420, window.width - 28, window.height - 360));
-  const [notice, setNotice] = useState<string | null>(null);
+  const tileSize = Math.floor((trayWidth - 18 - RACK_SLOTS * 4) / RACK_SLOTS);
+  const boardMax = Math.max(250, Math.min(420, window.width - 28, window.height - (boosts ? 376 : 334)));
+  // Keep each zoomed cell at least 44 px: 44 * 15 + gaps/padding/border = 700.
+  const zoomWidth = Math.max(700, Math.round(boardMax * 2.2));
+  const zoomOffsetX = Math.max(0, Math.round((zoomWidth - window.width) / 2));
+  const zoomOffsetY = Math.max(0, Math.round((zoomWidth - Math.max(200, window.height - 230)) / 2));
 
-  const rackTiles = useMemo(
-    () =>
-      SAMPLE_RACK.map((unit) => ({
-        unit,
-        points: SAMPLE_TILESET_POINTS[unit],
-      })),
-    [],
+  const player = game ? game.players[game.currentPlayerIndex] : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const saved = await loadActiveGame();
+      if (cancelled) return;
+      if (!saved) {
+        router.replace('/setup');
+        return;
+      }
+      const savedMode: GameMode = saved.mode ?? (saved.state.players.some((p) => p.isBot) ? 'bot' : 'pass');
+      const savedDifficulty: BotDifficulty = saved.difficulty ?? 'medium';
+      if (saved.state.status === 'FINISHED') {
+        try {
+          await saveLastResult(saved.state, saved.boosts, {
+            mode: savedMode,
+            difficulty: savedMode === 'bot' ? savedDifficulty : undefined,
+          });
+          await clearActiveGame();
+        } catch {
+          // The results screen shows an empty state if the result cannot be stored.
+        }
+        if (!cancelled) router.replace('/results');
+        return;
+      }
+      const compatibility = checkResumeCompatibility(saved.state, CURRENT_VERSIONS);
+      if (!compatibility.canResume) {
+        // Keep the saved record so Home can show the S-31 discard prompt.
+        if (!cancelled) {
+          setLoading(false);
+          router.replace('/home');
+        }
+        return;
+      }
+      if (!cancelled) {
+        setGame(saved.state);
+        setBoosts(saved.boosts);
+        setMode(savedMode);
+        setDifficulty(savedDifficulty);
+        if (compatibility.warnings.length > 0) {
+          setVersionWarning(compatibility.warnings);
+          setSheet('version');
+        }
+        if (saved.state.players.some((p) => p.isBot)) preloadBotTrie();
+        setLoading(false);
+      }
+    })().catch(() => {
+      if (!cancelled) {
+        setLoading(false);
+        router.replace('/setup');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), notice.actionLabel ? 6000 : 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (invalidCells.length === 0) return;
+    const timer = setTimeout(() => setInvalidCells([]), 1100);
+    return () => clearTimeout(timer);
+  }, [invalidCells]);
+
+  useEffect(() => {
+    if (!zoomed) return;
+    zoomScrollRef.current = { x: 0, y: 0 };
+    const timer = setTimeout(() => {
+      let offsetX = zoomOffsetX;
+      let offsetY = zoomOffsetY;
+      if (zoomFocus) {
+        const cell = zoomWidth / 15;
+        const viewHeight = Math.max(220, window.height - 230);
+        const centerX = (zoomFocus.col - 0.5) * cell;
+        const centerY = (zoomFocus.row - 0.5) * cell;
+        offsetX = Math.max(0, Math.min(zoomWidth - window.width, Math.round(centerX - window.width / 2)));
+        offsetY = Math.max(0, Math.min(Math.max(0, zoomWidth - viewHeight), Math.round(centerY - viewHeight / 2)));
+      }
+      zoomScrollRef.current = { x: offsetX, y: offsetY };
+      zoomVRef.current?.scrollTo({ y: offsetY, animated: !reduceMotion });
+      zoomHRef.current?.scrollTo({ x: offsetX, animated: !reduceMotion });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [zoomed, zoomFocus, zoomOffsetX, zoomOffsetY, zoomWidth, window.width, window.height, reduceMotion]);
+
+  const boardTiles = useMemo(() => {
+    const tiles: Record<string, BoardTileView> = {};
+    if (!game) return tiles;
+    const invalid = new Set(invalidCells);
+    for (const tile of game.board) {
+      const key = cellKey(tile.row, tile.col);
+      tiles[key] = {
+        unit: tile.token,
+        points: tile.isBlank ? 0 : TILESET.points[tile.token],
+        blank: tile.isBlank,
+        invalid: invalid.has(key),
+      };
+    }
+    for (const tile of game.pending) {
+      const key = cellKey(tile.row, tile.col);
+      tiles[key] = {
+        unit: tile.token,
+        points: tile.isBlank ? 0 : TILESET.points[tile.token],
+        blank: tile.isBlank,
+        pending: true,
+        invalid: invalid.has(key),
+      };
+    }
+    return tiles;
+  }, [game, invalidCells]);
+
+  // Preview points without the word list check, so the setting never reveals validity.
+  const previewPoints = useMemo(() => {
+    if (!game || game.pending.length === 0) return null;
+    try {
+      const words = extractWords(game.pending, game.board);
+      return computeScore(words, game.pending, TILESET);
+    } catch {
+      // Tiles are not in one line yet. Show a rough tile value, not a validity hint.
+      let total = 0;
+      for (const tile of game.pending) {
+        total += tile.isBlank ? 0 : (TILESET.points[tile.token] ?? 0);
+      }
+      if (game.pending.length === 7) total += 50;
+      return total;
+    }
+  }, [game]);
+
+  const bagCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    let blanks = 0;
+    if (!game) return { counts, blanks };
+    for (const tile of game.bag) {
+      if (tile.isBlank || tile.token === null) blanks += 1;
+      else counts[tile.token] = (counts[tile.token] ?? 0) + 1;
+    }
+    return { counts, blanks };
+  }, [game]);
+
+  function sfx(event: SoundEvent, strong = false): void {
+    if (settings.soundEffects) playSound(event);
+    if (settings.haptics) hapticTap(strong || event === 'submit' || event === 'error');
+  }
+
+  function needsHandoff(state: GameState): boolean {
+    const next = state.players[state.currentPlayerIndex];
+    if (!next || next.isBot) return false;
+    const humans = state.players.filter((item) => !item.isBot).length;
+    return state.players.some((item) => item.isBot) ? humans > 1 : true;
+  }
+
+  function finishAndShowResults(state: GameState, boostsOn: boolean): void {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
+    void (async () => {
+      try {
+        await saveLastResult(state, boostsOn, {
+          mode,
+          difficulty: mode === 'bot' ? difficulty : undefined,
+        });
+        await clearActiveGame();
+      } catch {
+        // Results still opens; it shows its empty state if storage failed.
+      }
+      try {
+        await recordFinishedGame(state, { mode });
+      } catch {
+        // Stats are optional.
+      }
+      router.replace('/results');
+    })();
+  }
+
+  function acceptState(next: GameState): void {
+    setGame(next);
+    if (next.status === 'FINISHED') {
+      finishAndShowResults(next, boosts);
+      return;
+    }
+    void saveActiveGame(next, boosts, {
+      mode,
+      difficulty: mode === 'bot' ? difficulty : undefined,
+    }).catch(() => {
+      setNotice({ message: 'Could not save the game on this device.', kind: 'error' });
+    });
+    if (next.players.some((item) => item.isBot)) preloadBotTrie();
+  }
+
+  function closeSheet(): void {
+    setSheet(null);
+    setBlankTarget(null);
+    setExchangeSelected([]);
+  }
+
+  function failingCells(result: { error?: string; word?: string }): string[] {
+    if (!game) return [];
+    if (result.error === 'NOT_IN_LEXICON' && result.word) {
+      try {
+        const words = extractWords(game.pending, game.board);
+        const failing = words.find((word) => word.text === result.word);
+        if (failing) return failing.cells.map((cell) => cellKey(cell.row, cell.col));
+      } catch {
+        // Fall back to all provisional tiles.
+      }
+    }
+    return game.pending.map((tile) => cellKey(tile.row, tile.col));
+  }
+
+  function pickUpTile(tileId: string): void {
+    if (!game) return;
+    if (game.players[game.currentPlayerIndex]?.isBot) return;
+    const recalled = applyAction(game, { type: 'RECALL_TILES' }, ctx);
+    if (!recalled.ok) return;
+    let next = recalled.state;
+    for (const tile of game.pending) {
+      if (tile.tileId === tileId) continue;
+      const replaced = applyAction(
+        next,
+        {
+          type: 'PLACE_TILE',
+          tileId: tile.tileId,
+          row: tile.row,
+          col: tile.col,
+          blankToken: tile.isBlank ? tile.token : undefined,
+        },
+        ctx,
+      );
+      if (!replaced.ok) break;
+      next = replaced.state;
+    }
+    acceptState(next);
+    setSelectedTileId(tileId);
+    setInvalidCells([]);
+    sfx('pickup');
+  }
+
+  function getBoardWordAt(row: number, col: number): { word: string; units: string[] } | null {
+    if (!game) return null;
+    const map = new Map(game.board.map((tile) => [cellKey(tile.row, tile.col), tile]));
+    if (!map.has(cellKey(row, col))) return null;
+    let top = row;
+    let bottom = row;
+    let left = col;
+    let right = col;
+    while (map.has(cellKey(top - 1, col))) top -= 1;
+    while (map.has(cellKey(bottom + 1, col))) bottom += 1;
+    while (map.has(cellKey(row, left - 1))) left -= 1;
+    while (map.has(cellKey(row, right + 1))) right += 1;
+    const horizontal = right - left + 1;
+    const vertical = bottom - top + 1;
+    const units: string[] = [];
+    if (horizontal >= vertical && horizontal >= 2) {
+      for (let c = left; c <= right; c += 1) units.push(map.get(cellKey(row, c))!.token);
+    } else if (vertical >= 2) {
+      for (let r = top; r <= bottom; r += 1) units.push(map.get(cellKey(r, col))!.token);
+    } else {
+      return null;
+    }
+    return { word: units.join(''), units };
+  }
+
+  function openGlossForCell(row: number, col: number): void {
+    const found = getBoardWordAt(row, col);
+    if (!found) {
+      setNotice({ message: 'Tap a tile inside a word to see its meaning.', kind: 'info' });
+      return;
+    }
+    const info = getGloss(found.word);
+    setGloss({
+      word: found.word,
+      units: found.units,
+      definitionEnglish: info?.definitionEnglish,
+      partOfSpeech: info?.partOfSpeech,
+      exampleSentence: info?.exampleSentence,
+    });
+    setSheet('gloss');
+  }
+
+  function openZoomAt(row: number, col: number): void {
+    setZoomFocus({ row, col });
+    setZoomed(true);
+  }
+
+  function guardHumanTurn(): boolean {
+    if (!game) return false;
+    if (game.players[game.currentPlayerIndex]?.isBot) {
+      setNotice({ message: 'Wait for the bot to play.', kind: 'info' });
+      return false;
+    }
+    return true;
+  }
+
+  function handleCellPress(row: number, col: number): void {
+    if (!game || !player) return;
+    if (!guardHumanTurn()) return;
+    const pendingTile = game.pending.find((tile) => tile.row === row && tile.col === col);
+    if (pendingTile) {
+      pickUpTile(pendingTile.tileId);
+      return;
+    }
+    const boardTile = game.board.find((tile) => tile.row === row && tile.col === col);
+    if (boardTile) {
+      if (selectedTileId) {
+        setNotice({ message: 'That square already has a tile.', kind: 'info' });
+        return;
+      }
+      openGlossForCell(row, col);
+      return;
+    }
+    if (!zoomed) {
+      openZoomAt(row, col);
+      if (selectedTileId) {
+        setNotice({ message: 'Tap the square again to place your tile.', kind: 'info' });
+      }
+      return;
+    }
+    if (!selectedTileId) {
+      setNotice({ message: 'Tap a tile from your rack first.', kind: 'info' });
+      return;
+    }
+    const tile = player.rack.find((item) => item.id === selectedTileId);
+    if (!tile) {
+      setSelectedTileId(null);
+      return;
+    }
+    if (tile.isBlank) {
+      setBlankTarget({ row, col });
+      setBlankUnit('a');
+      setSheet('blank');
+      return;
+    }
+    const result = applyAction(game, { type: 'PLACE_TILE', tileId: tile.id, row, col }, ctx);
+    if (result.ok) {
+      acceptState(result.state);
+      setSelectedTileId(null);
+      setInvalidCells([]);
+      if (zoomed) setZoomFocus({ row, col });
+      sfx('place');
+    } else {
+      sfx('error');
+      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+    }
+  }
+
+  function handleCellLongPress(row: number, col: number): void {
+    if (!game) return;
+    if (game.players[game.currentPlayerIndex]?.isBot) return;
+    const pendingTile = game.pending.find((tile) => tile.row === row && tile.col === col);
+    if (pendingTile) pickUpTile(pendingTile.tileId);
+  }
+
+  function handleRecall(): void {
+    if (!game) return;
+    if (!guardHumanTurn()) return;
+    if (game.pending.length === 0) {
+      setNotice({ message: 'No tiles to recall.', kind: 'info' });
+      return;
+    }
+    const result = applyAction(game, { type: 'RECALL_TILES' }, ctx);
+    if (!result.ok) {
+      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+      return;
+    }
+    acceptState(result.state);
+    setSelectedTileId(null);
+    setInvalidCells([]);
+    setNotice({ message: 'Tiles returned to your rack.', kind: 'info' });
+    sfx('pickup');
+  }
+
+  function handleShuffle(): void {
+    if (!game) return;
+    if (!guardHumanTurn()) return;
+    const result = applyAction(game, { type: 'SHUFFLE_RACK' }, ctx);
+    if (!result.ok) {
+      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+      return;
+    }
+    acceptState(result.state);
+    setSelectedTileId(null);
+  }
+
+  function openExchange(): void {
+    if (!game) return;
+    if (!guardHumanTurn()) return;
+    if (game.pending.length > 0) {
+      closeSheet();
+      setNotice({ message: 'Recall your placed tiles before you exchange.', kind: 'error' });
+      return;
+    }
+    setExchangeSelected([]);
+    setSheet('exchange');
+  }
+
+  function openPassConfirm(): void {
+    if (!game) return;
+    if (!guardHumanTurn()) return;
+    if (game.pending.length > 0) {
+      closeSheet();
+      setNotice({ message: 'Recall your placed tiles before you pass.', kind: 'error' });
+      return;
+    }
+    setSheet('passConfirm');
+  }
+
+  function openPlaceAt(): void {
+    if (!game || !player) return;
+    if (!guardHumanTurn()) return;
+    const start = pendingFocus() ?? zoomFocus ?? { row: 8, col: 8 };
+    setPlaceAt({ row: start.row, col: start.col });
+    setSheet('placeAt');
+  }
+
+  function pendingFocus(): { row: number; col: number } | null {
+    if (!game || game.pending.length === 0) return null;
+    const first = game.pending[0];
+    return { row: first.row, col: first.col };
+  }
+
+  function handlePlaceAt(): void {
+    if (!game || !player) return;
+    if (!guardHumanTurn()) return;
+    if (!selectedTileId) {
+      setNotice({ message: 'Select a rack tile first.', kind: 'info' });
+      return;
+    }
+    const tile = player.rack.find((item) => item.id === selectedTileId);
+    if (!tile) {
+      setSelectedTileId(null);
+      return;
+    }
+    const occupied =
+      game.board.some((item) => item.row === placeAt.row && item.col === placeAt.col) ||
+      game.pending.some((item) => item.row === placeAt.row && item.col === placeAt.col);
+    if (occupied) {
+      sfx('error');
+      setNotice({ message: 'That square already has a tile.', kind: 'error' });
+      return;
+    }
+    if (tile.isBlank) {
+      setBlankTarget({ row: placeAt.row, col: placeAt.col });
+      setBlankUnit('a');
+      setSheet('blank');
+      return;
+    }
+    const result = applyAction(
+      game,
+      { type: 'PLACE_TILE', tileId: tile.id, row: placeAt.row, col: placeAt.col },
+      ctx,
+    );
+    if (!result.ok) {
+      sfx('error');
+      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+      return;
+    }
+    acceptState(result.state);
+    setSelectedTileId(null);
+    setInvalidCells([]);
+    setSheet(null);
+    if (zoomed) setZoomFocus({ row: placeAt.row, col: placeAt.col });
+    sfx('place');
+  }
+
+  function handleSubmit(): void {
+    if (!game || !player) return;
+    if (!guardHumanTurn()) return;
+    if (game.pending.length === 0) {
+      setSheet('exchangeMenu');
+      return;
+    }
+    const tileCount = game.pending.length;
+    const result = applyAction(game, { type: 'SUBMIT' }, ctx);
+    if (result.ok) {
+      setInvalidCells([]);
+      setSelectedTileId(null);
+      setZoomFocus(null);
+      const move = result.move;
+      if (move && move.type === 'PLAY') {
+        void addPlayedWords(move.words.map((word) => word.text)).catch(() => undefined);
+      }
+      if (result.state.status === 'FINISHED') {
+        sfx('success', true);
+        finishAndShowResults(result.state, boosts);
+        return;
+      }
+      sfx('submit', true);
+      acceptState(result.state);
+      if (move && move.type === 'PLAY') {
+        setPostPlay({
+          playerName: player.name,
+          isBot: false,
+          words: move.words,
+          score: move.score,
+          bingo: tileCount === 7 || move.bingo,
+          finished: false,
+        });
+      }
+      return;
+    }
+    const message = rejectionCopy(result.error, result.word);
+    setInvalidCells(failingCells(result));
+    sfx('error');
+    const canSuggest = result.error === 'NOT_IN_LEXICON' && Boolean(result.word);
+    setNotice({
+      message,
+      kind: 'error',
+      actionLabel: canSuggest ? 'Suggest this word' : undefined,
+      onAction: canSuggest
+        ? () => {
+            setNotice(null);
+            router.push({ pathname: '/suggest', params: { word: result.word } });
+          }
+        : undefined,
+    });
+  }
+
+  function toggleExchangeTile(tileId: string): void {
+    setExchangeSelected((previous) =>
+      previous.includes(tileId) ? previous.filter((id) => id !== tileId) : [...previous, tileId],
+    );
+  }
+
+  function confirmExchange(): void {
+    if (!game || !player || exchangeSelected.length === 0) return;
+    if (!guardHumanTurn()) return;
+    const count = exchangeSelected.length;
+    const result = applyAction(game, { type: 'EXCHANGE', tileIds: exchangeSelected }, ctx);
+    if (!result.ok) {
+      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+      return;
+    }
+    closeSheet();
+    setSelectedTileId(null);
+    setInvalidCells([]);
+    sfx('success');
+    acceptState(result.state);
+    if (result.state.status !== 'FINISHED') {
+      setNotice({ message: `${player.name} exchanged ${count} ${count === 1 ? 'tile' : 'tiles'}.`, kind: 'success' });
+      queueHandoff(result.state);
+    }
+  }
+
+  function confirmPass(): void {
+    if (!game || !player) return;
+    if (!guardHumanTurn()) return;
+    const nextPlayer = game.players[(game.currentPlayerIndex + 1) % game.players.length];
+    const result = applyAction(game, { type: 'PASS' }, ctx);
+    if (!result.ok) {
+      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+      return;
+    }
+    closeSheet();
+    setSelectedTileId(null);
+    setInvalidCells([]);
+    sfx('success');
+    acceptState(result.state);
+    if (result.state.status !== 'FINISHED') {
+      setNotice({ message: `${player.name} passed. ${nextPlayer.name}'s turn.`, kind: 'info' });
+      queueHandoff(result.state);
+    }
+  }
+
+  function confirmBlank(): void {
+    if (!game || !blankTarget || !selectedTileId) return;
+    if (!guardHumanTurn()) return;
+    const result = applyAction(
+      game,
+      { type: 'PLACE_TILE', tileId: selectedTileId, row: blankTarget.row, col: blankTarget.col, blankToken: blankUnit },
+      ctx,
+    );
+    if (!result.ok) {
+      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+      return;
+    }
+    acceptState(result.state);
+    setSelectedTileId(null);
+    setInvalidCells([]);
+    if (zoomed && blankTarget) setZoomFocus({ row: blankTarget.row, col: blankTarget.col });
+    closeSheet();
+    sfx('place');
+  }
+
+  async function confirmAbandon(): Promise<void> {
+    closeSheet();
+    try {
+      await clearActiveGame();
+    } catch {
+      // Return Home even if storage could not be cleared.
+    }
+    router.replace('/home');
+  }
+
+  function queueHandoff(state: GameState): void {
+    if (settings.quickPass) return;
+    if (state.status !== 'IN_PROGRESS' || !needsHandoff(state)) return;
+    const next = state.players[state.currentPlayerIndex];
+    if (!next) return;
+    setHandoff({ name: next.name, playerNumber: state.currentPlayerIndex + 1, turnNumber: state.turnNumber });
+  }
+
+  function continueAfterPostPlay(): void {
+    setPostPlay(null);
+    if (!game || game.status !== 'IN_PROGRESS') return;
+    queueHandoff(game);
+  }
+
+  function executeBotTurn(state: GameState, botPlayer: Player): void {
+    const botKey = `${state.gameId}:${state.turnNumber}:${state.currentPlayerIndex}:${state.moveLog.length}`;
+    if (lastBotKeyRef.current === botKey) return;
+    lastBotKeyRef.current = botKey;
+    setBotThinking(true);
+    try {
+      const plan = planBotAction(state, botPlayer.rack, ctx, getBotTrie(), difficulty);
+      let next = state;
+      let move: Move | undefined;
+      let actionError: string | undefined;
+      if (plan.type === 'PLAY') {
+        for (const placement of plan.move.placements) {
+          const placed = applyAction(
+            next,
+            {
+              type: 'PLACE_TILE',
+              tileId: placement.tileId,
+              row: placement.row,
+              col: placement.col,
+              blankToken: placement.blankToken,
+            },
+            ctx,
+          );
+          if (!placed.ok) {
+            actionError = placed.error;
+            break;
+          }
+          next = placed.state;
+        }
+        if (!actionError) {
+          const submitted = applyAction(next, { type: 'SUBMIT' }, ctx);
+          if (submitted.ok) {
+            next = submitted.state;
+            move = submitted.move;
+          } else {
+            actionError = submitted.error;
+          }
+        }
+      } else if (plan.type === 'EXCHANGE') {
+        const exchanged = applyAction(next, { type: 'EXCHANGE', tileIds: plan.tileIds }, ctx);
+        if (exchanged.ok) {
+          next = exchanged.state;
+          move = exchanged.move;
+        } else {
+          actionError = exchanged.error;
+        }
+      } else {
+        const passed = applyAction(next, { type: 'PASS' }, ctx);
+        if (passed.ok) {
+          next = passed.state;
+          move = passed.move;
+        } else {
+          actionError = passed.error;
+        }
+      }
+      if (actionError || !move) {
+        const passed = applyAction(state, { type: 'PASS' }, ctx);
+        if (passed.ok) {
+          next = passed.state;
+          move = passed.move;
+        }
+      }
+      setBotThinking(false);
+      if (move && move.type === 'PLAY') {
+        void addPlayedWords(move.words.map((word) => word.text)).catch(() => undefined);
+      }
+      if (next.status === 'FINISHED') {
+        finishAndShowResults(next, boosts);
+        return;
+      }
+      if (move && move.type === 'PLAY') {
+        acceptState(next);
+        setPostPlay({
+          playerName: botPlayer.name,
+          isBot: true,
+          words: move.words,
+          score: move.score,
+          bingo: move.placed.length === 7 || move.bingo,
+          finished: false,
+        });
+        sfx('place');
+      } else {
+        acceptState(next);
+        if (move && move.type === 'EXCHANGE') {
+          setNotice({
+            message: `${botPlayer.name} exchanged ${move.count} ${move.count === 1 ? 'tile' : 'tiles'}.`,
+            kind: 'info',
+          });
+        } else {
+          setNotice({ message: `${botPlayer.name} passed.`, kind: 'info' });
+        }
+        queueHandoff(next);
+      }
+    } catch {
+      setBotThinking(false);
+      const passed = applyAction(state, { type: 'PASS' }, ctx);
+      if (passed.ok) {
+        setNotice({ message: `${botPlayer.name} could not move and passed.`, kind: 'info' });
+        acceptState(passed.state);
+      }
+    }
+  }
+
+  const botKey =
+    game &&
+    player?.isBot &&
+    game.status === 'IN_PROGRESS' &&
+    !postPlay &&
+    !handoff &&
+    !sheet
+      ? `${game.gameId}:${game.turnNumber}:${game.currentPlayerIndex}:${game.moveLog.length}`
+      : null;
+
+  useEffect(() => {
+    if (!botKey) {
+      setBotThinking(false);
+      return;
+    }
+    if (!game || !player?.isBot) return;
+    preloadBotTrie();
+    setBotThinking(true);
+    let cancelled = false;
+    const snapshot = game;
+    const botPlayer = player;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      executeBotTurn(snapshot, botPlayer);
+    }, 850);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [botKey]);
+
+  useEffect(() => {
+    if (!postPlay || !settings.quickPass) return;
+    const timer = setTimeout(() => continueAfterPostPlay(), 3000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postPlay, settings.quickPass]);
+
+  useEffect(() => {
+    if (!handoff || !settings.quickPass) return;
+    const timer = setTimeout(() => setHandoff(null), 3000);
+    return () => clearTimeout(timer);
+  }, [handoff, settings.quickPass]);
+
+  function measureDragBox(): void {
+    const ref = zoomed ? zoomBoardWrapRef : boardWrapRef;
+    const scroll = { ...zoomScrollRef.current };
+    ref.current?.measureInWindow((x, y, width) => {
+      dragBoxRef.current = { x, y, size: width, scrollX: scroll.x, scrollY: scroll.y };
+    });
+  }
+
+  function cellAtPoint(x: number, y: number): { row: number; col: number } | null {
+    const box = dragBoxRef.current;
+    if (!box) return null;
+    const offsetX = box.x - (zoomScrollRef.current.x - box.scrollX);
+    const offsetY = box.y - (zoomScrollRef.current.y - box.scrollY);
+    const cell = box.size / 15;
+    const col = Math.floor((x - offsetX) / cell) + 1;
+    const row = Math.floor((y - offsetY) / cell) + 1;
+    if (row < 1 || row > 15 || col < 1 || col > 15) return null;
+    return { row, col };
+  }
+
+  function handleDragStart(tileId: string, x: number, y: number): void {
+    if (!game || postPlay || handoff || sheet || !guardHumanTurn()) return;
+    measureDragBox();
+    dragPointRef.current = { x, y };
+    setSelectedTileId(tileId);
+    setDrag({ tileId, x, y, target: null });
+    sfx('pickup');
+  }
+
+  function handleDragMove(tileId: string, x: number, y: number): void {
+    dragPointRef.current = { x, y };
+    const target = cellAtPoint(x, y);
+    setDrag((previous) => {
+      if (!previous || previous.tileId !== tileId) return previous;
+      if (
+        previous.x === x &&
+        previous.y === y &&
+        previous.target?.row === target?.row &&
+        previous.target?.col === target?.col
+      ) {
+        return previous;
+      }
+      return { ...previous, x, y, target };
+    });
+  }
+
+  function handleDragCancel(): void {
+    dragPointRef.current = null;
+    dragBoxRef.current = null;
+    setDrag(null);
+  }
+
+  function handleDragEnd(tileId: string, x: number, y: number): void {
+    const target = cellAtPoint(x, y);
+    dragPointRef.current = null;
+    dragBoxRef.current = null;
+    setDrag(null);
+    if (!game || postPlay || handoff) return;
+    if (!guardHumanTurn()) return;
+    if (!target) {
+      setNotice({ message: 'Drop the tile on a square.', kind: 'info' });
+      return;
+    }
+    const occupied =
+      game.board.some((tile) => tile.row === target.row && tile.col === target.col) ||
+      game.pending.some((tile) => tile.row === target.row && tile.col === target.col);
+    if (occupied) {
+      sfx('error');
+      setNotice({ message: 'That square already has a tile.', kind: 'error' });
+      return;
+    }
+    const tile = player?.rack.find((item) => item.id === tileId);
+    if (!tile) {
+      setSelectedTileId(null);
+      return;
+    }
+    if (tile.isBlank) {
+      setSelectedTileId(tile.id);
+      setBlankTarget(target);
+      setBlankUnit('a');
+      setSheet('blank');
+      return;
+    }
+    const result = applyAction(
+      game,
+      { type: 'PLACE_TILE', tileId: tile.id, row: target.row, col: target.col },
+      ctx,
+    );
+    if (result.ok) {
+      acceptState(result.state);
+      setSelectedTileId(null);
+      setInvalidCells([]);
+      if (zoomed) setZoomFocus({ row: target.row, col: target.col });
+      sfx('place');
+    } else {
+      sfx('error');
+      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+    }
+  }
+
+  useEffect(() => {
+    if (!drag || !zoomed) return;
+    const timer = setInterval(() => {
+      const point = dragPointRef.current;
+      if (!point) return;
+      let dx = 0;
+      let dy = 0;
+      if (point.x < 70) dx = -24;
+      else if (point.x > window.width - 70) dx = 24;
+      if (point.y < 120) dy = -24;
+      else if (point.y > window.height - 100) dy = 24;
+      if (dx === 0 && dy === 0) return;
+      const nextX = Math.max(0, zoomScrollRef.current.x + dx);
+      const nextY = Math.max(0, zoomScrollRef.current.y + dy);
+      zoomScrollRef.current = { x: nextX, y: nextY };
+      zoomHRef.current?.scrollTo({ x: nextX, animated: false });
+      zoomVRef.current?.scrollTo({ y: nextY, animated: false });
+      const target = cellAtPoint(point.x, point.y);
+      setDrag((previous) =>
+        previous && (previous.target?.row !== target?.row || previous.target?.col !== target?.col)
+          ? { ...previous, target }
+          : previous,
+      );
+    }, 60);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag?.tileId, zoomed, window.width, window.height]);
+
+  if (loading || !game || !player) {
+    return (
+      <View style={styles.root}>
+        <FeltBackground />
+        <View style={styles.loadingWrap}>
+          <Text style={styles.loadingText}>{loading ? 'Loading game…' : 'No game in progress.'}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  const selectedTile = player.rack.find((tile) => tile.id === selectedTileId) ?? null;
+  const pendingCount = game.pending.length;
+  const nextPlayer = game.players[(game.currentPlayerIndex + 1) % game.players.length];
+  const isHumanTurn = !player.isBot && game.status === 'IN_PROGRESS';
+  const submitLabel =
+    pendingCount === 0
+      ? 'Pass ▾'
+      : settings.scorePreview && previewPoints !== null
+        ? `Submit · ${previewPoints}`
+        : 'Submit';
+  const rackHint = player.isBot
+    ? `${player.name} is thinking…`
+    : selectedTile && selectedTile.isBlank
+      ? 'Tap a square, then choose the blank unit.'
+      : selectedTile
+        ? 'Tap a square on the board to place it, or drag the tile.'
+        : pendingCount > 0
+          ? 'Tap a placed tile to pick it up, or recall all.'
+          : 'Tap a tile, then tap a square.';
+
+  let scorelessHint: string | null = null;
+  if (game.consecutiveScorelessTurns >= 3) {
+    const remaining = Math.max(0, 6 - (game.consecutiveScorelessTurns + 1));
+    scorelessHint =
+      remaining === 0
+        ? 'This turn would be the sixth scoreless turn and end the game.'
+        : `${remaining} more scoreless ${remaining === 1 ? 'turn ends' : 'turns end'} the game.`;
+  }
+
+  const unseenUnits = ALPHABET_UNITS.filter((unit) => (bagCounts.counts[unit] ?? 0) > 0);
+  const draggedTile = drag ? player.rack.find((tile) => tile.id === drag.tileId) ?? null : null;
+  const postNextLabel = player
+    ? player.isBot
+      ? `Watch ${player.name}`
+      : needsHandoff(game)
+        ? `Pass to ${player.name}`
+        : 'Continue'
+    : 'Continue';
+  const dragEnabled = isHumanTurn && !postPlay && !handoff && !sheet && !botThinking;
+  const placePreviewOccupied =
+    game.board.some((tile) => tile.row === placeAt.row && tile.col === placeAt.col) ||
+    game.pending.some((tile) => tile.row === placeAt.row && tile.col === placeAt.col);
+
+  const renderRack = () => (
+    <View style={styles.rackTray}>
+      {Array.from({ length: RACK_SLOTS }, (_, index) => {
+        const tile = player.rack[index];
+        if (!tile || player.isBot) {
+          return (
+            <View key={`empty-${index}`} style={styles.rackSlot}>
+              <View
+                style={[
+                  styles.emptySlot,
+                  { width: tileSize, height: tileSize, borderRadius: Math.max(4, Math.round(tileSize * 0.16)) },
+                ]}
+              />
+            </View>
+          );
+        }
+        const points = tile.isBlank ? 0 : tile.token ? TILESET.points[tile.token] : 0;
+        return (
+          <View key={tile.id} style={styles.rackSlot}>
+            <DraggableRackTile
+              tileId={tile.id}
+              testID={`rack-${tile.id}`}
+              unit={tile.isBlank ? null : tile.token}
+              points={points}
+              blank={tile.isBlank}
+              size={tileSize}
+              selected={selectedTileId === tile.id}
+              dragEnabled={dragEnabled}
+              onPress={() => {
+                setSelectedTileId((previous) => (previous === tile.id ? null : tile.id));
+                setInvalidCells([]);
+              }}
+              onDragStart={handleDragStart}
+              onDragMove={handleDragMove}
+              onDragEnd={handleDragEnd}
+              onDragCancel={handleDragCancel}
+              accessibilityLabel={tile.isBlank ? 'Blank tile, 0 points' : `${tile.token} tile, ${points} points`}
+            />
+          </View>
+        );
+      })}
+    </View>
   );
-
-  const notReady = (feature: string) => {
-    setNotice(`${feature} arrives in Phase 6. This screen shows the visual system with sample tiles.`);
-  };
 
   return (
     <View style={styles.root}>
@@ -88,19 +1288,21 @@ export default function GameScreen() {
 
       <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
         <Pressable
-          onPress={() => router.replace('/home')}
+          onPress={() => setSheet('pause')}
           accessibilityRole="button"
-          accessibilityLabel="Back to Home"
+          accessibilityLabel="Open game menu"
           hitSlop={8}
           style={({ pressed }) => [styles.topCircle, pressed && styles.pressed]}
         >
           <Text style={styles.backGlyph}>‹</Text>
         </Pressable>
         <View style={styles.turnPill}>
-          <Text style={styles.turnText}>Your Turn</Text>
+          <Text style={styles.turnText} numberOfLines={1}>
+            {player.isBot ? `${player.name} is thinking…` : `${player.name}'s turn`}
+          </Text>
         </View>
         <Pressable
-          onPress={() => router.push('/pause')}
+          onPress={() => setSheet('pause')}
           accessibilityRole="button"
           accessibilityLabel="Pause menu"
           hitSlop={8}
@@ -110,66 +1312,639 @@ export default function GameScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.scoreRow}>
-        <ScoreChip name="Tendai" score={42} active style={styles.scoreChip} />
-        <ScoreChip name="Rudo" score={38} style={styles.scoreChip} />
-      </View>
+      {!online ? <OfflineBanner style={styles.offlineWrap} /> : null}
+
+      {game.players.length <= 2 ? (
+        <View style={styles.scoreRow}>
+          {game.players.map((item, index) => (
+            <ScoreChip
+              key={item.id}
+              name={item.isBot ? `${item.name} (Bot)` : item.name}
+              score={item.score}
+              active={index === game.currentPlayerIndex}
+              onPress={() => setSheet('tiles')}
+              style={styles.scoreChip}
+            />
+          ))}
+        </View>
+      ) : (
+        <View style={styles.compactScoreRow}>
+          {game.players.map((item, index) => {
+            const active = index === game.currentPlayerIndex;
+            return (
+              <Pressable
+                key={item.id}
+                testID={`score-${item.id}`}
+                onPress={() => setSheet('tiles')}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}, ${item.score} points${active ? ', current player' : ''}`}
+                style={({ pressed }) => [
+                  styles.compactChip,
+                  active && styles.compactChipActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text numberOfLines={1} style={[styles.compactName, active && styles.compactNameActive]}>
+                  {item.name}
+                </Text>
+                <Text style={[styles.compactScore, active && styles.compactScoreActive]}>{item.score}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
 
       <View style={styles.boardZone}>
-        <View style={styles.boostStrip}>
-          <BoostBadge
-            glyph="?"
-            tone="#7B5AB8"
-            badge="Free"
-            label="Open Hint offer"
-            onPress={() => router.push('/boost-offer')}
-          />
-          <BoostBadge
-            glyph="✦"
-            tone="#2E9EB6"
-            badge="3"
-            label="Open Boosts"
-            onPress={() => router.push('/boosts')}
-          />
-          <BoostBadge
-            glyph="◎"
-            tone="#4F8FB5"
-            badge="62"
-            label="Tiles remaining"
-            onPress={() => router.push('/tiles-remaining')}
+        {boosts ? (
+          <View style={styles.boostStrip}>
+            <BoostBadge
+              glyph="?"
+              tone="#7B5AB8"
+              badge="Free"
+              label="Open Hint offer"
+              onPress={() => setNotice({ message: 'Hint boosts are not available in this build.', kind: 'info' })}
+            />
+            <BoostBadge
+              glyph="✦"
+              tone="#2E9EB6"
+              badge="3"
+              label="Open Boosts"
+              onPress={() => setNotice({ message: 'Boosts are not available in this build.', kind: 'info' })}
+            />
+            <BoostBadge
+              glyph="◎"
+              tone="#4F8FB5"
+              badge={String(game.bag.length)}
+              label="Tiles remaining"
+              onPress={() => setSheet('tiles')}
+            />
+          </View>
+        ) : null}
+        <View ref={boardWrapRef} style={styles.boardWrap} collapsable={false}>
+          <Board
+            tiles={boardTiles}
+            maxWidth={boardMax}
+            onCellPress={handleCellPress}
+            onCellLongPress={handleCellLongPress}
+            dragTarget={drag?.target ?? null}
           />
         </View>
-        <Board tiles={SAMPLE_BOARD} maxWidth={boardMax} />
       </View>
 
       <View style={styles.rackArea}>
-        <View style={styles.rackTray}>
-          {rackTiles.map((tile, index) => (
-            <View key={`${tile.unit}-${index}`} style={styles.rackSlot}>
-              <Tile unit={tile.unit} points={tile.points} size={tileSize} onPress={() => notReady('Tile placement')} />
-            </View>
-          ))}
+        <View style={styles.rackHintRow}>
+          <Text style={styles.rackHint} numberOfLines={2}>
+            {rackHint}
+            {botThinking && player.isBot ? ' Bot is choosing a move…' : ''}
+          </Text>
+          <View style={styles.hintLinks}>
+            <Pressable
+              onPress={openPlaceAt}
+              accessibilityRole="button"
+              accessibilityLabel="Place selected tile at a row and column"
+              hitSlop={6}
+              style={({ pressed }) => [styles.zoomLink, pressed && styles.pressed]}
+            >
+              <Text style={styles.zoomLinkText}>Place at…</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => openZoomAt(zoomFocus?.row ?? 8, zoomFocus?.col ?? 8)}
+              accessibilityRole="button"
+              accessibilityLabel="Zoom board two times"
+              hitSlop={6}
+              style={({ pressed }) => [styles.zoomLink, pressed && styles.pressed]}
+            >
+              <Text style={styles.zoomLinkText}>Zoom 2×</Text>
+            </Pressable>
+          </View>
         </View>
+        {renderRack()}
       </View>
 
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-        <BarIcon glyph="↺" label="Recall tiles" onPress={() => notReady('Recall')} />
-        <BarIcon glyph="⇄" label="Exchange tiles" onPress={() => router.push('/exchange')} />
+        <BarIcon glyph="↺" label="Recall tiles" onPress={handleRecall} />
+        <BarIcon glyph="⇄" label="Exchange tiles" onPress={openExchange} />
         <View style={styles.passWrap}>
           <Button
-            label="Pass ▾"
-            variant="secondary"
+            label={submitLabel}
+            variant={pendingCount > 0 ? 'primary' : 'secondary'}
             size="md"
-            accessibilityLabel="Pass menu"
-            onPress={() => notReady('Pass menu')}
+            accessibilityLabel={
+              pendingCount > 0
+                ? settings.scorePreview && previewPoints !== null
+                  ? `Submit word, preview ${previewPoints} points`
+                  : 'Submit word'
+                : 'Exchange tiles or pass turn'
+            }
+            onPress={handleSubmit}
             style={styles.passButton}
           />
         </View>
-        <BarIcon glyph="⤨" label="Shuffle rack" onPress={() => notReady('Shuffle')} />
-        <BarIcon glyph="" count="62" label="Tiles remaining" onPress={() => router.push('/tiles-remaining')} />
+        <BarIcon glyph="⤨" label="Shuffle rack" onPress={handleShuffle} />
+        <BarIcon glyph="" count={game.bag.length} label="Tiles remaining" onPress={() => setSheet('tiles')} />
       </View>
 
-      {notice ? <Toast message={notice} onDismiss={() => setNotice(null)} style={styles.notice} /> : null}
+      {sheet === 'pause' ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Paused"
+          subtitle={`${mode === 'bot' ? 'vs Bot' : 'Pass & Play'} · Turn ${game.turnNumber} · ${game.players.length} players`}
+        >
+          <OptionButton icon="▶" label="Resume" detail={`${player.name}'s turn`} onPress={closeSheet} />
+          <OptionButton
+            icon="◎"
+            label="Tiles Remaining"
+            detail={`${game.bag.length} tiles in the bag`}
+            onPress={() => setSheet('tiles')}
+          />
+          <OptionButton
+            icon="#"
+            label="Place at…"
+            detail={
+              player.isBot
+                ? 'Wait for the bot'
+                : selectedTileId
+                  ? `Row ${placeAt.row}, column ${placeAt.col}`
+                  : 'Select a rack tile first'
+            }
+            disabled={player.isBot}
+            onPress={openPlaceAt}
+          />
+          <OptionButton
+            icon="⇄"
+            label="Exchange tiles"
+            detail={pendingCount > 0 ? 'Recall placed tiles first' : `${game.bag.length} tiles in the bag`}
+            disabled={pendingCount > 0 || player.isBot}
+            onPress={openExchange}
+          />
+          <OptionButton
+            icon="→"
+            label="Pass turn"
+            detail={pendingCount > 0 ? 'Recall placed tiles first' : 'Score no points and hand over the turn'}
+            disabled={pendingCount > 0 || player.isBot}
+            onPress={openPassConfirm}
+          />
+          <OptionButton
+            icon="?"
+            label="How to Play"
+            onPress={() => {
+              closeSheet();
+              router.push('/how-to-play');
+            }}
+          />
+          <OptionButton
+            icon="⚙"
+            label="Settings"
+            onPress={() => {
+              closeSheet();
+              router.push('/settings');
+            }}
+          />
+          <OptionButton
+            icon="✕"
+            label="Abandon game"
+            detail="Discard this game and return Home"
+            destructive
+            onPress={() => setSheet('abandonConfirm')}
+            style={styles.lastOption}
+          />
+        </Sheet>
+      ) : null}
+
+      {sheet === 'exchangeMenu' ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Exchange or Pass"
+          subtitle={`Bag: ${game.bag.length} tiles · ${player.name}`}
+          footer={<Button label="Cancel" variant="ghost" onPress={closeSheet} />}
+        >
+          <OptionButton
+            icon="⇄"
+            label="Exchange tiles"
+            detail={`Swap tiles with the ${game.bag.length} tiles in the bag`}
+            onPress={openExchange}
+          />
+          <OptionButton
+            icon="→"
+            label="Pass turn"
+            detail="Score no points and hand over the turn"
+            onPress={openPassConfirm}
+            style={scorelessHint ? undefined : styles.lastOption}
+          />
+          {scorelessHint ? <Text style={[typography.caption, styles.sheetNote]}>{scorelessHint}</Text> : null}
+        </Sheet>
+      ) : null}
+
+      {sheet === 'exchange' ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Exchange tiles"
+          subtitle={`Bag: ${game.bag.length} tiles · Choose tiles to swap`}
+          footer={
+            <View style={styles.sheetFooter}>
+              <Button
+                label={
+                  exchangeSelected.length === 0
+                    ? 'Exchange tiles'
+                    : `Exchange ${exchangeSelected.length} ${exchangeSelected.length === 1 ? 'tile' : 'tiles'}`
+                }
+                disabled={exchangeSelected.length === 0 || exchangeSelected.length > game.bag.length}
+                onPress={confirmExchange}
+              />
+              <Button label="Cancel" variant="ghost" onPress={closeSheet} />
+            </View>
+          }
+        >
+          <View style={styles.exchangeGrid}>
+            {player.rack.map((tile) => {
+              const isSelected = exchangeSelected.includes(tile.id);
+              const points = tile.isBlank ? 0 : tile.token ? TILESET.points[tile.token] : 0;
+              return (
+                <Pressable
+                  key={tile.id}
+                  onPress={() => toggleExchangeTile(tile.id)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isSelected }}
+                  accessibilityLabel={tile.isBlank ? 'Exchange blank tile' : `Exchange ${tile.token} tile`}
+                  style={styles.exchangeSlot}
+                >
+                  <View style={[styles.check, isSelected && styles.checkActive]}>
+                    {isSelected ? <Text style={styles.checkTick}>✓</Text> : null}
+                  </View>
+                  <Tile
+                    unit={tile.isBlank ? null : tile.token}
+                    points={points}
+                    blank={tile.isBlank}
+                    size={52}
+                    selected={isSelected}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+          {exchangeSelected.length > game.bag.length ? (
+            <Text style={[typography.caption, styles.sheetNote]}>The bag does not have that many tiles.</Text>
+          ) : null}
+          <Text style={[typography.caption, styles.sheetNote]}>
+            New tiles are drawn from the bag first, so exchanged tiles cannot come straight back.
+          </Text>
+        </Sheet>
+      ) : null}
+
+      {sheet === 'passConfirm' ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Pass turn"
+          subtitle={`Pass to ${nextPlayer.name}?`}
+          footer={
+            <View style={styles.sheetFooter}>
+              <Button label="Pass turn" onPress={confirmPass} />
+              <Button label="Cancel" variant="secondary" onPress={closeSheet} />
+            </View>
+          }
+        >
+          <Text style={[typography.body, styles.sheetText]}>
+            {player.name} scores no points. The turn goes to {nextPlayer.name}.
+          </Text>
+          {scorelessHint ? <Text style={[typography.caption, styles.sheetNote]}>{scorelessHint}</Text> : null}
+        </Sheet>
+      ) : null}
+
+      {sheet === 'tiles' ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Tiles Remaining"
+          subtitle={`Bag: ${game.bag.length} tiles · Units you cannot see yet`}
+          footer={<Button label="Close" variant="secondary" onPress={closeSheet} />}
+        >
+          {unseenUnits.length === 0 && bagCounts.blanks === 0 ? (
+            <Text style={[typography.body, styles.sheetText]}>The bag is empty.</Text>
+          ) : (
+            <View style={styles.tilesGrid}>
+              {unseenUnits.map((unit) => (
+                <View key={unit} style={styles.tileCountCell}>
+                  <Text style={styles.tileCountUnit}>{unit}</Text>
+                  <Text style={styles.tileCountValue}>×{bagCounts.counts[unit]}</Text>
+                </View>
+              ))}
+              {bagCounts.blanks > 0 ? (
+                <View style={styles.tileCountCell}>
+                  <Text style={styles.tileCountUnit}>Blank</Text>
+                  <Text style={styles.tileCountValue}>×{bagCounts.blanks}</Text>
+                </View>
+              ) : null}
+            </View>
+          )}
+          <Text style={[typography.caption, styles.sheetNote]}>
+            Counts exclude tiles on the board and tiles in {player.name}&apos;s rack.
+          </Text>
+        </Sheet>
+      ) : null}
+
+      {sheet === 'abandonConfirm' ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Abandon game"
+          subtitle="This cannot be undone"
+          footer={
+            <View style={styles.sheetFooter}>
+              <Button label="Abandon game" variant="danger" onPress={() => void confirmAbandon()} />
+              <Button label="Keep playing" variant="secondary" onPress={closeSheet} />
+            </View>
+          }
+        >
+          <Text style={[typography.body, styles.sheetText]}>
+            Discard this game? Scores, moves and the saved game will be lost.
+          </Text>
+        </Sheet>
+      ) : null}
+
+      {sheet === 'blank' ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Choose a unit"
+          subtitle={
+            blankTarget
+              ? `Blank at row ${blankTarget.row}, column ${blankTarget.col} · What sound does it stand for?`
+              : 'What sound does this blank stand for?'
+          }
+          footer={
+            <View style={styles.sheetFooter}>
+              <Button label={`Place blank as "${blankUnit}"`} onPress={confirmBlank} />
+              <Button label="Cancel" variant="ghost" onPress={closeSheet} />
+            </View>
+          }
+        >
+          <View style={styles.blankPreview}>
+            <Tile unit={blankUnit} size={62} blank />
+            <Text style={[typography.small, styles.blankPreviewText]}>Blank tiles score 0 points.</Text>
+          </View>
+          {ALPHABET_GROUPS.map((group) => {
+            const units = group.units.filter((unit) => TILESET.points[unit] !== undefined);
+            if (units.length === 0) return null;
+            return (
+              <View key={group.label} style={styles.blankGroup}>
+                <Text style={[typography.label, styles.blankGroupLabel]}>{group.label}</Text>
+                <View style={styles.blankUnits}>
+                  {units.map((unit) => {
+                    const active = unit === blankUnit;
+                    return (
+                      <Pressable
+                        key={unit}
+                        onPress={() => setBlankUnit(unit)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Blank as ${unit}`}
+                        style={[styles.blankChip, active && styles.blankChipActive]}
+                      >
+                        <Text style={[styles.blankChipText, active && styles.blankChipTextActive]}>{unit}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })}
+        </Sheet>
+      ) : null}
+
+      {sheet === 'gloss' && gloss ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Word on the board"
+          subtitle="Tap any committed tile to see the word it belongs to."
+          footer={
+            <View style={styles.sheetFooter}>
+              <Button
+                label="Open word detail"
+                onPress={() => {
+                  closeSheet();
+                  router.push(`/word/${encodeURIComponent(gloss.word)}`);
+                }}
+              />
+              <Button
+                label="Add to vocabulary"
+                variant="secondary"
+                onPress={() => {
+                  void addVocabularyWord(gloss.word)
+                    .then(() => setNotice({ message: `${gloss.word} added to vocabulary.`, kind: 'success' }))
+                    .catch(() => setNotice({ message: 'Could not add the word.', kind: 'error' }));
+                }}
+              />
+              <Button label="Close" variant="ghost" onPress={closeSheet} />
+            </View>
+          }
+        >
+          <View style={styles.glossTokens}>
+            {gloss.units.map((unit, index) => (
+              <Tile
+                key={`${unit}-${index}`}
+                unit={unit}
+                points={TILESET.points[unit] ?? 0}
+                size={40}
+                blank={false}
+              />
+            ))}
+          </View>
+          <Text style={styles.glossWord}>{gloss.word}</Text>
+          {gloss.partOfSpeech ? <Text style={[typography.caption, styles.glossPos]}>{gloss.partOfSpeech}</Text> : null}
+          <Text style={[typography.body, styles.glossText]}>
+            {gloss.definitionEnglish ?? 'No English meaning in this draft word list yet.'}
+          </Text>
+          {gloss.exampleSentence ? (
+            <Text style={[typography.small, styles.glossText]}>{gloss.exampleSentence}</Text>
+          ) : null}
+        </Sheet>
+      ) : null}
+
+      {sheet === 'placeAt' ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Place at…"
+          subtitle={
+            selectedTile
+              ? `Selected tile: ${selectedTile.isBlank ? 'Blank' : selectedTile.token}. Choose a square.`
+              : 'Select a rack tile first, then choose a square.'
+          }
+          footer={
+            <View style={styles.sheetFooter}>
+              <Button
+                label={
+                  selectedTile?.isBlank
+                    ? `Choose blank unit at row ${placeAt.row}, column ${placeAt.col}`
+                    : `Place at row ${placeAt.row}, column ${placeAt.col}`
+                }
+                disabled={!selectedTile || placePreviewOccupied || player.isBot}
+                onPress={handlePlaceAt}
+              />
+              <Button label="Close" variant="ghost" onPress={closeSheet} />
+            </View>
+          }
+        >
+          <View style={styles.placePreview}>
+            <Text style={styles.placePreviewText}>
+              Cell {placeAt.row}, {placeAt.col}
+            </Text>
+            <Text style={[typography.caption, styles.placeAtNote]}>
+              {placePreviewOccupied
+                ? 'That square already has a tile.'
+                : 'Use the minus and plus buttons to set the row and column.'}
+            </Text>
+          </View>
+          <CoordStepper label="Row" value={placeAt.row} onChange={(row) => setPlaceAt((prev) => ({ ...prev, row }))} />
+          <CoordStepper label="Column" value={placeAt.col} onChange={(col) => setPlaceAt((prev) => ({ ...prev, col }))} />
+        </Sheet>
+      ) : null}
+
+      {sheet === 'version' && versionWarning.length > 0 ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Saved game uses older versions"
+          subtitle="You can keep playing this game."
+          footer={<Button label="Continue game" onPress={closeSheet} />}
+        >
+          {versionWarning.map((warning) => (
+            <Text key={warning} style={[typography.small, styles.sheetText]}>
+              • {warning}
+            </Text>
+          ))}
+          <Text style={[typography.small, styles.sheetNote]}>
+            Tiles and words already on the board stay as they are. New plays use the current word list. If the
+            tile set changed, start a new game instead.
+          </Text>
+        </Sheet>
+      ) : null}
+
+      {zoomed ? (
+        <View style={styles.zoomOverlay}>
+          <FeltBackground />
+          <View style={[styles.zoomHeader, { paddingTop: insets.top + spacing.xs }]}>
+            <View style={styles.zoomHeaderText}>
+              <Text style={styles.zoomTitle}>Board</Text>
+              <Text style={styles.zoomSubtitle} numberOfLines={1}>
+                {player.isBot ? `${player.name} is thinking…` : `${player.name}'s turn · ${rackHint}`}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                setZoomed(false);
+                setZoomFocus(null);
+                setDrag(null);
+                dragPointRef.current = null;
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Fit board to screen"
+              hitSlop={8}
+              style={({ pressed }) => [styles.fitButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.fitText}>Fit</Text>
+            </Pressable>
+          </View>
+          <ScrollView
+            ref={zoomVRef}
+            style={styles.zoomVertical}
+            contentContainerStyle={styles.zoomVerticalContent}
+            showsVerticalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onScroll={(event) => {
+              zoomScrollRef.current = {
+                ...zoomScrollRef.current,
+                y: event.nativeEvent.contentOffset.y,
+              };
+            }}
+          >
+            <ScrollView
+              ref={zoomHRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.zoomHorizontal}
+              contentContainerStyle={styles.zoomHorizontalContent}
+              scrollEventThrottle={16}
+              onScroll={(event) => {
+                zoomScrollRef.current = {
+                  ...zoomScrollRef.current,
+                  x: event.nativeEvent.contentOffset.x,
+                };
+              }}
+            >
+              <View ref={zoomBoardWrapRef} style={[styles.zoomBoardWrap, { width: zoomWidth }]} collapsable={false}>
+                <Board
+                  tiles={boardTiles}
+                  maxWidth={zoomWidth}
+                  onCellPress={handleCellPress}
+                  onCellLongPress={handleCellLongPress}
+                  dragTarget={drag?.target ?? null}
+                />
+              </View>
+            </ScrollView>
+          </ScrollView>
+          <View style={[styles.zoomRack, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
+            <View style={styles.zoomRackHintRow}>
+              <Text style={styles.rackHint} numberOfLines={1}>
+                {rackHint}
+              </Text>
+            </View>
+            {renderRack()}
+          </View>
+        </View>
+      ) : null}
+
+      {drag && draggedTile ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.dragGhost,
+            reduceMotion ? null : styles.dragGhostLift,
+            {
+              left: Math.max(4, Math.min(window.width - GHOST_SIZE - 4, drag.x - GHOST_SIZE / 2)),
+              top: Math.max(4, drag.y - 48 - GHOST_SIZE / 2),
+            },
+          ]}
+        >
+          <Tile
+            unit={draggedTile.isBlank ? null : draggedTile.token}
+            points={draggedTile.isBlank || !draggedTile.token ? 0 : TILESET.points[draggedTile.token]}
+            blank={draggedTile.isBlank}
+            size={GHOST_SIZE}
+            selected
+          />
+        </View>
+      ) : null}
+
+      {postPlay ? (
+        <PostPlayCard
+          play={postPlay}
+          nextLabel={postNextLabel}
+          onNext={continueAfterPostPlay}
+          onAddWord={(word) => {
+            void addVocabularyWord(word).catch(() => undefined);
+          }}
+        />
+      ) : null}
+
+      {handoff && !postPlay ? (
+        <HandoffOverlay
+          name={handoff.name}
+          playerNumber={handoff.playerNumber}
+          turnNumber={handoff.turnNumber}
+          reduceMotion={reduceMotion}
+          onReady={() => {
+            setHandoff(null);
+            sfx('pickup');
+          }}
+        />
+      ) : null}
+
+      {notice ? (
+        <Toast
+          kind={notice.kind}
+          message={notice.message}
+          actionLabel={notice.actionLabel}
+          onAction={notice.onAction}
+          onDismiss={() => setNotice(null)}
+          style={styles.notice}
+        />
+      ) : null}
     </View>
   );
 }
@@ -178,6 +1953,17 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.felt,
+  },
+  loadingWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  loadingText: {
+    color: colors.white,
+    fontSize: 16,
+    fontWeight: '800',
   },
   topBar: {
     flexDirection: 'row',
@@ -226,6 +2012,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '900',
     letterSpacing: 0.2,
+    paddingHorizontal: spacing.sm,
   },
   scoreRow: {
     flexDirection: 'row',
@@ -236,6 +2023,50 @@ const styles = StyleSheet.create({
   },
   scoreChip: {
     flex: 1,
+  },
+  compactScoreRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+    gap: 6,
+  },
+  compactChip: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 50,
+    borderRadius: radii.button,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingVertical: 5,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactChipActive: {
+    backgroundColor: '#FFF3DE',
+    borderColor: '#FFFFFF',
+    boxShadow: '0 4px 10px rgba(9, 47, 34, 0.22)',
+  },
+  compactName: {
+    maxWidth: '100%',
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '800',
+  },
+  compactNameActive: {
+    color: colors.inkSoft,
+  },
+  compactScore: {
+    color: colors.white,
+    fontSize: 22,
+    lineHeight: 25,
+    fontWeight: '900',
+  },
+  compactScoreActive: {
+    color: colors.ink,
   },
   boardZone: {
     flex: 1,
@@ -249,6 +2080,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'rgba(255,255,255,0.7)',
     boxShadow: '0 4px 12px rgba(9, 47, 34, 0.16)',
+    overflow: 'hidden',
   },
   boostStrip: {
     flexDirection: 'row',
@@ -296,8 +2128,36 @@ const styles = StyleSheet.create({
   },
   rackArea: {
     paddingHorizontal: 10,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
     paddingBottom: spacing.xs,
+  },
+  rackHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.xs,
+    paddingBottom: 4,
+  },
+  rackHint: {
+    flex: 1,
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '700',
+  },
+  zoomLink: {
+    marginLeft: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  zoomLinkText: {
+    color: colors.white,
+    fontSize: 11,
+    fontWeight: '900',
   },
   rackTray: {
     flexDirection: 'row',
@@ -314,6 +2174,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
   },
+  emptySlot: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#B7D4C5',
+    backgroundColor: 'rgba(255,255,255,0.45)',
+  },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -325,8 +2191,8 @@ const styles = StyleSheet.create({
     boxShadow: '0 -4px 12px rgba(9, 47, 34, 0.2)',
   },
   barButton: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: 21,
     backgroundColor: '#F7FCF9',
     borderWidth: 2,
@@ -365,6 +2231,294 @@ const styles = StyleSheet.create({
     left: spacing.lg,
     right: spacing.lg,
     bottom: 128,
-    zIndex: 20,
+    zIndex: 80,
+  },
+  lastOption: {
+    marginBottom: 0,
+  },
+  sheetFooter: {
+    gap: spacing.sm,
+  },
+  sheetText: {
+    color: colors.ink,
+  },
+  sheetNote: {
+    marginTop: spacing.md,
+  },
+  exchangeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+  },
+  exchangeSlot: {
+    width: 62,
+    alignItems: 'center',
+  },
+  check: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: '#86B7A3',
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  checkActive: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  checkTick: {
+    color: colors.white,
+    fontSize: 12,
+    fontWeight: '900',
+    lineHeight: 15,
+  },
+  tilesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  tileCountCell: {
+    width: '22%',
+    flexGrow: 1,
+    minHeight: 50,
+    borderRadius: radii.tiny + 3,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.sm,
+  },
+  tileCountUnit: {
+    color: colors.ink,
+    fontWeight: '900',
+    fontSize: 16,
+  },
+  tileCountValue: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  blankPreview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  blankPreviewText: {
+    marginLeft: spacing.md,
+  },
+  blankGroup: {
+    marginBottom: spacing.md,
+  },
+  blankGroupLabel: {
+    color: colors.accentDark,
+    marginBottom: spacing.xs,
+  },
+  blankUnits: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  blankChip: {
+    minWidth: 42,
+    height: 38,
+    paddingHorizontal: 8,
+    borderRadius: radii.tiny + 3,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  blankChipActive: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  blankChipText: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  blankChipTextActive: {
+    color: colors.white,
+  },
+  zoomOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 60,
+    backgroundColor: colors.felt,
+  },
+  zoomHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  zoomHeaderText: {
+    flex: 1,
+    paddingRight: spacing.sm,
+  },
+  zoomTitle: {
+    color: colors.white,
+    fontSize: 18,
+    fontWeight: '900',
+    lineHeight: 22,
+  },
+  zoomSubtitle: {
+    color: 'rgba(255,255,255,0.86)',
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  fitButton: {
+    height: 38,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#D2E8DC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.buttonWhite,
+  },
+  fitText: {
+    color: colors.accentDark,
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  zoomVertical: {
+    flex: 1,
+  },
+  zoomVerticalContent: {
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+  },
+  zoomHorizontal: {
+    width: '100%',
+  },
+  zoomHorizontalContent: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  zoomRack: {
+    paddingHorizontal: 10,
+    paddingTop: spacing.xs,
+    backgroundColor: 'rgba(17, 76, 53, 0.42)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.18)',
+  },
+  zoomRackHintRow: {
+    paddingHorizontal: spacing.xs,
+    paddingBottom: 4,
+  },
+  offlineWrap: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  boardWrap: {
+    alignSelf: 'center',
+  },
+  zoomBoardWrap: {
+    alignSelf: 'flex-start',
+    alignItems: 'center',
+  },
+  hintLinks: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  dragGhost: {
+    position: 'absolute',
+    width: GHOST_SIZE,
+    height: GHOST_SIZE,
+    zIndex: 220,
+    pointerEvents: 'none',
+  },
+  dragGhostLift: {
+    transform: [{ scale: 1.06 }],
+  },
+  glossTokens: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginBottom: spacing.sm,
+  },
+  glossWord: {
+    color: colors.ink,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '900',
+    marginBottom: 2,
+  },
+  glossPos: {
+    fontStyle: 'italic',
+    marginBottom: spacing.xs,
+  },
+  glossText: {
+    marginTop: spacing.xs,
+  },
+  placePreview: {
+    borderRadius: radii.card,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  placePreviewText: {
+    color: colors.ink,
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  placeAtNote: {
+    marginTop: 2,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+  },
+  stepperLabel: {
+    color: colors.ink,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  stepperButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  stepperButtonText: {
+    color: colors.accentDark,
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '900',
+  },
+  stepperValue: {
+    minWidth: 34,
+    textAlign: 'center',
+    color: colors.ink,
+    fontSize: 19,
+    fontWeight: '900',
   },
 });

@@ -1,35 +1,38 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, spacing } from '@/theme/theme';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { colors, radii, spacing } from '@/theme/theme';
 
-export function OfflineBanner({ message = 'Offline — local play only' }: { message?: string }) {
+/** S-32 Offline banner: shown only when the browser reports it is offline. */
+export function OfflineBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
-    <View accessible accessibilityLiveRegion="polite" style={styles.banner}>
-      <View style={styles.dot} />
-      <Text style={styles.text}>{message}</Text>
+    <View style={[styles.wrap, style]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Text style={styles.icon}>⚡</Text>
+      <Text style={styles.text}>You are offline. Saved games and learning still work.</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: {
+  wrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.warnSoft,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(229, 138, 31, 0.35)',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm + 2,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
+    backgroundColor: 'rgba(120, 74, 12, 0.82)',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  dot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.warn,
+  icon: {
+    color: colors.gold,
+    fontSize: 14,
+    fontWeight: '900',
     marginRight: spacing.sm,
   },
   text: {
-    color: '#7A4A12',
-    fontSize: 13,
-    fontWeight: '800',
+    flex: 1,
+    color: colors.white,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
   },
 });

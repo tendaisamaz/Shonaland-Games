@@ -1,26 +1,102 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandMark } from '@/components/BrandMark';
 import { FeltBackground } from '@/components/FeltBackground';
-import { Button, Tile } from '@/components/ui';
-import { INITIAL_TOKENS, LEARNED_WORDS } from '@/constants/lexicon';
+import { Button, OptionButton, Sheet, Tile } from '@/components/ui';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
+import { CURRENT_VERSIONS } from '@/engine/lexicon';
+import { preloadBotTrie } from '@/engine/bot-runtime';
+import { clearActiveGame, loadActiveGame, type SavedGame } from '@/engine/game-storage';
+import { checkResumeCompatibility } from '../../../../packages/engine/src/index.ts';
+import { loadVocabulary } from '@/lib/vocabulary';
+import { loadStats } from '@/lib/stats';
+import { loadFlags, markFirstRunDone } from '@/lib/flags';
+import { timeAgo } from '@/lib/sound';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { colors, radii, shadows, spacing, type as typography } from '@/theme/theme';
-
-const SHORTCUTS = [
-  { label: 'Learn', detail: `${LEARNED_WORDS} words`, glyph: 'Aa', href: '/learn' as const },
-  { label: 'Stats', detail: '0 games', glyph: '▤', href: '/stats' as const },
-  { label: 'Games', detail: 'Online later', glyph: '◎', href: '/active-games' as const },
-];
 
 /** S-04 Home: silent guest on green felt, glossy logo tiles, orange Play button and green bottom bar. */
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const online = useOnlineStatus();
   const [tourDismissed, setTourDismissed] = useState(false);
+  const [tourSeen, setTourSeen] = useState(true);
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [savedGame, setSavedGame] = useState<SavedGame | null>(null);
+  const [resumePromptVisible, setResumePromptVisible] = useState(false);
+  const [discardStep, setDiscardStep] = useState(false);
+  const resumePromptShown = useRef(false);
+  const [learnedCount, setLearnedCount] = useState(0);
+  const [gamesFinished, setGamesFinished] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      preloadBotTrie();
+      loadActiveGame()
+        .then((saved) => {
+          if (!active) return;
+          if (!saved || saved.state.status !== 'IN_PROGRESS') {
+            setSavedGame(null);
+            return;
+          }
+          setSavedGame(saved);
+          if (!resumePromptShown.current) {
+            resumePromptShown.current = true;
+            setResumePromptVisible(true);
+          }
+        })
+        .catch(() => undefined);
+      loadVocabulary()
+        .then((entries) => {
+          if (active) setLearnedCount(entries.length);
+        })
+        .catch(() => undefined);
+      loadStats()
+        .then((stats) => {
+          if (active) setGamesFinished(stats.gamesFinished);
+        })
+        .catch(() => undefined);
+      loadFlags()
+        .then((flags) => {
+          if (!active) return;
+          setTourSeen(flags.tourSeen);
+          if (!flags.firstRunDone) void markFirstRunDone();
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const compatibility = savedGame ? checkResumeCompatibility(savedGame.state, CURRENT_VERSIONS) : null;
+  const canResume = compatibility?.canResume === true;
+
+  const closeResumePrompt = () => {
+    setResumePromptVisible(false);
+    setDiscardStep(false);
+  };
+
+  const discardSavedGame = async () => {
+    try {
+      await clearActiveGame();
+    } catch {
+      // The saved game may already be gone.
+    }
+    setSavedGame(null);
+    closeResumePrompt();
+  };
+
+  const shortcuts = [
+    { label: 'Learn', detail: `${learnedCount} ${learnedCount === 1 ? 'word' : 'words'}`, glyph: 'Aa', href: '/learn' as const },
+    { label: 'Stats', detail: `${gamesFinished} ${gamesFinished === 1 ? 'game' : 'games'}`, glyph: '▤', href: '/stats' as const },
+    { label: 'Games', detail: 'Online later', glyph: '◎', href: '/active-games' as const },
+  ];
 
   return (
     <View style={styles.root}>
@@ -33,15 +109,6 @@ export default function HomeScreen() {
         <View style={styles.topBar}>
           <BrandMark size={42} onDark />
           <View style={styles.topActions}>
-            <Pressable
-              onPress={() => router.push('/wallet')}
-              accessibilityRole="button"
-              accessibilityLabel={`${INITIAL_TOKENS} tokens, open wallet`}
-              style={({ pressed }) => [styles.tokenChip, pressed && styles.pressed]}
-            >
-              <Text style={styles.tokenStar}>✦</Text>
-              <Text style={styles.tokenCount}>{INITIAL_TOKENS}</Text>
-            </Pressable>
             <Pressable
               onPress={() => router.push('/settings')}
               accessibilityRole="button"
@@ -76,7 +143,9 @@ export default function HomeScreen() {
           </Text>
         </View>
 
-        {!tourDismissed ? (
+        {!online ? <OfflineBanner style={styles.offlineWrap} /> : null}
+
+        {!tourSeen && !tourDismissed ? (
           <View style={[styles.tourCard, shadows.card]}>
             <View style={styles.tourTop}>
               <View style={styles.tourIcon}>
@@ -110,6 +179,34 @@ export default function HomeScreen() {
         <View style={styles.spacer} />
 
         <View style={styles.playWrap}>
+          {savedGame ? (
+            <View style={[styles.continueCard, shadows.card]}>
+              <View style={styles.continueText}>
+                <Text style={styles.continueTitle} numberOfLines={1}>
+                  Continue saved game
+                </Text>
+                <Text style={styles.continueDetail} numberOfLines={2}>
+                  {savedGame.state.players.map((player) => `${player.name} ${player.score}`).join(' · ')} · Turn{' '}
+                  {savedGame.state.turnNumber} · Saved {timeAgo(savedGame.savedAt)}
+                </Text>
+                {!canResume ? (
+                  <Text style={styles.continueWarning}>This saved game uses an older tile set and cannot resume.</Text>
+                ) : savedGame.state.lexiconVersion !== CURRENT_VERSIONS.lexiconVersion ? (
+                  <Text style={styles.continueWarning}>Word list changed. This saved game stays playable.</Text>
+                ) : null}
+              </View>
+              {canResume ? (
+                <Button
+                  label="Continue"
+                  icon="▶"
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => router.push('/game')}
+                />
+              ) : null}
+            </View>
+          ) : null}
           <Button
             label="Play"
             icon="▶"
@@ -118,7 +215,7 @@ export default function HomeScreen() {
             onPress={() => router.push('/play')}
             style={styles.playButton}
           />
-          <Text style={styles.playHint}>Pass & Play · 2–4 players · Free</Text>
+          <Text style={styles.playHint}>Pass & Play or vs Bot · 2–4 players · Free</Text>
         </View>
 
         {!bannerDismissed ? (
@@ -150,8 +247,74 @@ export default function HomeScreen() {
         ) : null}
       </ScrollView>
 
+      <Sheet
+        visible={resumePromptVisible && Boolean(savedGame)}
+        onClose={closeResumePrompt}
+        title={canResume ? 'Welcome back' : 'Saved game cannot resume'}
+        subtitle={
+          savedGame
+            ? `${savedGame.state.players.map((player) => `${player.name} ${player.score}`).join(' · ')} · Turn ${savedGame.state.turnNumber} · Saved ${timeAgo(savedGame.savedAt)}`
+            : ''
+        }
+        footer={<Button label="Later" variant="ghost" onPress={closeResumePrompt} />}
+      >
+        {discardStep ? (
+          <>
+            <Text style={[typography.body, styles.resumeText]}>
+              Discard this saved game? Scores and moves in it will be lost. This cannot be undone.
+            </Text>
+            <Button label="Yes, discard saved game" variant="danger" onPress={() => void discardSavedGame()} />
+            <Button label="Keep saved game" variant="secondary" onPress={() => setDiscardStep(false)} />
+          </>
+        ) : !canResume && compatibility ? (
+          <>
+            {compatibility.warnings.map((warning) => (
+              <Text key={warning} style={[typography.small, styles.resumeText]}>
+                • {warning}
+              </Text>
+            ))}
+            <Text style={[typography.small, styles.resumeText]}>
+              The tile set changed, so this game cannot continue safely. Discard it to start a new game.
+            </Text>
+            <OptionButton
+              icon="✕"
+              label="Discard saved game"
+              detail="Remove it from this device"
+              destructive
+              onPress={() => setDiscardStep(true)}
+              style={styles.lastOption}
+            />
+          </>
+        ) : (
+          <>
+            <OptionButton
+              icon="▶"
+              label="Resume game"
+              detail={`${savedGame?.state.players[savedGame.state.currentPlayerIndex]?.name ?? 'Player'}'s turn`}
+              onPress={() => {
+                closeResumePrompt();
+                router.push('/game');
+              }}
+            />
+            {savedGame?.state.lexiconVersion !== CURRENT_VERSIONS.lexiconVersion ? (
+              <Text style={[typography.caption, styles.resumeText]}>
+                The word list changed. Tiles and words already on the board stay as they are.
+              </Text>
+            ) : null}
+            <OptionButton
+              icon="✕"
+              label="Discard saved game"
+              detail="Remove it from this device"
+              destructive
+              onPress={() => setDiscardStep(true)}
+              style={styles.lastOption}
+            />
+          </>
+        )}
+      </Sheet>
+
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-        {SHORTCUTS.map((item) => (
+        {shortcuts.map((item) => (
           <Pressable
             key={item.label}
             onPress={() => router.push(item.href)}
@@ -172,6 +335,22 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  offlineWrap: {
+    marginBottom: spacing.xs,
+  },
+  resumeText: {
+    marginBottom: spacing.xs,
+  },
+  lastOption: {
+    marginBottom: 0,
+  },
+  continueWarning: {
+    color: '#8A5A00',
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: '700',
+    marginTop: 2,
+  },
   root: {
     flex: 1,
     backgroundColor: colors.felt,
@@ -218,9 +397,9 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   gear: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255,255,255,0.2)',
     borderWidth: 1.5,
     borderColor: 'rgba(255,255,255,0.38)',
@@ -369,6 +548,34 @@ const styles = StyleSheet.create({
   playWrap: {
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
+  },
+  continueCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    borderRadius: radii.button,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.9)',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  continueText: {
+    flex: 1,
+    paddingRight: spacing.sm,
+  },
+  continueTitle: {
+    color: colors.accentDark,
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '900',
+  },
+  continueDetail: {
+    color: colors.inkSoft,
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '700',
+    marginTop: 2,
   },
   playButton: {
     minHeight: 64,

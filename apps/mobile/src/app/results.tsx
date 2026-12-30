@@ -1,64 +1,205 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Share, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
-import { Avatar, Button, Card, Tile } from '@/components/ui';
+import { Avatar, Button, Card } from '@/components/ui';
+import { loadLastResult, type SavedGame } from '@/engine/game-storage';
+import { BOT_DIFFICULTY_LABELS } from '@/engine/bot-runtime';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors, radii, spacing, type as typography } from '@/theme/theme';
 
-/** S-21 Results shell with sample score breakdown. */
+function CountUp({ value, style }: { value: number; style?: StyleProp<TextStyle> }) {
+  const reduceMotion = useReduceMotion();
+  const [display, setDisplay] = useState(reduceMotion ? value : 0);
+  useEffect(() => {
+    if (reduceMotion) {
+      setDisplay(value);
+      return;
+    }
+    let frame = 0;
+    const start = Date.now();
+    const duration = 600;
+    const tick = () => {
+      const progress = Math.min(1, (Date.now() - start) / duration);
+      setDisplay(Math.round(value * (1 - Math.pow(1 - progress, 3))));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, reduceMotion]);
+  return <Text style={style}>{display}</Text>;
+}
+
+/** S-21 Results: final scores and words from the local game that just ended. */
 export default function ResultsScreen() {
   const router = useRouter();
+  const [saved, setSaved] = useState<SavedGame | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadLastResult()
+      .then((result) => {
+        if (!active) return;
+        setSaved(result);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <AppScreen title="Game over" showBack={false}>
+        <Card>
+          <Text style={typography.small}>Loading results…</Text>
+        </Card>
+      </AppScreen>
+    );
+  }
+
+  if (!saved || saved.state.status !== 'FINISHED') {
+    return (
+      <AppScreen title="Game over" showBack={false}>
+        <Card>
+          <Text style={[typography.heading, styles.emptyTitle]}>No finished game yet</Text>
+          <Text style={[typography.small, styles.emptyText]}>
+            Start a Pass &amp; Play or vs Bot game and finish it to see final scores here.
+          </Text>
+        </Card>
+        <View style={styles.actions}>
+          <Button label="Play" variant="amber" onPress={() => router.replace('/play')} />
+          <Button label="Home" variant="secondary" onPress={() => router.replace('/home')} />
+        </View>
+      </AppScreen>
+    );
+  }
+
+  const { state } = saved;
+  const endgame = state.endgame;
+  const breakdown =
+    endgame?.breakdown ??
+    state.players.map((player) => ({
+      playerId: player.id,
+      name: player.name,
+      gameScore: player.score,
+      rackValue: 0,
+      rackBonus: 0,
+      finalScore: player.score,
+    }));
+  const winnerNames = breakdown.filter((entry) => endgame?.winnerIds.includes(entry.playerId)).map((entry) => entry.name);
+  const winners = winnerNames.length > 0 ? winnerNames : breakdown.slice().sort((a, b) => b.finalScore - a.finalScore).map((entry) => entry.name).slice(0, 1);
+  const topScore = Math.max(...breakdown.map((entry) => entry.finalScore));
+  const winnerTitle = winners.length > 1 ? `${winners.join(' and ')} tie!` : `${winners[0] ?? 'Player'} wins!`;
+  const reasonText =
+    endgame?.reason === 'SCORELESS_TURNS' ? 'Six scoreless turns' : endgame?.reason === 'RACK_OUT' ? 'Rack emptied' : 'Game over';
+
+  const words = Array.from(
+    new Set(
+      state.moveLog.flatMap((move) => (move.type === 'PLAY' ? move.words.map((word) => word.text) : [])),
+    ),
+  );
+  const modeLabel =
+    saved.mode === 'bot'
+      ? `vs Bot · ${BOT_DIFFICULTY_LABELS[saved.difficulty ?? 'medium']}`
+      : 'Pass & Play';
+  const shareText = [
+    `Shona Word Wars — ${winnerTitle}`,
+    breakdown.map((entry) => `${entry.name} ${entry.finalScore}`).join(' · '),
+    `${modeLabel} · ${reasonText} · ${words.length} words played`,
+  ].join('\n');
+
+  const handleShare = async () => {
+    setShareNote(null);
+    try {
+      await Share.share({ message: shareText, title: 'Shona Word Wars result' });
+    } catch {
+      try {
+        if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+          await navigator.clipboard.writeText(shareText);
+          setShareNote('Result copied to the clipboard.');
+          return;
+        }
+      } catch {
+        // Fall through to the plain note.
+      }
+      setShareNote(shareText);
+    }
+  };
+
   return (
     <AppScreen title="Game over" showBack={false}>
       <Card style={styles.winnerCard}>
         <View style={styles.laurel}>
           <Text style={styles.laurelGlyph}>★</Text>
         </View>
-        <Text style={[typography.heading, styles.winnerName]}>Tendai wins!</Text>
-        <Text style={typography.small}>Final score 67 · Pass & Play</Text>
-        <View style={styles.winnerTiles}>
-          <Tile unit="ch" points={3} size={40} />
-          <Tile unit="i" points={1} size={40} />
-          <Tile unit="k" points={4} size={40} />
-          <Tile unit="o" points={1} size={40} />
-        </View>
+        <Text style={[typography.heading, styles.winnerName]}>{winnerTitle}</Text>
+        <Text style={typography.small}>
+          Final score <CountUp value={topScore} /> · {modeLabel} · {reasonText}
+        </Text>
       </Card>
 
       <Card>
         <Text style={[typography.label, styles.sectionLabel]}>Final scores</Text>
-        <View style={styles.scoreRow}>
-          <Avatar name="Tendai" size={38} active />
-          <View style={styles.scoreText}>
-            <Text style={[typography.body, styles.playerName]}>Tendai</Text>
-            <Text style={typography.caption}>Game 62 · Rack bonus +5</Text>
-          </View>
-          <Text style={styles.finalScore}>67</Text>
-        </View>
-        <View style={[styles.scoreRow, styles.lastRow]}>
-          <Avatar name="Rudo" size={38} />
-          <View style={styles.scoreText}>
-            <Text style={[typography.body, styles.playerName]}>Rudo</Text>
-            <Text style={typography.caption}>Game 45 · Rack penalty −5</Text>
-          </View>
-          <Text style={styles.finalScore}>40</Text>
-        </View>
+        {breakdown.map((entry, index) => {
+          const baseDetail =
+            entry.rackBonus > 0
+              ? `Game ${entry.gameScore} · Rack bonus +${entry.rackBonus}`
+              : entry.rackValue > 0
+                ? `Game ${entry.gameScore} · Rack penalty −${entry.rackValue}`
+                : `Game ${entry.gameScore} · No rack tiles left`;
+          const detail = `${baseDetail} · Boosts used: ${saved.boosts ? '0' : 'off'}`;
+          const active = endgame?.winnerIds.includes(entry.playerId) ?? entry.finalScore === topScore;
+          return (
+            <View key={entry.playerId} style={[styles.scoreRow, index === breakdown.length - 1 && styles.lastRow]}>
+              <Avatar name={entry.name} size={38} active={active} />
+              <View style={styles.scoreText}>
+                <Text style={[typography.body, styles.playerName]}>{entry.name}</Text>
+                <Text style={typography.caption}>{detail}</Text>
+              </View>
+              <CountUp value={entry.finalScore} style={styles.finalScore as TextStyle} />
+            </View>
+          );
+        })}
       </Card>
 
       <Card style={styles.wordsCard}>
         <Text style={[typography.label, styles.sectionLabel]}>Words played</Text>
-        <View style={styles.wordChips}>
-          {['chikoro', 'ngoma', 'mpeni', "n'anga"].map((word) => (
-            <View key={word} style={styles.wordChip}>
-              <Text style={styles.wordChipText}>{word}</Text>
-            </View>
-          ))}
-        </View>
+        {words.length > 0 ? (
+          <View style={styles.wordChips}>
+            {words.map((word) => (
+              <View key={word} style={styles.wordChip}>
+                <Text style={styles.wordChipText}>{word}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={typography.small}>No words were played in this game.</Text>
+        )}
         <Text style={[typography.caption, styles.demoNote]}>
-          Sample results. Full results, share card and boost summary arrive in Phase 7.
+          Final scores include endgame rack penalties and bonuses.{' '}
+          {saved.boosts
+            ? 'Boosts were switched on. Boost offers are not available in this build, so none were used.'
+            : 'Boosts were off for this game.'}
         </Text>
       </Card>
 
+      {shareNote ? (
+        <Card style={styles.shareCard}>
+          <Text style={[typography.caption, styles.shareNote]} selectable>
+            {shareNote}
+          </Text>
+        </Card>
+      ) : null}
+
       <View style={styles.actions}>
-        <Button label="Play Again" variant="amber" onPress={() => router.push('/play')} />
+        <Button label="Share result" variant="secondary" onPress={() => void handleShare()} />
+        <Button label="Play Again" variant="amber" onPress={() => router.replace('/play')} />
         <Button label="Home" variant="secondary" onPress={() => router.replace('/home')} />
       </View>
     </AppScreen>
@@ -66,6 +207,14 @@ export default function ResultsScreen() {
 }
 
 const styles = StyleSheet.create({
+  shareCard: {
+    backgroundColor: colors.surfaceAlt,
+    paddingVertical: spacing.sm,
+  },
+  shareNote: {
+    color: colors.inkSoft,
+    fontWeight: '600',
+  },
   winnerCard: {
     alignItems: 'center',
     backgroundColor: colors.accentSoft,
@@ -87,11 +236,7 @@ const styles = StyleSheet.create({
   },
   winnerName: {
     fontSize: 23,
-  },
-  winnerTiles: {
-    flexDirection: 'row',
-    marginTop: spacing.md,
-    gap: 6,
+    textAlign: 'center',
   },
   sectionLabel: {
     marginBottom: spacing.sm,
@@ -141,6 +286,12 @@ const styles = StyleSheet.create({
   },
   demoNote: {
     marginTop: spacing.md,
+  },
+  emptyTitle: {
+    marginBottom: spacing.xs,
+  },
+  emptyText: {
+    marginBottom: spacing.sm,
   },
   actions: {
     gap: spacing.sm,

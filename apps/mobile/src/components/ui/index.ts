@@ -17,4 +17,4 @@ export type { SheetProps } from './Sheet';
 export { Tile } from './Tile';
 export type { TileProps } from './Tile';
 export { Toast } from './Toast';
-export type { ToastProps } from './Toast';
+export type { ToastKind, ToastProps } from './Toast';

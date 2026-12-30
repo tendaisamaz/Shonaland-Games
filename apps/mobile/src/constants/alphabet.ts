@@ -18,8 +18,10 @@ export const ALPHABET_GROUPS: AlphabetGroup[] = [
   { label: "Special", units: ["n'"] },
 ];
 
+// Tile points from the bundled draft tile set (`src/data/tileset.json`).
+// Screens should read live game points from TILESET; this copy is for static art and examples.
 export const SAMPLE_TILESET_POINTS: Record<string, number> = {
-  a: 1, b: 4, d: 3, e: 1, f: 4, g: 3, h: 4, i: 1, j: 5, k: 4, m: 3, n: 2, o: 1, p: 3, r: 2, s: 2, t: 2, u: 2, v: 4, w: 4, y: 4, z: 5,
-  bh: 4, bv: 6, ch: 3, dh: 4, dy: 4, dz: 4, mb: 4, mh: 4, nd: 3, ng: 3, nh: 4, nj: 5, ny: 4, nz: 5, pf: 6, rw: 6, sh: 3, sv: 4, ts: 4, ty: 4, vh: 4, zh: 5, zv: 4,
+  a: 1, b: 3, d: 3, e: 1, f: 4, g: 3, h: 3, i: 1, j: 6, k: 1, m: 2, n: 2, o: 1, p: 2, r: 1, s: 2, t: 2, u: 1, v: 2, w: 2, y: 2, z: 4,
+  bh: 4, bv: 4, ch: 3, dh: 6, dy: 6, dz: 3, mb: 3, mh: 6, nd: 3, ng: 3, nh: 4, nj: 6, ny: 4, nz: 4, pf: 6, rw: 4, sh: 4, sv: 6, ts: 4, ty: 6, vh: 6, zh: 6, zv: 3,
   dzv: 6, nzv: 6, tsv: 6, "n'": 8,
 };

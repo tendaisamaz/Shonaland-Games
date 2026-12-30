@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
 import { ListRow } from '@/components/ListRow';
 import { LexiconUpdateCard } from '@/components/LexiconUpdateCard';
 import { Card } from '@/components/ui';
+import { updateSettings, useSettings } from '@/lib/settings';
 import { colors, spacing } from '@/theme/theme';
 
 function SwitchRow({
@@ -24,35 +24,52 @@ function SwitchRow({
         <Text style={styles.switchTitle}>{title}</Text>
         {detail ? <Text style={styles.switchDetail}>{detail}</Text> : null}
       </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ false: '#A9C4B8', true: colors.accent }}
-        thumbColor={colors.surface}
-        accessibilityLabel={title}
-      />
+      <View style={styles.switchTouch}>
+        <Switch
+          value={value}
+          onValueChange={onValueChange}
+          trackColor={{ false: '#A9C4B8', true: colors.accent }}
+          thumbColor={colors.surface}
+          accessibilityLabel={title}
+          accessibilityHint={detail}
+        />
+      </View>
     </View>
   );
 }
 
-/** S-26 Settings shell. Version display and update check are live; the rest stores in a later phase. */
+/** S-26 Settings: play options persist on this device. */
 export default function SettingsScreen() {
   const router = useRouter();
-  const [sound, setSound] = useState(true);
-  const [haptics, setHaptics] = useState(true);
-  const [quickPass, setQuickPass] = useState(false);
+  const settings = useSettings();
 
   return (
     <AppScreen title="Settings" subtitle="Play options and word list">
       <Card>
         <Text style={styles.sectionLabel}>Play</Text>
-        <SwitchRow title="Sound effects" detail="Short clicks and drops" value={sound} onValueChange={setSound} />
-        <SwitchRow title="Haptics" detail="Light taps on place and submit" value={haptics} onValueChange={setHaptics} />
+        <SwitchRow
+          title="Sound effects"
+          detail="Short tones for place, submit and errors (web preview in this build)"
+          value={settings.soundEffects}
+          onValueChange={(value) => void updateSettings({ soundEffects: value })}
+        />
+        <SwitchRow
+          title="Haptics"
+          detail="Light taps on place and submit (phones)"
+          value={settings.haptics}
+          onValueChange={(value) => void updateSettings({ haptics: value })}
+        />
         <SwitchRow
           title="Quick pass mode"
-          detail="Skip the handoff screen between players"
-          value={quickPass}
-          onValueChange={setQuickPass}
+          detail="Skip the handoff screen and continue after the post-play card"
+          value={settings.quickPass}
+          onValueChange={(value) => void updateSettings({ quickPass: value })}
+        />
+        <SwitchRow
+          title="Score preview"
+          detail="Show points for the current placement before you submit. Off by default."
+          value={settings.scorePreview}
+          onValueChange={(value) => void updateSettings({ scorePreview: value })}
         />
       </Card>
 
@@ -60,14 +77,19 @@ export default function SettingsScreen() {
 
       <Card style={styles.linksCard}>
         <ListRow icon="?" title="How to Play" detail="One-minute tour" onPress={() => router.push('/how-to-play')} />
-        <ListRow icon="✦" title="Wallet" detail="Tokens and earn rules" onPress={() => router.push('/wallet')} />
         <ListRow
-          icon="◉"
-          title="Ad privacy choices"
-          detail="Consent choices before video ads"
-          onPress={() => router.push('/consent')}
+          icon="☁"
+          title="Save your games (online)"
+          detail="Accounts and cloud saving arrive in v1.1"
+          onPress={() => router.push('/sign-in')}
         />
-        <ListRow icon="i" title="About / Licences" detail="Versions, attribution and Shonaland" onPress={() => router.push('/about')} last />
+        <ListRow
+          icon="i"
+          title="About / Licences"
+          detail="Versions, attribution and Shonaland"
+          onPress={() => router.push('/about')}
+          last
+        />
       </Card>
     </AppScreen>
   );
@@ -92,6 +114,12 @@ const styles = StyleSheet.create({
   switchText: {
     flex: 1,
     paddingRight: spacing.md,
+  },
+  switchTouch: {
+    minWidth: 56,
+    minHeight: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   switchTitle: {
     color: colors.ink,

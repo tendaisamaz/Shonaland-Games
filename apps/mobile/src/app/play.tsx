@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
+import { loadFlags } from '@/lib/flags';
 import { colors, radii, shadows, spacing, type as typography } from '@/theme/theme';
 
 interface ModeCardProps {
@@ -43,24 +45,43 @@ function ModeCard({ glyph, title, detail, onPress, badge }: ModeCardProps) {
   );
 }
 
-/** S-05 Play Mode Select: local modes work now; online modes wait for v1.1. */
+/** S-05 Play Mode Select: local modes are live; online modes wait for v1.1. */
 export default function PlayScreen() {
   const router = useRouter();
+  const [opening, setOpening] = useState(false);
+
+  const openLocalMode = async (href: '/setup' | '/setup?mode=bot') => {
+    if (opening) return;
+    setOpening(true);
+    try {
+      const flags = await loadFlags();
+      if (!flags.tourSeen) {
+        router.push('/how-to-play?from=play');
+        return;
+      }
+      router.push(href);
+    } catch {
+      router.push(href);
+    } finally {
+      setOpening(false);
+    }
+  };
+
   return (
     <AppScreen title="Choose a game" subtitle="Pick how you want to play today.">
       <ModeCard
         glyph="♟"
         title="Pass & Play"
-        detail="2–4 players, one device. The full local game loop arrives in Phase 6."
+        detail="2–4 players on one device. Place words, score points and learn Shona."
         badge="Local"
-        onPress={() => router.push('/setup')}
+        onPress={() => void openLocalMode('/setup')}
       />
       <ModeCard
         glyph="✦"
         title="vs Bot"
-        detail="Practice against a friendly computer rival. Bot play arrives in Phase 9."
+        detail="Practice against a computer rival. Pick Easy, Medium or Hard."
         badge="Local"
-        onPress={() => router.push('/setup?mode=bot')}
+        onPress={() => void openLocalMode('/setup?mode=bot')}
       />
       <View style={styles.footerNote}>
         <Text style={[typography.caption, styles.footerNoteText]}>
@@ -118,24 +139,27 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     color: colors.accent,
     backgroundColor: colors.accentSoft,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
     borderRadius: radii.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
     overflow: 'hidden',
   },
   cardDetail: {
-    lineHeight: 19,
+    fontWeight: '600',
   },
   chevron: {
-    fontSize: 28,
     color: colors.muted,
-    marginLeft: spacing.sm,
+    fontSize: 26,
+    lineHeight: 28,
+    fontWeight: '700',
+    marginLeft: spacing.xs,
   },
   footerNote: {
-    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
   footerNoteText: {
-    color: 'rgba(255,255,255,0.86)',
-    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 17,
   },
 });
