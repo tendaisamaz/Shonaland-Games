@@ -41,7 +41,7 @@ cd tools/lexicon-pipeline
 make audit        # prints counts, writes output/ (about 3 minutes with web dumps)
 make review       # writes the curator review CSVs (about 3 minutes)
 make lexicon      # builds the draft lexicon from both review CSVs
-make test         # core rules tests + pipeline tests
+make test         # core rules tests + engine tests + pipeline tests
 ```
 
 `make audit` reads `data/raw/`. Use `node src/audit.ts --raw=<dir> --out=<dir>` to point at other folders. It needs `unzip`, `tar` and `gzip` on the PATH.

@@ -69,7 +69,8 @@ review:
 lexicon:
 	$(NODE) src/build.ts --version=$(VERSION) --build-date=$(BUILD_DATE)
 
-# Core tokeniser/rules tests and pipeline tests.
+# Core rules tests, engine tests and pipeline tests.
 test:
 	cd ../../packages/core && $(NODE) --test src/*.test.ts
+	cd ../../packages/engine && $(NODE) --test src/*.test.ts
 	$(NODE) --test src/*.test.ts

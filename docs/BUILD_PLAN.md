@@ -24,7 +24,7 @@
 | 1 | Lexicon audit and licensing **(user)** | 🟨 In progress — blocks: Crúbadán and Leipzig downloads; reviewer; D1 | 2026-12-30 | | |
 | 2 | Core logic package (tokeniser, board, rules, scoring, lexicon version rules) | 🟨 In progress — alphabet, tokeniser, lexicon lookup, version rules, board, extraction, validation and scoring done (65 tests) | 2026-12-30 | | |
 | 3 | Lexicon pipeline and tileset generator | 🟨 In progress — draft stages built from both review CSVs (116,777 words); T1–T3 pass; curator review and v1 bundle pending | 2026-12-30 | | |
-| 4 | Turn engine, bag and persistence | ⬜ Not started | | | |
+| 4 | Turn engine, bag and persistence | 🟨 In progress — engine, seeded bag, endgame, SQLite store and tests done (31 tests); local lexicon store pending | 2026-12-30 | | |
 | 5 | App shell and Scrabble Go visual system | ⬜ Not started | | | |
 | 6 | Playable board loop (local pass-and-play) | ⬜ Not started | | | |
 | 7 | Local UX completion (handoff, cards, overlays, results) | ⬜ Not started | | | |
@@ -151,17 +151,19 @@ New folder: `tools/lexicon-pipeline/` (spec §12.9)
 
 New folder: `packages/engine/`
 
-- [ ] `state.ts`: `GameState`, `Player`, `Move`, actions `PLACE_TILE`, `RECALL_TILES`, `SUBMIT`, `EXCHANGE`, `PASS`, `SHUFFLE_RACK`, `USE_BOOST` (stub)
-- [ ] `bag.ts`: seeded random (seeded PRNG, store seed), draw to 7, exchange, refill when bag is empty
-- [ ] `turn.ts`: commit sequence from §7.1, scoreless counter, advance player/turn
-- [ ] `endgame.ts`: end conditions (rack empty + bag empty, 6 scoreless turns), final rack penalties and breakdown
-- [ ] `engine.test.ts`: seeded games run to the end; exchange limits; bag invariants; end scoring
-- [ ] `storage.ts`: SQLite schema (game header, placed tiles, racks/bag, move log, `lexicon_meta`)
-- [ ] Save after each committed turn and each provisional placement
+- [x] `state.ts`: `GameState`, `Player`, `Move`, actions `PLACE_TILE`, `RECALL_TILES`, `SUBMIT`, `EXCHANGE`, `PASS`, `SHUFFLE_RACK`, `USE_BOOST` (stub) — `packages/engine/src/state.ts`; `USE_BOOST` returns `NOT_IMPLEMENTED` (2026-12-30)
+- [x] `bag.ts`: seeded random (seeded PRNG, store seed), draw to 7, exchange, refill when bag is empty — `packages/engine/src/bag.ts`; mulberry32 with saved rng state, deterministic tile ids (2026-12-30)
+- [x] `turn.ts`: commit sequence from §7.1, scoreless counter, advance player/turn — `packages/engine/src/turn.ts`; invalid actions leave the state unchanged; pass and exchange count as scoreless turns (2026-12-30)
+- [x] `endgame.ts`: end conditions (rack empty + bag empty, 6 scoreless turns), final rack penalties and breakdown — `packages/engine/src/endgame.ts`; standard penalties, optional no-penalty mode, winner ids (2026-12-30)
+- [x] `engine.test.ts`: seeded games run to the end; exchange limits; bag invariants; end scoring — `packages/engine/src/engine.test.ts`; 21 tests, including 100 seeded games, a 4-player seeded game, six exchanges ending the game and blank placement (2026-12-30)
+- [x] `storage.ts`: SQLite schema (game header, placed tiles, racks/bag, move log, `lexicon_meta`) — `packages/engine/src/storage.ts`; `node:sqlite` driver, one transaction per save, board and pending tile rows, ordered move log. Storage is imported directly, not from the package entry, because React Native cannot load `node:sqlite`. `loadGame` throws when the bag or a rack row is missing (2026-12-30)
+- [x] Save after each committed turn and each provisional placement — `applyAndSave(db, state, action, ctx)` applies one action and saves only when it succeeds; `saveGame` stores the full state including pending tiles. Tests cover provisional and committed saves, provisional placements, blanks, a failed save rollback, and reopening after every action (2026-12-30)
 - [ ] Local lexicon store: bundled baseline plus downloaded file; check manifest at launch; verify SHA-256; atomic swap; keep previous version
-- [ ] Resume with the exact saved lexicon version; if that file is gone and versions differ, show the S-31 version warning; keep last 20 finished games
+- [x] Resume with the exact saved lexicon version; if that file is gone and versions differ, show the S-31 version warning; keep last 20 finished games — exact resume is tested in `storage.test.ts`; `checkResumeCompatibility` returns `canResume: false` when the tile set changed (Discard only) and a warning when the word list changed (Continue or Discard); `saveGame` prunes finished games to the latest 20. The S-31 warning screen is built in Phase 7 (2026-12-30)
 
 **Exit gate:** 100 seeded headless games terminate with valid scores. Save → kill → resume → submit gives the same score as an uninterrupted game.
+
+**Engine status (2026-12-30):** `packages/engine` has 31 tests: 21 engine tests (100 seeded games and a 4-player seeded game end with valid integer scores and conserved tiles; exchange limits and no same-turn returns; blank rules; six exchanges end the game; rack-out and scoreless endgames) and 10 storage tests (schema; save/reopen round-trip; provisional placement saved then resumed with the same submit score; `applyAndSave`; blank provisional save/resume; failed save rollback; missing rows fail loudly; rng stream kept for a later exchange; a seeded game reopened after every action matches the uninterrupted game; latest 20 finished games kept). `make test` now runs core (65), engine (31) and pipeline (26) tests. Open in this phase: the local lexicon store (needs the Phase 3 bundle and manifest). Rule note: an EXCHANGE scores no points, so it counts as a scoreless turn and six exchanges end the game (WF-9); the §7 action table names PASS only. This needs owner confirmation.
 
 ---
 
