@@ -1,6 +1,6 @@
 # Lexicon Attribution (draft)
 
-This file records the sources and licences for the Shona Scrabble lexicon.
+This file records the sources and licences for the Shona Word Wars lexicon.
 It is a draft for Phase 1. The final list is locked in Phase 3.
 
 ## Sources

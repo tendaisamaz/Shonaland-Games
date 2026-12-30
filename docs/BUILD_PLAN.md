@@ -1,4 +1,4 @@
-# Shona Scrabble — Build Plan
+# Shona Word Wars — Build Plan
 
 **Version:** 1.0 · 2026-12-29
 **Goal:** build the v1.0 app described in `docs/specs/`, phase by phase, with a checkable progress log.
@@ -24,8 +24,8 @@
 | 1 | Lexicon audit and licensing **(user)** | 🟨 In progress — blocks: Crúbadán and Leipzig downloads; reviewer; D1 | 2026-12-30 | | |
 | 2 | Core logic package (tokeniser, board, rules, scoring, lexicon version rules) | 🟨 In progress — alphabet, tokeniser, lexicon lookup, version rules, board, extraction, validation and scoring done (65 tests) | 2026-12-30 | | |
 | 3 | Lexicon pipeline and tileset generator | 🟨 In progress — draft stages built from both review CSVs (116,777 words); T1–T3 pass; curator review and v1 bundle pending | 2026-12-30 | | |
-| 4 | Turn engine, bag and persistence | 🟨 In progress — engine, seeded bag, endgame, SQLite store and tests done (31 tests); local lexicon store pending | 2026-12-30 | | |
-| 5 | App shell and Scrabble Go visual system | ⬜ Not started | | | |
+| 4 | Turn engine, bag and persistence | ✅ Done — engine, seeded bag, endgame, SQLite store, local lexicon store and tests done (39 tests) | 2026-12-30 | 2026-12-30 | |
+| 5 | App shell and Scrabble Go visual system | 🟨 In progress — Expo SDK 58 shell restyled to the green-felt Scrabble Go reference as Shona Word Wars: glossy tiles, premium board, green header/bottom bar, rounded buttons, large sheet options, original assets, 28 v1.0 route shells and web preview done; native dev build and phone test pending | 2026-12-30 | | |
 | 6 | Playable board loop (local pass-and-play) | ⬜ Not started | | | |
 | 7 | Local UX completion (handoff, cards, overlays, results) | ⬜ Not started | | | |
 | 8 | Learning loop (Learn tab, Word Detail, Suggest a Word) | ⬜ Not started | | | |
@@ -158,12 +158,12 @@ New folder: `packages/engine/`
 - [x] `engine.test.ts`: seeded games run to the end; exchange limits; bag invariants; end scoring — `packages/engine/src/engine.test.ts`; 21 tests, including 100 seeded games, a 4-player seeded game, six exchanges ending the game and blank placement (2026-12-30)
 - [x] `storage.ts`: SQLite schema (game header, placed tiles, racks/bag, move log, `lexicon_meta`) — `packages/engine/src/storage.ts`; `node:sqlite` driver, one transaction per save, board and pending tile rows, ordered move log. Storage is imported directly, not from the package entry, because React Native cannot load `node:sqlite`. `loadGame` throws when the bag or a rack row is missing (2026-12-30)
 - [x] Save after each committed turn and each provisional placement — `applyAndSave(db, state, action, ctx)` applies one action and saves only when it succeeds; `saveGame` stores the full state including pending tiles. Tests cover provisional and committed saves, provisional placements, blanks, a failed save rollback, and reopening after every action (2026-12-30)
-- [ ] Local lexicon store: bundled baseline plus downloaded file; check manifest at launch; verify SHA-256; atomic swap; keep previous version
+- [x] Local lexicon store: bundled baseline plus downloaded file; check manifest at launch; verify SHA-256; atomic swap; keep previous version — `packages/engine/src/lexicon-store.ts`: read-only bundled baseline (manifest + `lexicon.sqlite`), downloaded versions under `storeDir/downloaded/<version>/`, `checkForUpdate`/`checkManifest` check the manifest, app version, update kind and frozen tile set for MINOR/PATCH, `verifyLexiconFile` checks size, SHA-256 and SQLite `schema_version`/version/tile set/word count, and `install` copies to a temp file, checks it, swaps in with an atomic rename and writes `state.json` by atomic rename. The previous version stays available through `getPrevious`/`getVersion`; failed downloads are deleted and leave the active version in place. `getActive`/`getVersion` verify stored files on open and fall back to the baseline if a downloaded file is corrupt. 8 tests in `lexicon-store.test.ts` (2026-12-30)
 - [x] Resume with the exact saved lexicon version; if that file is gone and versions differ, show the S-31 version warning; keep last 20 finished games — exact resume is tested in `storage.test.ts`; `checkResumeCompatibility` returns `canResume: false` when the tile set changed (Discard only) and a warning when the word list changed (Continue or Discard); `saveGame` prunes finished games to the latest 20. The S-31 warning screen is built in Phase 7 (2026-12-30)
 
 **Exit gate:** 100 seeded headless games terminate with valid scores. Save → kill → resume → submit gives the same score as an uninterrupted game.
 
-**Engine status (2026-12-30):** `packages/engine` has 31 tests: 21 engine tests (100 seeded games and a 4-player seeded game end with valid integer scores and conserved tiles; exchange limits and no same-turn returns; blank rules; six exchanges end the game; rack-out and scoreless endgames) and 10 storage tests (schema; save/reopen round-trip; provisional placement saved then resumed with the same submit score; `applyAndSave`; blank provisional save/resume; failed save rollback; missing rows fail loudly; rng stream kept for a later exchange; a seeded game reopened after every action matches the uninterrupted game; latest 20 finished games kept). `make test` now runs core (65), engine (31) and pipeline (26) tests. Open in this phase: the local lexicon store (needs the Phase 3 bundle and manifest). Rule note: an EXCHANGE scores no points, so it counts as a scoreless turn and six exchanges end the game (WF-9); the §7 action table names PASS only. This needs owner confirmation.
+**Engine status (2026-12-30):** `packages/engine` has 39 tests: 21 engine tests (100 seeded games and a 4-player seeded game end with valid integer scores and conserved tiles; exchange limits and no same-turn returns; blank rules; six exchanges end the game; rack-out and scoreless endgames), 10 storage tests (schema; save/reopen round-trip; provisional placement saved then resumed with the same submit score; `applyAndSave`; blank provisional save/resume; failed save rollback; missing rows fail loudly; rng stream kept for a later exchange; a seeded game reopened after every action matches the uninterrupted game; latest 20 finished games kept) and 8 local lexicon store tests (baseline on first launch; manifest check including app version, update kind and frozen tile set; file verification by size, SHA-256, schema version and metadata; install swap with baseline kept as previous; current plus previous downloaded versions kept and older ones removed across a MAJOR update; failed hash, partial, schema and tile-set installs rejected with the active version intact; corrupt active file falls back to baseline; invalid baseline rejected). `make test` runs core (65), engine (39) and pipeline (26) tests, 130 in total. Phase 4 is complete. `storage.ts` and `lexicon-store.ts` use Node builtins and SQLite, so import them directly, not from the package root; a mobile adapter is needed in Phase 5–6. Rule note: an EXCHANGE scores no points, so it counts as a scoreless turn and six exchanges end the game (WF-9); the §7 action table names PASS only. This needs owner confirmation.
 
 ---
 
@@ -173,14 +173,16 @@ New folder: `packages/engine/`
 
 New folder: `apps/mobile/` (Expo, TypeScript)
 
-- [ ] Create the Expo app (development build ready for later native modules: ads)
-- [ ] Theme tokens: colours, spacing, radii, shadows, tile styles, fonts
-- [ ] Reusable pieces: `Tile`, `Board`, `PremiumSquare`, `Button`, `Sheet`, `Toast`, `ScoreChip`, `Avatar`
-- [ ] Assets: app icon, splash, tile textures, board texture — all original, made for this app
-- [ ] Navigation (Expo Router): routes for every v1.0 screen in spec §2
-- [ ] S-01 Splash, S-04 Home (silent guest, placeholder Play)
-- [ ] Settings / About: show lexicon version and offer "Update word list" when a compatible update exists
-- [ ] Show the app on a phone simulator or preview
+- [x] Create the Expo app (development build ready for later native modules: ads) — Expo SDK 58 app in `apps/mobile/`, with `expo-dev-client` and an `eas.json` development profile; the native dev build is not compiled yet (2026-12-30)
+- [x] Theme tokens: colours, spacing, radii, shadows, tile styles, fonts — `src/theme/theme.ts` and `src/theme/board.ts`; system fonts only, so no font licence is bundled (2026-12-30)
+- [x] Reusable pieces: `Tile`, `Board`, `PremiumSquare`, `Button`, `Sheet`, `Toast`, `ScoreChip`, `Avatar` — `src/components/ui/`, plus `Card`, `ListRow`, `BrandMark`, `OfflineBanner` and `OverlayBackground` (2026-12-30)
+- [x] Assets: app icon, splash, tile textures, board texture — all original, made for this app — generated PNGs in `apps/mobile/assets/images/` (2026-12-30)
+- [x] Navigation (Expo Router): routes for every v1.0 screen in spec §2 — 28 v1.0 routes in `src/app/`, plus an `active-games` placeholder linked from Home; screens that belong to later phases are visual shells (2026-12-30)
+- [x] S-01 Splash, S-04 Home (silent guest, placeholder Play) — `src/app/index.tsx` and `src/app/home.tsx` (2026-12-30)
+- [x] Settings / About: show lexicon version and offer "Update word list" when a compatible update exists — `src/app/settings.tsx`, `src/app/about.tsx` and `src/components/LexiconUpdateCard.tsx`; the check uses a placeholder manifest URL until a lexicon package is published, and the download button is a shell until the mobile store adapter is wired (2026-12-30)
+- [x] Show the app on a phone simulator or preview — Expo web preview checked at Home, Settings and the S-11 sample Game Board; the cloud VM has no phone simulator (2026-12-30)
+
+**Phase 5 status (2026-12-30):** `apps/mobile` typechecks with `npx tsc --noEmit`. Expo web bundles and renders. The shell was restyled to the green-felt Scrabble Go reference with original Shona Word Wars art: new app icon, splash mark, glossy tile texture, green header and bottom bar, bright premium squares, rounded glossy buttons and large white sheet options. App name, slug, scheme, bundle identifiers and Android package now use Shona Word Wars. All shell routes were opened in the preview: Splash, Home, Play, Setup, Game Board, Results, Learn, Word Detail, Suggest a Word, Stats, Settings, About, Wallet, Consent, Active Games, How to Play, Handoff, Exchange, Pause, Blank Picker, Post-Play, Boosts, Boost Offer, Hint & Spy, Tiles Remaining, Resume, Version Warning, Offline and Rejection Toast. Contrast fixes were made to switch tracks, Exchange check circles, disabled buttons and Post-Play chips. Manifest evaluation was checked for compatible, up-to-date, breaking, changed tile set, blocked app version and invalid manifest cases. Not checked: native iOS/Android dev build, phone layout, touch input. The exit gate stays open until the app starts on a phone.
 
 **Exit gate:** the app starts on a phone, Home looks like the target style, and there is no dependency on another app.
 

@@ -1,6 +1,6 @@
-# Shona Scrabble — Documentation
+# Shona Word Wars — Documentation
 
-This folder holds the product specifications and the build plan for the Shona Scrabble word game.
+This folder holds the product specifications and the build plan for the Shona Word Wars word game.
 
 | Document | What it is |
 |---|---|
@@ -15,15 +15,18 @@ This folder holds the product specifications and the build plan for the Shona Sc
 
 The specs were transcribed from these attached PDFs:
 
-- Shona Scrabble — Consolidated Specification v1.1 (19 pages)
-- Shona Scrabble — Monetisation Specification v1.0 (9 pages)
-- Shona Scrabble — Screens & Workflows v1.1 (13 pages)
+- Consolidated Specification v1.1 (19 pages)
+- Monetisation Specification v1.0 (9 pages)
+- Screens & Workflows v1.1 (13 pages)
+
+> The source PDFs used the earlier working title. The app is now named **Shona Word Wars**.
+
 
 The Markdown copies are for search and version control. If the two disagree, the PDF wins.
 
 ## Short summary of the product
 
-- A Shona-language word game (Scrabble rules) for iOS and Android, built with Expo / React Native.
+- A Shona-language tile word game for iOS and Android, built with Expo / React Native.
 - Two players or more: offline pass-and-play (2–4 players), bot opponent, and later async friend games with an invite code.
 - 15×15 board, 7 tiles per rack, 100 tiles (98 unit tiles + 2 blanks).
 - The alphabet has 49 units: 22 single letters, `n'`, and 26 combinations. Longest-match tokenisation.

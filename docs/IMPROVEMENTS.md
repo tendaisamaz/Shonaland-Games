@@ -1,4 +1,4 @@
-# Shona Scrabble — Improvement Notes
+# Shona Word Wars — Improvement Notes
 
 These are suggested changes and risks I found while reading the three specs and the repository. None are applied yet. Each one needs your decision.
 
@@ -46,7 +46,7 @@ AdMob changes the design a lot if the app targets children under 13. Decide the 
 
 "Mimic Scrabble Go UI / UX" is a good direction for feel: tactile 3D tiles, wooden board, clear premium squares, satisfying tile drop, a simple scoreboard and a bottom rack. But do **not** copy Scrabble Go's assets, logo, board art, fonts, sounds or exact layout. Scrabble is a trademark of Hasbro and Mattel, and Scrabble Go is owned by Scopely. A clone that copies protected assets or branding can be blocked from the stores.
 
-**Suggestion:** follow the interaction patterns and polish, but use original art, original sounds and the name "Shona Scrabble" only as a working title (the screens spec says the name is pending). Check the name before store submission. See `UI_DIRECTION.md`.
+**Suggestion:** follow the interaction patterns and polish, but use original art, original sounds and the name "Shona Word Wars". Check the name before store submission. See `UI_DIRECTION.md`.
 
 ## 8. Use a shared TypeScript logic package
 

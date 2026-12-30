@@ -106,7 +106,7 @@ The reviewer fills a CSV. A script reads the CSV, takes only rows marked `accept
 | Run T1–T3 and bot-vs-bot simulation before locking a new tile set | `tools/lexicon-pipeline` + `packages/engine` | Phase 3 and Phase 9 |
 | Manifest schema and validation | `packages/core` + pipeline `package.ts` | Next, with Phase 3 |
 | Pipe `review_decision` into the pipeline build | `tools/lexicon-pipeline` | Phase 3 |
-| Local lexicon store in SQLite (bundled + downloaded files, swap, keep previous) | `packages/engine` | Phase 4 |
+| Local lexicon store in SQLite (bundled + downloaded files, swap, keep previous) | `packages/engine/src/lexicon-store.ts` | Done — Phase 4 |
 | Manifest check and update UI (Settings / About and a small prompt) | `apps/mobile` | Phase 5–8 |
 | Publish step: upload lexicon package and manifest | `tools/lexicon-pipeline` | Phase 12 |
 

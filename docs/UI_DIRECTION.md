@@ -1,8 +1,10 @@
-# UI Direction — Scrabble Go look and feel
+# UI Direction — Shona Word Wars visual direction (Scrabble Go reference)
 
-The goal is to make Shona Scrabble **feel** like Scrabble Go: tactile, warm, easy to play with one thumb. This file turns that goal into concrete design rules for the build.
+The goal is to make Shona Word Wars **feel** close to Scrabble Go: tactile, bright, easy to play with one thumb. This file turns that goal into concrete design rules for the build.
 
 > **Rule of thumb:** copy the *patterns* (how it behaves), not the *assets* (what it looks like). All art, fonts, sounds and names must be original to this project. See `IMPROVEMENTS.md` §7.
+
+> **Phase 5 restyle (2026-12-30):** The app shell now follows the reference screenshots closely with original art: green felt background with faint tile shapes, glossy cream tiles, colourful premium squares on a pale blue board, green header and bottom bar, bold rounded buttons, orange main actions and large white sheet options. The app name is **Shona Word Wars**. The token values below are the first-pass warm-paper idea; `apps/mobile/src/theme/theme.ts` is the current source of truth.
 
 ## 1. What makes the Scrabble Go feel
 
