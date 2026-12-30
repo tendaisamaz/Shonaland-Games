@@ -193,6 +193,7 @@ Generated: ${summary.generatedAt}
 Command: \`node tools/bot-sim/simulate.ts ${gameCount} ${difficulty}\`
 
 - Lexicon: draft \`0.1.0-draft\`, ${lexicon.size.toLocaleString('en-US')} words
+- Tile set: \`${tileSet.version}\`, vowel share ${(tileSet.vowelShare !== undefined ? (tileSet.vowelShare * 100).toFixed(1) : '?')}% (${tileSet.counts.a ?? '?'} a, ${tileSet.counts.e ?? '?'} e, ${tileSet.counts.i ?? '?'} i, ${tileSet.counts.o ?? '?'} o, ${tileSet.counts.u ?? '?'} u)
 - Difficulty: **${difficulty}**; time cap 500 ms per decision
 - Games: **${finished}/${gameCount} finished** (${Object.entries(reasonCounts).map(([k, v]) => `${k}: ${v}`).join(', ')})
 - Total turns: ${totalTurns.toLocaleString('en-US')} (${playActions} play, ${passActions} pass, ${exchangeActions} exchange)
@@ -213,7 +214,7 @@ Command: \`node tools/bot-sim/simulate.ts ${gameCount} ${difficulty}\`
 
 ## Decision
 
-${scorelessRate > 0.15 || scorelessRate < 0.05 ? `Scoreless rate ${pct(scorelessRate)} is outside the 5–15% target. The tileset was NOT changed. Tune tile counts or the vowel gate before locking the tileset.` : `Scoreless rate ${pct(scorelessRate)} is inside the 5–15% target. No tile-count tuning is needed from this run; the tileset stays draft until reviewer sign-off.`}
+${scorelessRate > 0.15 || scorelessRate < 0.05 ? `Scoreless rate ${pct(scorelessRate)} is outside the 5–15% target. Tune tile counts or the vowel gate before locking the tileset.` : `Scoreless rate ${pct(scorelessRate)} is inside the 5–15% target. The tileset (${tileSet.version}) stays draft until reviewer and lexicon sign-off.`}
 `;
 writeFileSync(resolve(root, 'docs/BOT_SIMULATION.md'), markdown);
 console.log(JSON.stringify(summary, null, 2));

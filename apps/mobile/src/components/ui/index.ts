@@ -8,6 +8,8 @@ export { Card } from './Card';
 export type { CardProps } from './Card';
 export { OptionButton } from './OptionButton';
 export type { OptionButtonProps } from './OptionButton';
+export { PopIn } from './PopIn';
+export type { PopInKind, PopInProps } from './PopIn';
 export { PremiumSquare } from './PremiumSquare';
 export type { PremiumSquareProps } from './PremiumSquare';
 export { ScoreChip } from './ScoreChip';

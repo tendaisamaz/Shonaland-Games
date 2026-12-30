@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -111,6 +112,21 @@ interface HandoffState {
 const ALPHABET_UNITS = ALPHABET_GROUPS.flatMap((group) => group.units);
 const RACK_SLOTS = 7;
 const GHOST_SIZE = 44;
+const ZOOM_MIN_SCALE = 1;
+const ZOOM_MAX_SCALE = 2.4;
+const ZOOM_DOUBLE_TAP_MS = 320;
+const ZOOM_EMPTY_TAP_DELAY_MS = 280;
+
+function touchDistance(touches: ReadonlyArray<{ pageX: number; pageY: number }>): number {
+  if (touches.length < 2) return 0;
+  const dx = touches[0].pageX - touches[1].pageX;
+  const dy = touches[0].pageY - touches[1].pageY;
+  return Math.hypot(dx, dy);
+}
+
+function turnLabel(name: string): string {
+  return name === 'You' ? 'Your turn' : `${name}'s turn`;
+}
 
 function rejectionCopy(reason?: string, word?: string): string {
   switch (reason) {
@@ -158,51 +174,27 @@ function engineErrorCopy(error?: string): string {
   }
 }
 
-function BoostBadge({
-  glyph,
-  tone,
-  badge,
-  label,
-  onPress,
-}: {
-  glyph: string;
-  tone: string;
-  badge: string;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.boostButton, { backgroundColor: tone }, pressed && styles.pressed]}
-    >
-      <Text style={styles.boostGlyph}>{glyph}</Text>
-      <View style={styles.boostBadge}>
-        <Text style={styles.boostBadgeText}>{badge}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
 function BarIcon({
   glyph,
   count,
   label,
   onPress,
+  disabled = false,
 }: {
   glyph: string;
   count?: number;
   label: string;
   onPress: () => void;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.barButton, pressed && styles.pressed]}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [styles.barButton, pressed && styles.pressed, disabled && styles.barButtonDisabled]}
     >
       {count !== undefined ? <Text style={styles.barCount}>{count}</Text> : <Text style={styles.barGlyph}>{glyph}</Text>}
     </Pressable>
@@ -257,7 +249,7 @@ export default function GameScreen() {
   const online = useOnlineStatus();
 
   const [game, setGame] = useState<GameState | null>(null);
-  const [boosts, setBoosts] = useState(false);
+  const boosts = false;
   const [mode, setMode] = useState<GameMode>('pass');
   const [difficulty, setDifficulty] = useState<BotDifficulty>('medium');
   const [loading, setLoading] = useState(true);
@@ -270,6 +262,9 @@ export default function GameScreen() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const [zoomFocus, setZoomFocus] = useState<{ row: number; col: number } | null>(null);
+  const [zoomScale, setZoomScale] = useState(1);
+  const [enterCells, setEnterCells] = useState<string[]>([]);
+  const [enterRackIds, setEnterRackIds] = useState<string[]>([]);
   const [postPlay, setPostPlay] = useState<PostPlayData | null>(null);
   const [handoff, setHandoff] = useState<HandoffState | null>(null);
   const [botThinking, setBotThinking] = useState(false);
@@ -284,17 +279,62 @@ export default function GameScreen() {
   const dragBoxRef = useRef<DragBox | null>(null);
   const dragPointRef = useRef<{ x: number; y: number } | null>(null);
   const zoomScrollRef = useRef({ x: 0, y: 0 });
+  const zoomScaleRef = useRef(1);
+  const pinchRef = useRef({ active: false, startDistance: 0, startScale: 1 });
+  const lastZoomTapRef = useRef<{ key: string; time: number } | null>(null);
+  const zoomTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastBotKeyRef = useRef<string | null>(null);
   const finishingRef = useRef(false);
 
   const ctx = useMemo(() => ({ lexicon: getLexicon(), tileSet: TILESET }), []);
   const trayWidth = Math.max(280, Math.min(layout.maxAppWidth - 28, window.width - 28));
   const tileSize = Math.floor((trayWidth - 18 - RACK_SLOTS * 4) / RACK_SLOTS);
-  const boardMax = Math.max(250, Math.min(420, window.width - 28, window.height - (boosts ? 376 : 334)));
+  const boardMax = Math.max(250, Math.min(420, window.width - 28, window.height - 334));
   // Keep each zoomed cell at least 44 px: 44 * 15 + gaps/padding/border = 700.
-  const zoomWidth = Math.max(700, Math.round(boardMax * 2.2));
+  const zoomBaseWidth = Math.max(700, Math.round(boardMax * 2.2));
+  const zoomWidth = Math.round(zoomBaseWidth * zoomScale);
   const zoomOffsetX = Math.max(0, Math.round((zoomWidth - window.width) / 2));
   const zoomOffsetY = Math.max(0, Math.round((zoomWidth - Math.max(200, window.height - 230)) / 2));
+  zoomScaleRef.current = zoomScale;
+
+  const pinchResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: (event) => event.nativeEvent.touches.length >= 2,
+      onStartShouldSetPanResponderCapture: (event) => event.nativeEvent.touches.length >= 2,
+      onMoveShouldSetPanResponder: (event) => event.nativeEvent.touches.length >= 2,
+      onMoveShouldSetPanResponderCapture: (event) => event.nativeEvent.touches.length >= 2,
+      onPanResponderGrant: (event) => {
+        pinchRef.current = {
+          active: true,
+          startDistance: touchDistance(event.nativeEvent.touches),
+          startScale: zoomScaleRef.current,
+        };
+        if (zoomTapTimerRef.current) {
+          clearTimeout(zoomTapTimerRef.current);
+          zoomTapTimerRef.current = null;
+        }
+        lastZoomTapRef.current = null;
+      },
+      onPanResponderMove: (event) => {
+        const pinch = pinchRef.current;
+        if (!pinch.active || pinch.startDistance <= 0) return;
+        const distance = touchDistance(event.nativeEvent.touches);
+        if (distance <= 0) return;
+        const next = Math.min(
+          ZOOM_MAX_SCALE,
+          Math.max(ZOOM_MIN_SCALE, pinch.startScale * (distance / pinch.startDistance)),
+        );
+        setZoomScale(Math.round(next * 100) / 100);
+      },
+      onPanResponderRelease: () => {
+        pinchRef.current.active = false;
+      },
+      onPanResponderTerminate: () => {
+        pinchRef.current.active = false;
+      },
+      onPanResponderTerminationRequest: () => false,
+    }),
+  ).current;
 
   const player = game ? game.players[game.currentPlayerIndex] : null;
 
@@ -333,7 +373,6 @@ export default function GameScreen() {
       }
       if (!cancelled) {
         setGame(saved.state);
-        setBoosts(saved.boosts);
         setMode(savedMode);
         setDifficulty(savedDifficulty);
         if (compatibility.warnings.length > 0) {
@@ -477,6 +516,16 @@ export default function GameScreen() {
 
   function acceptState(next: GameState): void {
     setGame(next);
+    setEnterCells((previous) =>
+      previous.filter(
+        (key) =>
+          next.board.some((tile) => cellKey(tile.row, tile.col) === key) ||
+          next.pending.some((tile) => cellKey(tile.row, tile.col) === key),
+      ),
+    );
+    setEnterRackIds((previous) =>
+      previous.filter((id) => next.players.some((playerItem) => playerItem.rack.some((tile) => tile.id === id))),
+    );
     if (next.status === 'FINISHED') {
       finishAndShowResults(next, boosts);
       return;
@@ -494,6 +543,37 @@ export default function GameScreen() {
     setSheet(null);
     setBlankTarget(null);
     setExchangeSelected([]);
+  }
+
+  function markEnterCells(cells: ReadonlyArray<{ row: number; col: number }>): void {
+    if (cells.length === 0) return;
+    const keys = cells.map((cell) => cellKey(cell.row, cell.col));
+    setEnterCells((previous) => {
+      const merged = new Set(previous);
+      for (const key of keys) merged.add(key);
+      return Array.from(merged);
+    });
+  }
+
+  function rememberNewRackTiles(before: GameState, after: GameState): void {
+    const beforeIds = new Set<string>();
+    for (const playerItem of before.players) {
+      for (const tile of playerItem.rack) beforeIds.add(tile.id);
+    }
+    const afterRackIds = new Set<string>();
+    const added: string[] = [];
+    for (const playerItem of after.players) {
+      for (const tile of playerItem.rack) {
+        afterRackIds.add(tile.id);
+        if (!beforeIds.has(tile.id)) added.push(tile.id);
+      }
+    }
+    if (added.length === 0) return;
+    setEnterRackIds((previous) => {
+      const merged = new Set(previous.filter((id) => afterRackIds.has(id)));
+      for (const id of added) merged.add(id);
+      return Array.from(merged);
+    });
   }
 
   function failingCells(result: { error?: string; word?: string }): string[] {
@@ -580,7 +660,29 @@ export default function GameScreen() {
     setSheet('gloss');
   }
 
+  function clearZoomTapTimer(): void {
+    if (zoomTapTimerRef.current) {
+      clearTimeout(zoomTapTimerRef.current);
+      zoomTapTimerRef.current = null;
+    }
+  }
+
+  function fitZoom(): void {
+    clearZoomTapTimer();
+    lastZoomTapRef.current = null;
+    pinchRef.current.active = false;
+    setZoomed(false);
+    setZoomFocus(null);
+    setZoomScale(1);
+    setDrag(null);
+    dragPointRef.current = null;
+  }
+
   function openZoomAt(row: number, col: number): void {
+    clearZoomTapTimer();
+    lastZoomTapRef.current = null;
+    pinchRef.current.active = false;
+    setZoomScale(1);
     setZoomFocus({ row, col });
     setZoomed(true);
   }
@@ -596,6 +698,16 @@ export default function GameScreen() {
 
   function handleCellPress(row: number, col: number): void {
     if (!game || !player) return;
+    if (zoomed) {
+      const tapKey = `${row},${col}`;
+      const now = Date.now();
+      const last = lastZoomTapRef.current;
+      if (last && last.key === tapKey && now - last.time <= ZOOM_DOUBLE_TAP_MS) {
+        fitZoom();
+        return;
+      }
+      lastZoomTapRef.current = { key: tapKey, time: now };
+    }
     if (!guardHumanTurn()) return;
     const pendingTile = game.pending.find((tile) => tile.row === row && tile.col === col);
     if (pendingTile) {
@@ -619,7 +731,11 @@ export default function GameScreen() {
       return;
     }
     if (!selectedTileId) {
-      setNotice({ message: 'Tap a tile from your rack first.', kind: 'info' });
+      clearZoomTapTimer();
+      zoomTapTimerRef.current = setTimeout(() => {
+        zoomTapTimerRef.current = null;
+        setNotice({ message: 'Tap a tile from your rack first.', kind: 'info' });
+      }, ZOOM_EMPTY_TAP_DELAY_MS);
       return;
     }
     const tile = player.rack.find((item) => item.id === selectedTileId);
@@ -635,6 +751,7 @@ export default function GameScreen() {
     }
     const result = applyAction(game, { type: 'PLACE_TILE', tileId: tile.id, row, col }, ctx);
     if (result.ok) {
+      markEnterCells([{ row, col }]);
       acceptState(result.state);
       setSelectedTileId(null);
       setInvalidCells([]);
@@ -687,11 +804,7 @@ export default function GameScreen() {
   function openExchange(): void {
     if (!game) return;
     if (!guardHumanTurn()) return;
-    if (game.pending.length > 0) {
-      closeSheet();
-      setNotice({ message: 'Recall your placed tiles before you exchange.', kind: 'error' });
-      return;
-    }
+    if (game.pending.length > 0) return;
     setExchangeSelected([]);
     setSheet('exchange');
   }
@@ -699,11 +812,7 @@ export default function GameScreen() {
   function openPassConfirm(): void {
     if (!game) return;
     if (!guardHumanTurn()) return;
-    if (game.pending.length > 0) {
-      closeSheet();
-      setNotice({ message: 'Recall your placed tiles before you pass.', kind: 'error' });
-      return;
-    }
+    if (game.pending.length > 0) return;
     setSheet('passConfirm');
   }
 
@@ -757,6 +866,7 @@ export default function GameScreen() {
       setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
       return;
     }
+    markEnterCells([{ row: placeAt.row, col: placeAt.col }]);
     acceptState(result.state);
     setSelectedTileId(null);
     setInvalidCells([]);
@@ -787,6 +897,7 @@ export default function GameScreen() {
         finishAndShowResults(result.state, boosts);
         return;
       }
+      rememberNewRackTiles(game, result.state);
       sfx('submit', true);
       acceptState(result.state);
       if (move && move.type === 'PLAY') {
@@ -836,6 +947,7 @@ export default function GameScreen() {
     closeSheet();
     setSelectedTileId(null);
     setInvalidCells([]);
+    rememberNewRackTiles(game, result.state);
     sfx('success');
     acceptState(result.state);
     if (result.state.status !== 'FINISHED') {
@@ -876,6 +988,7 @@ export default function GameScreen() {
       setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
       return;
     }
+    markEnterCells([blankTarget]);
     acceptState(result.state);
     setSelectedTileId(null);
     setInvalidCells([]);
@@ -979,17 +1092,23 @@ export default function GameScreen() {
         return;
       }
       if (move && move.type === 'PLAY') {
+        markEnterCells(move.placed);
+        rememberNewRackTiles(state, next);
         acceptState(next);
-        setPostPlay({
-          playerName: botPlayer.name,
-          isBot: true,
-          words: move.words,
-          score: move.score,
-          bingo: move.placed.length === 7 || move.bingo,
-          finished: false,
-        });
+        const nextActive = next.players[next.currentPlayerIndex];
+        if (!nextActive?.isBot) {
+          setPostPlay({
+            playerName: botPlayer.name,
+            isBot: true,
+            words: move.words,
+            score: move.score,
+            bingo: move.placed.length === 7 || move.bingo,
+            finished: false,
+          });
+        }
         sfx('place');
       } else {
+        if (move && move.type === 'EXCHANGE') rememberNewRackTiles(state, next);
         acceptState(next);
         if (move && move.type === 'EXCHANGE') {
           setNotice({
@@ -1145,6 +1264,7 @@ export default function GameScreen() {
       ctx,
     );
     if (result.ok) {
+      markEnterCells([target]);
       acceptState(result.state);
       setSelectedTileId(null);
       setInvalidCells([]);
@@ -1266,6 +1386,8 @@ export default function GameScreen() {
               size={tileSize}
               selected={selectedTileId === tile.id}
               dragEnabled={dragEnabled}
+              animateIn={enterRackIds.includes(tile.id)}
+              reduceMotion={reduceMotion}
               onPress={() => {
                 setSelectedTileId((previous) => (previous === tile.id ? null : tile.id));
                 setInvalidCells([]);
@@ -1298,7 +1420,7 @@ export default function GameScreen() {
         </Pressable>
         <View style={styles.turnPill}>
           <Text style={styles.turnText} numberOfLines={1}>
-            {player.isBot ? `${player.name} is thinking…` : `${player.name}'s turn`}
+            {player.isBot ? `${player.name} is thinking…` : turnLabel(player.name)}
           </Text>
         </View>
         <Pressable
@@ -1355,31 +1477,6 @@ export default function GameScreen() {
       )}
 
       <View style={styles.boardZone}>
-        {boosts ? (
-          <View style={styles.boostStrip}>
-            <BoostBadge
-              glyph="?"
-              tone="#7B5AB8"
-              badge="Free"
-              label="Open Hint offer"
-              onPress={() => setNotice({ message: 'Hint boosts are not available in this build.', kind: 'info' })}
-            />
-            <BoostBadge
-              glyph="✦"
-              tone="#2E9EB6"
-              badge="3"
-              label="Open Boosts"
-              onPress={() => setNotice({ message: 'Boosts are not available in this build.', kind: 'info' })}
-            />
-            <BoostBadge
-              glyph="◎"
-              tone="#4F8FB5"
-              badge={String(game.bag.length)}
-              label="Tiles remaining"
-              onPress={() => setSheet('tiles')}
-            />
-          </View>
-        ) : null}
         <View ref={boardWrapRef} style={styles.boardWrap} collapsable={false}>
           <Board
             tiles={boardTiles}
@@ -1387,6 +1484,8 @@ export default function GameScreen() {
             onCellPress={handleCellPress}
             onCellLongPress={handleCellLongPress}
             dragTarget={drag?.target ?? null}
+            enterCells={enterCells}
+            reduceMotion={reduceMotion}
           />
         </View>
       </View>
@@ -1423,7 +1522,7 @@ export default function GameScreen() {
 
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
         <BarIcon glyph="↺" label="Recall tiles" onPress={handleRecall} />
-        <BarIcon glyph="⇄" label="Exchange tiles" onPress={openExchange} />
+        <BarIcon glyph="⇄" label="Exchange tiles" onPress={openExchange} disabled={pendingCount > 0 || !isHumanTurn} />
         <View style={styles.passWrap}>
           <Button
             label={submitLabel}
@@ -1448,9 +1547,9 @@ export default function GameScreen() {
         <Sheet
           onClose={closeSheet}
           title="Paused"
-          subtitle={`${mode === 'bot' ? 'vs Bot' : 'Pass & Play'} · Turn ${game.turnNumber} · ${game.players.length} players`}
+          subtitle={`${mode === 'bot' ? 'vs Muku' : 'Pass & Play'} · Turn ${game.turnNumber} · ${game.players.length} players`}
         >
-          <OptionButton icon="▶" label="Resume" detail={`${player.name}'s turn`} onPress={closeSheet} />
+          <OptionButton icon="▶" label="Resume" detail={turnLabel(player.name)} onPress={closeSheet} />
           <OptionButton
             icon="◎"
             label="Tiles Remaining"
@@ -1822,16 +1921,11 @@ export default function GameScreen() {
             <View style={styles.zoomHeaderText}>
               <Text style={styles.zoomTitle}>Board</Text>
               <Text style={styles.zoomSubtitle} numberOfLines={1}>
-                {player.isBot ? `${player.name} is thinking…` : `${player.name}'s turn · ${rackHint}`}
+                {player.isBot ? `${player.name} is thinking…` : turnLabel(player.name)} · Pinch to zoom · Double-tap to fit
               </Text>
             </View>
             <Pressable
-              onPress={() => {
-                setZoomed(false);
-                setZoomFocus(null);
-                setDrag(null);
-                dragPointRef.current = null;
-              }}
+              onPress={fitZoom}
               accessibilityRole="button"
               accessibilityLabel="Fit board to screen"
               hitSlop={8}
@@ -1840,44 +1934,53 @@ export default function GameScreen() {
               <Text style={styles.fitText}>Fit</Text>
             </Pressable>
           </View>
-          <ScrollView
-            ref={zoomVRef}
-            style={styles.zoomVertical}
-            contentContainerStyle={styles.zoomVerticalContent}
-            showsVerticalScrollIndicator={false}
-            scrollEventThrottle={16}
-            onScroll={(event) => {
-              zoomScrollRef.current = {
-                ...zoomScrollRef.current,
-                y: event.nativeEvent.contentOffset.y,
-              };
-            }}
+          <View
+            style={styles.zoomViewport}
+            testID="zoom-viewport"
+            accessibilityLabel="Zoomed board. Pinch to zoom. Double-tap to fit."
+            {...pinchResponder.panHandlers}
           >
             <ScrollView
-              ref={zoomHRef}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.zoomHorizontal}
-              contentContainerStyle={styles.zoomHorizontalContent}
+              ref={zoomVRef}
+              style={styles.zoomVertical}
+              contentContainerStyle={styles.zoomVerticalContent}
+              showsVerticalScrollIndicator={false}
               scrollEventThrottle={16}
               onScroll={(event) => {
                 zoomScrollRef.current = {
                   ...zoomScrollRef.current,
-                  x: event.nativeEvent.contentOffset.x,
+                  y: event.nativeEvent.contentOffset.y,
                 };
               }}
             >
-              <View ref={zoomBoardWrapRef} style={[styles.zoomBoardWrap, { width: zoomWidth }]} collapsable={false}>
-                <Board
-                  tiles={boardTiles}
-                  maxWidth={zoomWidth}
-                  onCellPress={handleCellPress}
-                  onCellLongPress={handleCellLongPress}
-                  dragTarget={drag?.target ?? null}
-                />
-              </View>
+              <ScrollView
+                ref={zoomHRef}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.zoomHorizontal}
+                contentContainerStyle={styles.zoomHorizontalContent}
+                scrollEventThrottle={16}
+                onScroll={(event) => {
+                  zoomScrollRef.current = {
+                    ...zoomScrollRef.current,
+                    x: event.nativeEvent.contentOffset.x,
+                  };
+                }}
+              >
+                <View ref={zoomBoardWrapRef} style={[styles.zoomBoardWrap, { width: zoomWidth }]} collapsable={false}>
+                  <Board
+                    tiles={boardTiles}
+                    maxWidth={zoomWidth}
+                    onCellPress={handleCellPress}
+                    onCellLongPress={handleCellLongPress}
+                    dragTarget={drag?.target ?? null}
+                    enterCells={enterCells}
+                    reduceMotion={reduceMotion}
+                  />
+                </View>
+              </ScrollView>
             </ScrollView>
-          </ScrollView>
+          </View>
           <View style={[styles.zoomRack, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
             <View style={styles.zoomRackHintRow}>
               <Text style={styles.rackHint} numberOfLines={1}>
@@ -2082,50 +2185,6 @@ const styles = StyleSheet.create({
     boxShadow: '0 4px 12px rgba(9, 47, 34, 0.16)',
     overflow: 'hidden',
   },
-  boostStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 34,
-    marginBottom: spacing.sm,
-    height: 46,
-  },
-  boostButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.88)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.raised,
-  },
-  boostGlyph: {
-    color: colors.white,
-    fontSize: 20,
-    lineHeight: 24,
-    fontWeight: '900',
-  },
-  boostBadge: {
-    position: 'absolute',
-    right: -8,
-    bottom: -4,
-    minWidth: 22,
-    height: 18,
-    paddingHorizontal: 5,
-    borderRadius: 9,
-    backgroundColor: '#E94B2C',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boostBadgeText: {
-    color: colors.white,
-    fontSize: 9,
-    lineHeight: 12,
-    fontWeight: '900',
-  },
   rackArea: {
     paddingHorizontal: 10,
     paddingTop: spacing.xs,
@@ -2200,6 +2259,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.buttonWhite,
+  },
+  barButtonDisabled: {
+    opacity: 0.4,
   },
   barGlyph: {
     color: colors.accentDark,
@@ -2365,6 +2427,7 @@ const styles = StyleSheet.create({
   },
   zoomHeaderText: {
     flex: 1,
+    minWidth: 0,
     paddingRight: spacing.sm,
   },
   zoomTitle: {
@@ -2380,6 +2443,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   fitButton: {
+    flexShrink: 0,
     height: 38,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
@@ -2394,6 +2458,9 @@ const styles = StyleSheet.create({
     color: colors.accentDark,
     fontSize: 13,
     fontWeight: '900',
+  },
+  zoomViewport: {
+    flex: 1,
   },
   zoomVertical: {
     flex: 1,

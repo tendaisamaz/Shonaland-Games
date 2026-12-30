@@ -3,8 +3,10 @@ import { Platform, Share, StyleSheet, Text, View, type StyleProp, type TextStyle
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
 import { Avatar, Button, Card } from '@/components/ui';
-import { loadLastResult, type SavedGame } from '@/engine/game-storage';
-import { BOT_DIFFICULTY_LABELS } from '@/engine/bot-runtime';
+import { loadLastResult, saveActiveGame, type SavedGame } from '@/engine/game-storage';
+import { BOT_DIFFICULTY_LABELS, preloadBotTrie } from '@/engine/bot-runtime';
+import { CURRENT_VERSIONS, TILESET } from '@/engine/lexicon';
+import { createGame } from '../../../../packages/engine/src/index.ts';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors, radii, spacing, type as typography } from '@/theme/theme';
 
@@ -36,6 +38,7 @@ export default function ResultsScreen() {
   const [saved, setSaved] = useState<SavedGame | null>(null);
   const [loading, setLoading] = useState(true);
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [rematching, setRematching] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -69,7 +72,7 @@ export default function ResultsScreen() {
         <Card>
           <Text style={[typography.heading, styles.emptyTitle]}>No finished game yet</Text>
           <Text style={[typography.small, styles.emptyText]}>
-            Start a Pass &amp; Play or vs Bot game and finish it to see final scores here.
+            Start a Pass &amp; Play game or practice with Muku and finish it to see final scores here.
           </Text>
         </Card>
         <View style={styles.actions}>
@@ -95,7 +98,12 @@ export default function ResultsScreen() {
   const winnerNames = breakdown.filter((entry) => endgame?.winnerIds.includes(entry.playerId)).map((entry) => entry.name);
   const winners = winnerNames.length > 0 ? winnerNames : breakdown.slice().sort((a, b) => b.finalScore - a.finalScore).map((entry) => entry.name).slice(0, 1);
   const topScore = Math.max(...breakdown.map((entry) => entry.finalScore));
-  const winnerTitle = winners.length > 1 ? `${winners.join(' and ')} tie!` : `${winners[0] ?? 'Player'} wins!`;
+  const winnerTitle =
+    winners.length > 1
+      ? `${winners.join(' and ')} tie!`
+      : winners[0] === 'You'
+        ? 'You win!'
+        : `${winners[0] ?? 'Player'} wins!`;
   const reasonText =
     endgame?.reason === 'SCORELESS_TURNS' ? 'Six scoreless turns' : endgame?.reason === 'RACK_OUT' ? 'Rack emptied' : 'Game over';
 
@@ -106,13 +114,44 @@ export default function ResultsScreen() {
   );
   const modeLabel =
     saved.mode === 'bot'
-      ? `vs Bot · ${BOT_DIFFICULTY_LABELS[saved.difficulty ?? 'medium']}`
+      ? `vs Muku · ${BOT_DIFFICULTY_LABELS[saved.difficulty ?? 'medium']}`
       : 'Pass & Play';
   const shareText = [
     `Shona Word Wars — ${winnerTitle}`,
     breakdown.map((entry) => `${entry.name} ${entry.finalScore}`).join(' · '),
     `${modeLabel} · ${reasonText} · ${words.length} words played`,
   ].join('\n');
+
+  const handleRematch = async () => {
+    if (rematching) return;
+    setRematching(true);
+    setShareNote(null);
+    try {
+      const state = createGame(
+        {
+          gameId: `local-${Date.now()}`,
+          seed: Math.floor(Math.random() * 0x100000000) >>> 0,
+          players: saved.state.players.map((player) => ({
+            id: player.id,
+            name: player.name,
+            isBot: player.isBot,
+          })),
+          lexiconVersion: CURRENT_VERSIONS.lexiconVersion,
+          tileSetVersion: CURRENT_VERSIONS.tileSetVersion,
+        },
+        TILESET,
+      );
+      await saveActiveGame(state, false, {
+        difficulty: saved.mode === 'bot' ? (saved.difficulty ?? 'medium') : undefined,
+        mode: saved.mode ?? (state.players.some((player) => player.isBot) ? 'bot' : 'pass'),
+      });
+      if (state.players.some((player) => player.isBot)) preloadBotTrie();
+      router.replace('/game');
+    } catch {
+      setShareNote('Could not start the rematch. Try again.');
+      setRematching(false);
+    }
+  };
 
   const handleShare = async () => {
     setShareNote(null);
@@ -153,7 +192,7 @@ export default function ResultsScreen() {
               : entry.rackValue > 0
                 ? `Game ${entry.gameScore} · Rack penalty −${entry.rackValue}`
                 : `Game ${entry.gameScore} · No rack tiles left`;
-          const detail = `${baseDetail} · Boosts used: ${saved.boosts ? '0' : 'off'}`;
+          const detail = baseDetail;
           const active = endgame?.winnerIds.includes(entry.playerId) ?? entry.finalScore === topScore;
           return (
             <View key={entry.playerId} style={[styles.scoreRow, index === breakdown.length - 1 && styles.lastRow]}>
@@ -182,10 +221,7 @@ export default function ResultsScreen() {
           <Text style={typography.small}>No words were played in this game.</Text>
         )}
         <Text style={[typography.caption, styles.demoNote]}>
-          Final scores include endgame rack penalties and bonuses.{' '}
-          {saved.boosts
-            ? 'Boosts were switched on. Boost offers are not available in this build, so none were used.'
-            : 'Boosts were off for this game.'}
+          Final scores include endgame rack penalties and bonuses.
         </Text>
       </Card>
 
@@ -199,7 +235,12 @@ export default function ResultsScreen() {
 
       <View style={styles.actions}>
         <Button label="Share result" variant="secondary" onPress={() => void handleShare()} />
-        <Button label="Play Again" variant="amber" onPress={() => router.replace('/play')} />
+        <Button
+          label="Play Again"
+          variant="amber"
+          disabled={rematching}
+          onPress={() => void handleRematch()}
+        />
         <Button label="Home" variant="secondary" onPress={() => router.replace('/home')} />
       </View>
     </AppScreen>

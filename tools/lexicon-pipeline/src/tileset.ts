@@ -12,7 +12,9 @@ export const RACK_SIZE = 7;
 export const VOWELS: ReadonlySet<string> = new Set(['a', 'e', 'i', 'o', 'u']);
 export const VOWEL_SHARE_MIN = 0.38;
 export const VOWEL_SHARE_MAX = 0.45;
-export const VOWEL_TARGET_SHARE = 0.4;
+// Tuned from 0.4 after the Phase 9 bot simulation gave 15.54% scoreless turns.
+// 45% is the top of the allowed vowel gate (38-45%) and brings the draft to the target range.
+export const VOWEL_TARGET_SHARE = 0.45;
 export const MIN_VOWELS_PER_RACK = 2.5;
 export const N_APOSTROPHE_POINTS = 8;
 

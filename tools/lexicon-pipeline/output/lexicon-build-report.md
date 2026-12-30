@@ -22,15 +22,15 @@ Build date: 2026-12-30
 
 ## Tile set
 
-- Version: 0.1.0-draft
+- Version: 0.2.0-draft
 - Unit tiles: 98; blanks: 2; total: 100.
-- Vowel share: 40.0%; vowels per 7-tile rack: 2.80.
+- Vowel share: 45.0%; vowels per 7-tile rack: 3.15.
 - Alphabet hash: `6fba4d01ba571991c4b57711344be16324621a6a59905412f933edda71a434f1`
-- Tileset hash: `8c8c7d514e664d9d77c35f683489e870888a4cbbe5bf52232f197b8ff820be6d`
+- Tileset hash: `843cdca297706ca2044fdf4e4072b67a0b3a77d2cbe979f986a27d76801fd91e`
 
 | Unit | Tiles | Points | Token weight |
 |---|---|---|---|
-| `a` | 11 | 1 | 49543861 |
+| `a` | 12 | 1 | 49543861 |
 | `b` | 1 | 3 | 2451100 |
 | `bh` | 1 | 4 | 430752 |
 | `bv` | 1 | 4 | 482349 |
@@ -40,17 +40,17 @@ Build date: 2026-12-30
 | `dy` | 1 | 6 | 111466 |
 | `dz` | 1 | 3 | 3236447 |
 | `dzv` | 1 | 6 | 20062 |
-| `e` | 7 | 1 | 19163904 |
+| `e` | 8 | 1 | 19163904 |
 | `f` | 1 | 4 | 975733 |
 | `g` | 1 | 3 | 2141774 |
 | `h` | 1 | 3 | 1751434 |
-| `i` | 8 | 1 | 29802465 |
+| `i` | 10 | 1 | 29802465 |
 | `j` | 1 | 6 | 264025 |
-| `k` | 4 | 1 | 19296243 |
-| `m` | 3 | 2 | 11265661 |
+| `k` | 3 | 1 | 19296243 |
+| `m` | 2 | 2 | 11265661 |
 | `mb` | 1 | 3 | 1841481 |
 | `mh` | 1 | 6 | 310636 |
-| `n` | 3 | 2 | 12356095 |
+| `n` | 2 | 2 | 12356095 |
 | `n'` | 1 | 8 | 16499 |
 | `nd` | 1 | 3 | 2842830 |
 | `ng` | 1 | 3 | 3277645 |
@@ -59,7 +59,7 @@ Build date: 2026-12-30
 | `ny` | 1 | 4 | 1533062 |
 | `nz` | 1 | 4 | 774349 |
 | `nzv` | 1 | 6 | 213886 |
-| `o` | 6 | 1 | 16216954 |
+| `o` | 7 | 1 | 16216954 |
 | `p` | 1 | 2 | 3529845 |
 | `pf` | 1 | 6 | 270274 |
 | `r` | 3 | 1 | 14076398 |
@@ -72,10 +72,10 @@ Build date: 2026-12-30
 | `tsv` | 1 | 6 | 192861 |
 | `ty` | 1 | 6 | 61087 |
 | `u` | 8 | 1 | 23620107 |
-| `v` | 2 | 2 | 5147738 |
+| `v` | 1 | 2 | 5147738 |
 | `vh` | 1 | 6 | 217445 |
 | `w` | 2 | 2 | 6670634 |
-| `y` | 2 | 2 | 5599351 |
+| `y` | 1 | 2 | 5599351 |
 | `z` | 1 | 4 | 1366333 |
 | `zh` | 1 | 6 | 149184 |
 | `zv` | 1 | 3 | 3469871 |
@@ -84,7 +84,7 @@ Build date: 2026-12-30
 
 - Input: `output/curator-review-glossed.csv`
 - Input: `output/curator-review-needs-gloss.csv`
-- `lexicon.sqlite` — sha256 `59657bad38cb8436c020535a3031140286f0168ff5a7d6c1086e0d4c48d332cb`, 15765504 bytes.
+- `lexicon.sqlite` — sha256 `bd726661c53b24cc7867f36c033700696a4c2e6ec0539f868519bf50bbc46197`, 15765504 bytes.
 - `tileset.json` — tile counts and points for every derived unit.
 - `manifest.json` — version, hashes, download URL and licence note.
 - `unrecognised.txt` — tokenise failures (header only when there are none).

@@ -74,10 +74,10 @@ test('tile set has 98 unit tiles, 2 blanks, bounds and vowel gate', () => {
     (sum, unit) => sum + tileset.counts[unit],
     0,
   );
-  assert.equal(vowelTiles, 40);
-  assert.equal(tileset.vowelShare, 0.4);
+  assert.equal(vowelTiles, 45);
+  assert.equal(tileset.vowelShare, 0.45);
   assert.ok(tileset.vowelShare >= 0.38 && tileset.vowelShare <= 0.45);
-  assert.equal(tileset.vowelsPerRack, 2.8);
+  assert.equal(tileset.vowelsPerRack, 3.15);
   assert.equal(tileset.points["n'"], 8);
 });
 
@@ -89,8 +89,8 @@ test('vowel gate rescales when vowels are too rare', () => {
     (sum, unit) => sum + tileset.counts[unit],
     0,
   );
-  assert.equal(vowelTiles, 40);
-  assert.equal(tileset.vowelShare, 0.4);
+  assert.equal(vowelTiles, 45);
+  assert.equal(tileset.vowelShare, 0.45);
   assert.equal(Object.values(tileset.counts).reduce((sum, count) => sum + count, 0), 98);
 });
 
@@ -102,8 +102,8 @@ test('vowel gate rescales when vowels are too common', () => {
     (sum, unit) => sum + tileset.counts[unit],
     0,
   );
-  assert.equal(vowelTiles, 40);
-  assert.equal(tileset.vowelShare, 0.4);
+  assert.equal(vowelTiles, 45);
+  assert.equal(tileset.vowelShare, 0.45);
   assert.equal(Object.values(tileset.counts).reduce((sum, count) => sum + count, 0), 98);
 });
 
@@ -167,7 +167,7 @@ test('T3 reports bad total, vowel share, tile cap, blank count and distinct unit
   const badTotal = { ...base, counts: { ...base.counts, a: base.counts.a - 1 } };
   assert.ok(validateT3(badTotal).some((e) => e.includes('unit tiles is 97')));
 
-  const lowVowels = { ...base, counts: { ...base.counts, a: base.counts.a - 5, b: base.counts.b + 5 } };
+  const lowVowels = { ...base, counts: { ...base.counts, a: base.counts.a - 8, b: base.counts.b + 8 } };
   assert.ok(validateT3(lowVowels).some((e) => e.includes('vowel share')));
 
   const tooMany = { ...base, counts: { ...base.counts, b: 15 } };

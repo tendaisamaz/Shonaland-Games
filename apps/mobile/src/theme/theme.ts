@@ -8,6 +8,10 @@ export const colors = {
   feltLight: '#63B47F',
   feltDark: '#225F48',
 
+  page: '#DCE5F5',
+  pageInk: '#243C6B',
+  band: '#63B47F',
+  tabCream: '#FFF6D4',
   surface: '#FFFFFF',
   surfaceAlt: '#EAF7F1',
   surfaceWarm: '#FFF4DD',

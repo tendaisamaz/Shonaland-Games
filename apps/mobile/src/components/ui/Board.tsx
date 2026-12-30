@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BOARD_SIZE, premiumAt } from '@/theme/board';
 import { colors, radii, shadows } from '@/theme/theme';
 import { PremiumSquare } from './PremiumSquare';
+import { PopIn } from './PopIn';
 import { Tile } from './Tile';
 
 export interface BoardTileView {
@@ -24,13 +25,17 @@ export interface BoardProps {
   onCellLongPress?: (row: number, col: number) => void;
   /** Cell ring shown while a rack tile is dragged over the board. */
   dragTarget?: { row: number; col: number } | null;
+  /** Cell keys (`row,col`) whose tiles play the placement entrance animation on mount. */
+  enterCells?: readonly string[];
+  /** When true, skip tile animations. */
+  reduceMotion?: boolean;
 }
 
 /**
  * 15x15 board with bright premium squares on a pale blue frame. Empty cells and
  * provisional tiles can be pressed for tap placement and recall.
  */
-export function Board({ tiles = {}, maxWidth, onCellPress, onCellLongPress, dragTarget }: BoardProps) {
+export function Board({ tiles = {}, maxWidth, onCellPress, onCellLongPress, dragTarget, enterCells, reduceMotion }: BoardProps) {
   const window = useWindowDimensions();
   const width = Math.max(250, Math.round(maxWidth ?? window.width - 28));
   const borderWidth = 3;
@@ -68,21 +73,27 @@ export function Board({ tiles = {}, maxWidth, onCellPress, onCellLongPress, drag
                 const canLongPress = Boolean(tile.pending && onCellLongPress);
                 return (
                   <View key={key} style={cellStyle}>
-                    <Tile
-                      testID={`cell-${row}-${col}`}
-                      unit={tile.unit}
-                      points={tile.points}
-                      blank={tile.blank}
-                      invalid={tile.invalid}
-                      size={cellSize}
-                      onPress={canTap && onCellPress ? () => onCellPress(row, col) : undefined}
-                      onLongPress={canLongPress && onCellLongPress ? () => onCellLongPress(row, col) : undefined}
-                      accessibilityLabel={
-                        tile.pending
-                          ? `Pick up ${tile.unit} tile at row ${row}, column ${col}`
-                          : `${tile.unit} tile at row ${row}, column ${col}`
-                      }
-                    />
+                    <PopIn
+                      animate={Boolean(enterCells?.includes(key))}
+                      reduceMotion={reduceMotion}
+                      kind="place"
+                    >
+                      <Tile
+                        testID={`cell-${row}-${col}`}
+                        unit={tile.unit}
+                        points={tile.points}
+                        blank={tile.blank}
+                        invalid={tile.invalid}
+                        size={cellSize}
+                        onPress={canTap && onCellPress ? () => onCellPress(row, col) : undefined}
+                        onLongPress={canLongPress && onCellLongPress ? () => onCellLongPress(row, col) : undefined}
+                        accessibilityLabel={
+                          tile.pending
+                            ? `Pick up ${tile.unit} tile at row ${row}, column ${col}`
+                            : `${tile.unit} tile at row ${row}, column ${col}`
+                        }
+                      />
+                    </PopIn>
                   </View>
                 );
               }

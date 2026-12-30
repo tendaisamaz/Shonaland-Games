@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FeltBackground } from '@/components/FeltBackground';
 import { Tile } from '@/components/ui';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
+import { loadFlags } from '@/lib/flags';
 import { colors, spacing } from '@/theme/theme';
 
 /** S-01 Splash: green felt, glossy S/W logo tiles and a segmented loading bar. */
@@ -13,8 +14,20 @@ export default function SplashScreen() {
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    const timer = setTimeout(() => router.replace('/home'), 1100);
-    return () => clearTimeout(timer);
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      loadFlags()
+        .then((flags) => {
+          if (!cancelled) router.replace(flags.welcomeDone ? '/home' : '/welcome');
+        })
+        .catch(() => {
+          if (!cancelled) router.replace('/welcome');
+        });
+    }, 1100);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [router]);
 
   return (

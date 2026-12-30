@@ -2,6 +2,7 @@ NODE ?= node
 RAW := data/raw
 OUT := output
 VERSION ?= 0.1.0-draft
+TILESET_VERSION ?= 0.2.0-draft
 BUILD_DATE ?= 2026-12-30
 
 .PHONY: fetch-kaikki fetch-crubadan fetch-leipzig fetch-opus fetch-wikipedia fetch-madlad fetch-mc4 fetch-speech fetch-corpus audit review lexicon test
@@ -67,7 +68,7 @@ review:
 
 # Phase 3 draft lexicon build from both review CSVs (unglossed entries become needs_gloss).
 lexicon:
-	$(NODE) src/build.ts --version=$(VERSION) --build-date=$(BUILD_DATE)
+	$(NODE) src/build.ts --version=$(VERSION) --tileset-version=$(TILESET_VERSION) --build-date=$(BUILD_DATE)
 
 # Core rules tests, engine tests and pipeline tests.
 test:

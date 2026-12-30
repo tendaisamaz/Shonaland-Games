@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { PanResponder, View } from 'react-native';
-import { Tile } from '@/components/ui';
+import { PopIn, Tile } from '@/components/ui';
 
 export interface DraggableRackTileProps {
   tileId: string;
@@ -12,6 +12,9 @@ export interface DraggableRackTileProps {
   testID?: string;
   accessibilityLabel?: string;
   dragEnabled: boolean;
+  /** Play the rack refill entrance animation for a newly drawn tile. */
+  animateIn?: boolean;
+  reduceMotion?: boolean;
   onPress: () => void;
   onDragStart: (tileId: string, x: number, y: number) => void;
   onDragMove: (tileId: string, x: number, y: number) => void;
@@ -53,16 +56,18 @@ export function DraggableRackTile(props: DraggableRackTileProps) {
   ).current;
 
   const tile = (
-    <Tile
-      testID={props.testID}
-      unit={props.unit}
-      points={props.points}
-      blank={props.blank}
-      size={props.size}
-      selected={props.selected}
-      onPress={props.onPress}
-      accessibilityLabel={props.accessibilityLabel}
-    />
+    <PopIn animate={Boolean(props.animateIn)} reduceMotion={props.reduceMotion} kind="refill">
+      <Tile
+        testID={props.testID}
+        unit={props.unit}
+        points={props.points}
+        blank={props.blank}
+        size={props.size}
+        selected={props.selected}
+        onPress={props.onPress}
+        accessibilityLabel={props.accessibilityLabel}
+      />
+    </PopIn>
   );
 
   if (!props.dragEnabled) return tile;

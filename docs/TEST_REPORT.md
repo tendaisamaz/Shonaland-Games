@@ -13,7 +13,7 @@ This report records what was checked in the cloud VM and what stays blocked. It 
 | Core tests | `cd tools/lexicon-pipeline && make test` | 65 passed, 0 failed |
 | Engine tests (incl. 8 bot tests) | `cd tools/lexicon-pipeline && make test` | 47 passed, 0 failed |
 | Lexicon pipeline tests | `cd tools/lexicon-pipeline && make test` | 26 passed, 0 failed |
-| Bot-vs-bot simulation | `node tools/bot-sim/simulate.ts 100 hard` | 100/100 games finished; 4,201 turns; 0 illegal moves; see `docs/BOT_SIMULATION.md` |
+| Bot-vs-bot simulation | `node tools/bot-sim/simulate.ts 100 hard` | 100/100 games finished; 3,708 turns; 8.06% scoreless turns; 0 illegal moves; see `docs/BOT_SIMULATION.md` |
 
 ### Spec §20 coverage from automated tests
 
@@ -28,10 +28,17 @@ This report records what was checked in the cloud VM and what stays blocked. It 
 
 Checked in the browser preview on the final bundle:
 
+- Splash → Welcome screen → Sign In placeholder → Play as Guest → Home; the saved guest choice skips Welcome on later launches.
+- Home: Guest top bar, orange NEW GAME, Your Turn, Not Your Turn, Game Invitations, Others, and bottom tabs (Home, Learn, Stats, Settings).
 - Home launch resume prompt (S-30): shows saved game summary with Resume game, Discard saved game and Later.
-- Pass & Play first-run tour offer, Skip, and tour return to Play.
-- vs Bot setup: Player 2 is a bot, difficulty Easy/Medium/Hard, Boosts default On for bot mode; Start Game works.
+- New Game: search filter, Practice with Muku, Pass & Play, and Others rows; online placeholders removed.
+- Player Selection: selected player circles with remove buttons and Add Player, Muku difficulty card, player search, Select buttons, and Start Match. Practice with Muku starts You vs Muku; Pass & Play starts You, Tendai and Rudo.
+- Bot-vs-bot game ran 7 moves with no human tap. Results Play Again started a rematch with the same players and difficulty.
+- Pass & Exchange are disabled while tiles are placed; Boosts controls are not shown.
+- Pass & Play first-run tour offer, Skip, and Start playing returns to New Game.
 - Game: tap rack tile, first tap on the full board zooms around the square, second tap places the tile.
+- Game: zoomed board pinch shrinks or grows cells (checked 45 px to 76 px); double-tap fit returns to the full board; Fit button also returns to the full board.
+- Game: a placed tile plays a short pop-in animation; new rack tiles after a refill play a short slide-in animation; Reduce Motion skips both animations.
 - Game: drag a rack tile to the board with ghost tile and target drop; tile lands on the square.
 - Bot turn: bot finds and plays a legal move, score updates, rack stays hidden, post-play mini bar shows word and Continue.
 - Handoff overlay appears on Pass after the turn passes to the next human player (S-12).
@@ -40,16 +47,14 @@ Checked in the browser preview on the final bundle:
 - Suggest a Word saves locally and reports pending upload honestly.
 - Settings switches persist; Score preview defaults off.
 - About/Licences shows app, word list and tile set versions and the public attribution credits; Shonaland link button present.
-- Sign-in placeholder explains that accounts arrive in v1.1.
+- Welcome and sign-in placeholder explain that accounts arrive in v1.1 and offer Play as Guest.
 - Playwright check that earlier passed: `validatePlacement`-based rejection and amber outline, exchange, pass, pause, tiles remaining, zoom, results after six scoreless turns, 4-player compact score row, reload persistence, and blank placement.
 
 ## Not verified or not built
 
-- **No phone or native build:** iOS/Android layout, touch drag, pinch, long-press, haptics, performance, store build and a small-phone usability test (3–5 people) were not done. These stay blocked.
-- **Pinch and double-tap fit:** not built. The Fit button closes zoom.
-- **Animations:** score count-up on Results and handoff fade respect Reduce Motion. Tile placement and rack refill animations are not built.
+- **No phone or native build:** iOS/Android layout, touch drag, pinch, long-press, haptics, performance, store build and a small-phone usability test (3–5 people) were not done. These stay blocked. Pinch, double-tap, placement and refill animation were checked in the web preview with mouse and synthetic touch only.
 - **Native sound and offline detection:** sound tones work on web only; the Offline banner uses browser online/offline events. Native is treated as online and silent. Native audio assets and a connectivity library are still needed.
-- **Tileset tuning:** the 100-game Hard simulation shows 15.54% scoreless turns, slightly above the 5–15% target. The draft tileset was not tuned or locked because the lexicon review, Shona reviewer and licence decisions are still open.
+- **Tileset tuning:** the vowel target was raised from 40% to 45% and tile set `0.2.0-draft` was rebuilt (12 a, 8 e, 10 i, 7 o, 8 u). The 100-game Hard simulation now shows 8.06% scoreless turns, inside the 5–15% target (3,708 turns, avg 65 ms, max 477 ms). The tileset stays draft until the lexicon review, Shona reviewer and licence decisions are done.
 - **Bot cross-check sets:** the generator filters candidates through `validatePlacement` instead of explicit prefix cross-check sets. Moves are legal, but crowded boards may hit the 500 ms budget sooner.
 - **Lexicon and licensing:** 116,370 words have no English meaning; Crúbadán/Leipzig files, Shona reviewer sign-off and the CC BY-SA legal read remain open.
 - **Monetisation and ads (Phase 10):** skipped by user. Wallet and ad-consent shell routes are not linked in Settings or Home.

@@ -48,7 +48,7 @@ export default function HowToPlayScreen() {
     router.replace(target);
   };
 
-  const finish = () => void leave(fromPlay ? '/play' : '/home');
+  const finish = () => void leave('/play');
   const skip = () => void leave(fromPlay ? '/play' : '/home');
 
   return (
@@ -136,7 +136,7 @@ export default function HowToPlayScreen() {
       </Card>
 
       <View style={styles.bottomHint}>
-        <Text style={styles.bottomHintText}>You can open this tour again from Settings.</Text>
+        <Text style={styles.bottomHintText}>Tap Start playing to pick a game. You can open this tour again from Settings.</Text>
       </View>
     </AppScreen>
   );

@@ -5,9 +5,10 @@ const FLAGS_KEY = 'shona-word-wars.flags.v1';
 interface AppFlags {
   firstRunDone: boolean;
   tourSeen: boolean;
+  welcomeDone: boolean;
 }
 
-const DEFAULT_FLAGS: AppFlags = { firstRunDone: false, tourSeen: false };
+const DEFAULT_FLAGS: AppFlags = { firstRunDone: false, tourSeen: false, welcomeDone: false };
 
 let cached: AppFlags = { ...DEFAULT_FLAGS };
 let loaded = false;
@@ -21,6 +22,7 @@ async function readFlags(): Promise<AppFlags> {
       cached = {
         firstRunDone: parsed.firstRunDone === true,
         tourSeen: parsed.tourSeen === true,
+        welcomeDone: parsed.welcomeDone === true,
       };
     }
   } catch {
@@ -51,4 +53,8 @@ export async function markFirstRunDone(): Promise<void> {
 
 export async function markTourSeen(): Promise<void> {
   await writeFlags({ tourSeen: true });
+}
+
+export async function markWelcomeDone(): Promise<void> {
+  await writeFlags({ welcomeDone: true });
 }

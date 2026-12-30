@@ -2,7 +2,7 @@
 export const APP_VERSION = '1.0.0';
 export const BUNDLED_LEXICON = {
   version: '0.1.0-draft',
-  tileSetVersion: '0.1.0-draft',
+  tileSetVersion: '0.2.0-draft',
   wordCount: 116777,
   licence: 'DRAFT: pending licence review',
   manifestUrl: 'https://example.invalid/shona-lexicon/manifest.json',

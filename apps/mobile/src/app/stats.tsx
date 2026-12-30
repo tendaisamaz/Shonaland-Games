@@ -1,15 +1,15 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
-import { Button, Card } from '@/components/ui';
+import { BottomTabs } from '@/components/BottomTabs';
+import { Card } from '@/components/ui';
 import { loadStats, type AppStats } from '@/lib/stats';
 import { loadVocabulary } from '@/lib/vocabulary';
 import { colors, radii, spacing, type as typography } from '@/theme/theme';
 
 /** S-25 Stats: real local numbers from finished games and the vocabulary list. */
 export default function StatsScreen() {
-  const router = useRouter();
   const [stats, setStats] = useState<AppStats | null>(null);
   const [wordsLearned, setWordsLearned] = useState(0);
 
@@ -49,7 +49,7 @@ export default function StatsScreen() {
   ];
 
   return (
-    <AppScreen title="Stats" subtitle="Your Shona Word Wars journey">
+    <AppScreen title="Stats" subtitle="Your Shona Word Wars journey" showBack={false} tabs={<BottomTabs active="stats" />}>
       <View style={styles.grid}>
         {cards.map((stat) => (
           <Card key={stat.label} style={styles.statCard}>
@@ -86,7 +86,6 @@ export default function StatsScreen() {
         </Text>
       )}
 
-      <Button label="Back to Home" variant="secondary" onPress={() => router.replace('/home')} />
     </AppScreen>
   );
 }

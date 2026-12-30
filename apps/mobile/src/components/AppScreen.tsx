@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type Vie
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FeltBackground } from './FeltBackground';
-import { colors, layout, radii, spacing } from '@/theme/theme';
+import { colors, layout, spacing } from '@/theme/theme';
 
 export interface AppScreenProps {
   title?: string;
@@ -13,6 +13,8 @@ export interface AppScreenProps {
   children: ReactNode;
   scroll?: boolean;
   footer?: ReactNode;
+  tabs?: ReactNode;
+  light?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
 }
 
@@ -25,6 +27,8 @@ export function AppScreen({
   children,
   scroll = true,
   footer,
+  tabs,
+  light = false,
   contentStyle,
 }: AppScreenProps) {
   const router = useRouter();
@@ -49,7 +53,7 @@ export function AppScreen({
   );
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, light && styles.rootLight]}>
       <FeltBackground />
       {title || showBack || right ? (
         <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
@@ -71,6 +75,7 @@ export function AppScreen({
       {footer ? (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>{footer}</View>
       ) : null}
+      {tabs}
     </View>
   );
 }
@@ -79,6 +84,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.felt,
+  },
+  rootLight: {
+    backgroundColor: colors.page,
   },
   flex: {
     flex: 1,

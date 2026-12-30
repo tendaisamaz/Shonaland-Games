@@ -33,6 +33,7 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="index" options={{ animation: 'fade' }} />
+            <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
             <Stack.Screen name="home" options={{ animation: 'fade' }} />
             {MODAL_ROUTES.map((name) => (
               <Stack.Screen

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
+import { BottomTabs } from '@/components/BottomTabs';
 import { Button, Card, Tile } from '@/components/ui';
 import { TILESET } from '@/engine/lexicon';
 import { loadVocabulary, type VocabularyEntry } from '@/lib/vocabulary';
@@ -70,7 +71,12 @@ export default function LearnScreen() {
   };
 
   return (
-    <AppScreen title="Learn" subtitle={`${vocabulary.length} word${vocabulary.length === 1 ? '' : 's'} in your vocabulary`}>
+    <AppScreen
+      title="Learn"
+      subtitle={`${vocabulary.length} word${vocabulary.length === 1 ? '' : 's'} in your vocabulary`}
+      showBack={false}
+      tabs={<BottomTabs active="learn" />}
+    >
       <TextInput
         value={query}
         onChangeText={setQuery}

@@ -1,6 +1,7 @@
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
+import { BottomTabs } from '@/components/BottomTabs';
 import { ListRow } from '@/components/ListRow';
 import { LexiconUpdateCard } from '@/components/LexiconUpdateCard';
 import { Card } from '@/components/ui';
@@ -44,7 +45,7 @@ export default function SettingsScreen() {
   const settings = useSettings();
 
   return (
-    <AppScreen title="Settings" subtitle="Play options and word list">
+    <AppScreen title="Settings" subtitle="Play options and word list" showBack={false} tabs={<BottomTabs active="settings" />}>
       <Card>
         <Text style={styles.sectionLabel}>Play</Text>
         <SwitchRow
