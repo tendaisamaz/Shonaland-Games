@@ -5,6 +5,7 @@ import { BottomTabs } from '@/components/BottomTabs';
 import { ListRow } from '@/components/ListRow';
 import { LexiconUpdateCard } from '@/components/LexiconUpdateCard';
 import { Card } from '@/components/ui';
+import { useAuthSession } from '@/lib/auth';
 import { updateSettings, useSettings } from '@/lib/settings';
 import { colors, spacing } from '@/theme/theme';
 
@@ -43,6 +44,7 @@ function SwitchRow({
 export default function SettingsScreen() {
   const router = useRouter();
   const settings = useSettings();
+  const { session } = useAuthSession();
 
   return (
     <AppScreen title="Settings" subtitle="Play options and word list" showBack={false} tabs={<BottomTabs active="settings" />}>
@@ -80,8 +82,8 @@ export default function SettingsScreen() {
         <ListRow icon="?" title="How to Play" detail="One-minute tour" onPress={() => router.push('/how-to-play')} />
         <ListRow
           icon="☁"
-          title="Save your games (online)"
-          detail="Accounts and cloud saving arrive in v1.1"
+          title="Your account"
+          detail={session ? `Signed in as ${session.user.email ?? 'your account'}` : 'Sign in with email, or play as guest'}
           onPress={() => router.push('/sign-in')}
         />
         <ListRow

@@ -22,13 +22,13 @@ This report records what was checked in the cloud VM and what stays blocked. It 
 - **Validation:** reason-code tests, single-tile extension, bridging, off-centre, disconnected, multi-word and multi-token word cases pass.
 - **Scoring:** single word, premium combinations, shared-tile premium, bingo +50, blank on TL, existing tile premium non-retrigger and tileset-derived `chikoro` tests pass.
 - **Integration:** seeded bot-vs-bot simulation terminates; save/resume tests in the engine pass. Bot test checks every generated move through `validatePlacement`. Bot action test now checks Easy's 20% pass roll returns `PASS`.
-- **Online:** not in this build; sign-in is a placeholder. No online round-trip tests.
+- **Online:** online play and cloud save are not built. Supabase email-code sign-in and session storage are in place. The live Supabase email send and verify path was not tested because project keys were not set; the UI flow was checked against a temporary mock endpoint instead.
 
 ## Web preview checks (Expo web, Chromium)
 
 Checked in the browser preview on the final bundle:
 
-- Splash → Welcome screen → Sign In placeholder → Play as Guest → Home; the saved guest choice skips Welcome on later launches.
+- Splash → Welcome screen → Sign In → Play as Guest → Home; the saved guest choice skips Welcome on later launches.
 - Home: Guest top bar, orange NEW GAME, Your Turn, Not Your Turn, Game Invitations, Others, and bottom tabs (Home, Learn, Stats, Settings).
 - Home launch resume prompt (S-30): shows saved game summary with Resume game, Discard saved game and Later.
 - New Game: search filter, Practice with Muku, Pass & Play, and Others rows; online placeholders removed.
@@ -47,11 +47,13 @@ Checked in the browser preview on the final bundle:
 - Suggest a Word saves locally and reports pending upload honestly.
 - Settings switches persist; Score preview defaults off.
 - About/Licences shows app, word list and tile set versions and the public attribution credits; Shonaland link button present.
-- Welcome and sign-in placeholder explain that accounts arrive in v1.1 and offer Play as Guest.
+- Welcome offers Sign In and Play as Guest. Without Supabase env values, Sign In shows a setup-needed card and Play as Guest still goes to Home with the Guest profile.
+- Sign In with a mock Supabase endpoint: bad email shows an error, a valid email sends the code request, Verify waits for 6 digits, and verify saves the session. Home then shows the email and Signed in. Settings shows the account row. Reload goes straight to Home with the same session. Sign out clears the session and returns to the Guest profile.
 - Playwright check that earlier passed: `validatePlacement`-based rejection and amber outline, exchange, pass, pause, tiles remaining, zoom, results after six scoreless turns, 4-player compact score row, reload persistence, and blank placement.
 
 ## Not verified or not built
 
+- **Supabase sign-in:** live email delivery, the two Supabase email templates (`{{ .Token }}` in both Magic link or OTP and Confirm sign up), custom SMTP or built-in sender limits, rate limits and real magic-link behavior were not tested because project keys were not available. Session storage on web uses localStorage. Native SecureStore chunking was not tested on a phone.
 - **No phone or native build:** iOS/Android layout, touch drag, pinch, long-press, haptics, performance, store build and a small-phone usability test (3–5 people) were not done. These stay blocked. Pinch, double-tap, placement and refill animation were checked in the web preview with mouse and synthetic touch only.
 - **Native sound and offline detection:** sound tones work on web only; the Offline banner uses browser online/offline events. Native is treated as online and silent. Native audio assets and a connectivity library are still needed.
 - **Tileset tuning:** the vowel target was raised from 40% to 45% and tile set `0.2.0-draft` was rebuilt (12 a, 8 e, 10 i, 7 o, 8 u). The 100-game Hard simulation now shows 8.06% scoreless turns, inside the 5–15% target (3,708 turns, avg 65 ms, max 477 ms). The tileset stays draft until the lexicon review, Shona reviewer and licence decisions are done.

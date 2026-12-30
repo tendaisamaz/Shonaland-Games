@@ -10,6 +10,7 @@ import { CURRENT_VERSIONS } from '@/engine/lexicon';
 import { preloadBotTrie } from '@/engine/bot-runtime';
 import { clearActiveGame, loadActiveGame, type SavedGame } from '@/engine/game-storage';
 import { checkResumeCompatibility } from '../../../../packages/engine/src/index.ts';
+import { useAuthSession } from '@/lib/auth';
 import { loadFlags, markFirstRunDone } from '@/lib/flags';
 import { timeAgo } from '@/lib/sound';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -101,6 +102,11 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const online = useOnlineStatus();
+  const { session } = useAuthSession();
+  const signedInEmail = session?.user.email ?? '';
+  const profileName = signedInEmail || 'Guest';
+  const profileDetail = session ? 'Signed in' : 'Local player';
+  const profileInitial = profileName.slice(0, 1).toUpperCase();
   const [tourDismissed, setTourDismissed] = useState(false);
   const [tourSeen, setTourSeen] = useState(true);
   const [savedGame, setSavedGame] = useState<SavedGame | null>(null);
@@ -166,12 +172,14 @@ export default function HomeScreen() {
     <View style={styles.root}>
       <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
         <View style={styles.profile}>
-          <View style={styles.profileAvatar}>
-            <Text style={styles.profileAvatarText}>G</Text>
+          <View style={[styles.profileAvatar, session && styles.profileAvatarSignedIn]}>
+            <Text style={styles.profileAvatarText}>{profileInitial}</Text>
           </View>
           <View style={styles.profileText}>
-            <Text style={styles.profileName}>Guest</Text>
-            <Text style={styles.profileDetail}>Local player</Text>
+            <Text style={styles.profileName} numberOfLines={1}>
+              {profileName}
+            </Text>
+            <Text style={styles.profileDetail}>{profileDetail}</Text>
           </View>
         </View>
         <Pressable
@@ -431,8 +439,14 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255,255,255,0.18)',
   },
   profile: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    minWidth: 0,
+    marginRight: spacing.sm,
+  },
+  profileAvatarSignedIn: {
+    backgroundColor: colors.accent,
   },
   profileAvatar: {
     width: 42,
@@ -451,6 +465,8 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   profileText: {
+    flexShrink: 1,
+    minWidth: 0,
     justifyContent: 'center',
   },
   profileName: {

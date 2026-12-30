@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FeltBackground } from '@/components/FeltBackground';
 import { Tile } from '@/components/ui';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
+import { getCurrentSession } from '@/lib/auth';
 import { loadFlags } from '@/lib/flags';
 import { colors, spacing } from '@/theme/theme';
 
@@ -15,10 +16,11 @@ export default function SplashScreen() {
 
   useEffect(() => {
     let cancelled = false;
+    const sessionPromise = getCurrentSession();
     const timer = setTimeout(() => {
-      loadFlags()
-        .then((flags) => {
-          if (!cancelled) router.replace(flags.welcomeDone ? '/home' : '/welcome');
+      Promise.all([loadFlags().catch(() => null), sessionPromise])
+        .then(([flags, session]) => {
+          if (!cancelled) router.replace(flags?.welcomeDone || session ? '/home' : '/welcome');
         })
         .catch(() => {
           if (!cancelled) router.replace('/welcome');

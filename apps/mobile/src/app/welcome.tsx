@@ -47,7 +47,7 @@ export default function WelcomeScreen() {
       <View style={[styles.card, shadows.card]}>
         <Text style={styles.cardTitle}>Welcome!</Text>
         <Text style={styles.cardText}>
-          Sign in to save your games and play with friends later. Or play as a guest on this device.
+          Sign in with email for online games later. Or play as a guest on this device.
         </Text>
       </View>
 
