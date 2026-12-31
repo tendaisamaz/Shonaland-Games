@@ -10,6 +10,7 @@ This folder holds the product specifications and the build plan for the Shona Wo
 | [BUILD_PLAN.md](BUILD_PLAN.md) | Phase-by-phase build plan, steps, exit gates and the progress tracker |
 | [IMPROVEMENTS.md](IMPROVEMENTS.md) | Suggested changes and open risks found while reading the specs and the repo |
 | [UI_DIRECTION.md](UI_DIRECTION.md) | Visual direction: the "Zambezi & Msasa" design system — colours, fonts, shared parts and screen rules |
+| [ONLINE_PLAY_PLAN.md](ONLINE_PLAY_PLAN.md) | Approved plan for online friend games: server-owned games, invite codes and share links, silent guest accounts, push notices and phases |
 
 ## Source PDFs
 
