@@ -6,6 +6,7 @@ export interface AppSettings {
   haptics: boolean;
   quickPass: boolean;
   scorePreview: boolean;
+  autoZoom: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -13,6 +14,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   haptics: true,
   quickPass: false,
   scorePreview: false,
+  autoZoom: true,
 };
 
 const SETTINGS_KEY = 'shona-word-wars.settings.v1';
@@ -39,6 +41,7 @@ export async function loadSettings(): Promise<AppSettings> {
               haptics: parsed.haptics !== false,
               quickPass: parsed.quickPass === true,
               scorePreview: parsed.scorePreview === true,
+              autoZoom: parsed.autoZoom !== false,
             };
           } catch {
             cached = { ...DEFAULT_SETTINGS };

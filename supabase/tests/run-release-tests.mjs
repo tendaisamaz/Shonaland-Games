@@ -231,14 +231,26 @@ async function runTests() {
       checkEqual(await privilege('authenticated', signature), false, `app cannot run ${signature}`);
       checkEqual(await privilege('anon', signature), false, `anon cannot run ${signature}`);
     }
-    for (const signature of ['public.forfeit_player_locked(uuid,uuid,timestamptz)', 'public.delete_account_locked(uuid,timestamptz)']) {
+    for (const signature of [
+      'public.forfeit_player_locked(uuid,uuid,timestamptz)',
+      'public.delete_account_locked(uuid,timestamptz)',
+      'public.queue_game_ended_notices()',
+    ]) {
       checkEqual(await privilege('authenticated', signature), false, `app cannot call ${signature}`);
       checkEqual(await privilege('service_role', signature), false, `only internal calls use ${signature}`);
     }
+    checkEqual(await privilege('service_role', 'public.deliver_push_notices(integer)'), true, 'service_role sends push notices');
+    checkEqual(await privilege('authenticated', 'public.deliver_push_notices(integer)'), false, 'app cannot send push notices');
+    checkEqual(await privilege('anon', 'public.deliver_push_notices(integer)'), false, 'anon cannot send push notices');
     await expectSqlError(
       () => asRole('authenticated', null, () => query('select * from public.move_attempts')),
       '42501',
       'app cannot read move attempts',
+    );
+    await expectSqlError(
+      () => asRole('authenticated', null, () => query('select * from public.push_notices')),
+      '42501',
+      'app cannot read push notices',
     );
   });
 
@@ -513,6 +525,131 @@ async function runTests() {
     checkEqual(afterWindow.ok, true, 'attempts outside the window do not block');
     const pruned = await query("select count(*)::int as n from public.move_attempts where user_id = $1 and attempted_at < now() - interval '1 day'", [users.mover]);
     checkEqual(pruned.rows[0].n, 0, 'old attempts are pruned for that account');
+  });
+
+  await test('ended-game push notices: forfeit, account deletion, 3-player skip and lobby expiry', async () => {
+    const setToken = async (userId, token) => {
+      await query("insert into public.push_tokens (token, user_id, platform) values ($1, $2, 'ios')", [token, userId]);
+    };
+    const noticesFor = async (gameId) => {
+      const res = await query(
+        'select user_id, kind, title, body, data, sent_at from public.push_notices where game_id = $1 order by id',
+        [gameId],
+      );
+      return res.rows;
+    };
+
+    // 2-player forfeit: only the winner hears.
+    await createUser('npHost');
+    await createUser('npGuest');
+    await setToken(users.npHost, 'ExponentPushToken[notice-host-1]');
+    await setToken(users.npGuest, 'ExponentPushToken[notice-guest-1]');
+    const twoPlayer = await newLobby('npHost', 2, ['npGuest']);
+    await query("update public.games set last_move_at = now() - interval '8 days' where id = $1", [twoPlayer.id]);
+    await serviceSql('select public.process_forfeits() as result');
+    const twoNotices = await noticesFor(twoPlayer.id);
+    checkEqual(twoNotices.length, 1, 'one forfeit notice for a 2-player game');
+    checkEqual(twoNotices[0].user_id, users.npGuest, 'the winner gets the notice');
+    checkEqual(twoNotices[0].kind, 'forfeit', 'forfeit kind');
+    checkEqual(twoNotices[0].title, 'Game over', 'forfeit title');
+    checkEqual(twoNotices[0].body, 'Your game ended by forfeit. Open it to see the result.', 'forfeit body');
+    checkEqual(twoNotices[0].data.gameId, twoPlayer.id, 'notice opens the game');
+    checkEqual(twoNotices[0].data.url, `shonawordwars://game?gameId=${twoPlayer.id}`, 'forfeit deep link');
+    checkEqual(twoNotices[0].sent_at, null, 'notice starts unsent');
+
+    // Account deletion by forfeit also tells the other player.
+    await createUser('ndHost');
+    await createUser('ndGuest');
+    await setToken(users.ndHost, 'ExponentPushToken[notice-delete-host]');
+    await setToken(users.ndGuest, 'ExponentPushToken[notice-delete-guest]');
+    const deleted = await newLobby('ndHost', 2, ['ndGuest']);
+    await rpc('ndHost', 'delete_my_account', []);
+    const deleteNotices = await noticesFor(deleted.id);
+    checkEqual(deleteNotices.length, 1, 'deleted player does not get a notice');
+    checkEqual(deleteNotices[0].user_id, users.ndGuest, 'other player gets the forfeit notice');
+    checkEqual(deleteNotices[0].kind, 'forfeit', 'deletion notice kind');
+
+    // 3-player game: no notice while the game goes on; the remaining player hears when it ends.
+    await createUser('ntHost');
+    await createUser('ntGuest');
+    await createUser('ntThird');
+    await setToken(users.ntHost, 'ExponentPushToken[notice-three-host]');
+    await setToken(users.ntGuest, 'ExponentPushToken[notice-three-guest]');
+    await setToken(users.ntThird, 'ExponentPushToken[notice-three-third]');
+    const three = await newLobby('ntHost', 3, ['ntGuest', 'ntThird']);
+    await query("update public.games set last_move_at = now() - interval '8 days' where id = $1", [three.id]);
+    await serviceSql('select public.process_forfeits() as result');
+    const midNotices = await noticesFor(three.id);
+    checkEqual(midNotices.length, 0, 'no notice while the 3-player game is still active');
+    await query("update public.games set last_move_at = now() - interval '8 days' where id = $1", [three.id]);
+    await serviceSql('select public.process_forfeits() as result');
+    const endNotices = await noticesFor(three.id);
+    checkEqual(endNotices.length, 1, 'one notice when the 3-player game ends');
+    checkEqual(endNotices[0].user_id, users.ntThird, 'the last active player gets the notice');
+
+    // Expired lobby: both joined players hear; lazy expiry on join and the job do not duplicate.
+    await createUser('neHost');
+    await createUser('neGuest');
+    await createUser('neThird');
+    await setToken(users.neHost, 'ExponentPushToken[notice-expire-host]');
+    await setToken(users.neGuest, 'ExponentPushToken[notice-expire-guest]');
+    const lobby = await newLobby('neHost', 3, ['neGuest']);
+    await query("update public.games set invite_expires_at = now() - interval '1 minute' where id = $1", [lobby.id]);
+    checkEqual((await rpc('neThird', 'join_game', [lobby.invite_code, null])).error, 'INVITE_EXPIRED', 'join triggers expiry');
+    const expiredNotices = await noticesFor(lobby.id);
+    checkEqual(expiredNotices.length, 2, 'both lobby players get an expiry notice');
+    checkEqual(expiredNotices.map((n) => n.user_id).sort(), [users.neGuest, users.neHost].sort(), 'expiry notice recipients');
+    checkEqual(expiredNotices[0].kind, 'expired', 'expiry kind');
+    checkEqual(expiredNotices[0].title, 'Lobby expired', 'expiry title');
+    checkEqual(expiredNotices[0].body, 'Your lobby expired. Start a new game to play with a friend.', 'expiry body');
+    check(!('gameId' in expiredNotices[0].data), 'expired lobby notice has no dead game link');
+    checkEqual(expiredNotices[0].data.url, 'shonawordwars://home', 'expired lobby opens the app home');
+    await serviceSql('select public.expire_lobbies() as result');
+    checkEqual((await noticesFor(lobby.id)).length, 2, 'running the expiry job again adds no duplicate notice');
+  });
+
+  await test('deliver_push_notices sends queued notices through Expo and marks them sent', async () => {
+    // Start with a clean queue for this test and two fixtures: one with a phone token, one without.
+    await query('delete from public.push_notices');
+    await createUser('dvWithPhone');
+    await createUser('dvNoPhone');
+    await query("insert into public.push_tokens (token, user_id, platform) values ('ExponentPushToken[notice-deliver-1]', $1, 'android')", [users.dvWithPhone]);
+    await query(
+      "insert into public.push_notices (user_id, game_id, kind, title, body, data) values ($1, null, 'forfeit', 'Game over', 'Your game ended by forfeit. Open it to see the result.', '{\"url\":\"shonawordwars://game?gameId=11111111-1111-4111-8111-111111111111\"}'::jsonb), ($2, null, 'expired', 'Lobby expired', 'Your lobby expired. Start a new game to play with a friend.', '{\"url\":\"shonawordwars://home\"}'::jsonb)",
+      [users.dvWithPhone, users.dvNoPhone],
+    );
+
+    // Fake pg_net so the HTTP call can be checked without a network request.
+    await query('create schema if not exists net');
+    await query('create table public.test_http_calls (id bigint generated always as identity primary key, url text, body jsonb, headers jsonb)');
+    await query("create or replace function net.http_post(p_url text, p_body jsonb, p_params jsonb, p_headers jsonb, p_timeout integer) returns bigint language plpgsql as $$ begin insert into public.test_http_calls (url, body, headers) values (p_url, p_body, p_headers); return 1; end; $$");
+
+    const result = await serviceSql('select public.deliver_push_notices() as result');
+    checkEqual(result.ok, true, 'delivery runs');
+    checkEqual(result.notices, 2, 'two notices handled');
+    checkEqual(result.messages, 1, 'one message for the player with a token');
+    checkEqual(result.sent, true, 'one Expo request sent');
+
+    const calls = await query('select url, body, headers from public.test_http_calls');
+    checkEqual(calls.rows.length, 1, 'one HTTP request');
+    checkEqual(calls.rows[0].url, 'https://exp.host/--/api/v2/push/send', 'Expo push endpoint');
+    checkEqual(calls.rows[0].headers['Content-Type'], 'application/json', 'JSON content type');
+    checkEqual(calls.rows[0].body.length, 1, 'one Expo message');
+    checkEqual(calls.rows[0].body[0].to, 'ExponentPushToken[notice-deliver-1]', 'message goes to the token');
+    checkEqual(calls.rows[0].body[0].title, 'Game over', 'message title');
+    checkEqual(calls.rows[0].body[0].body, 'Your game ended by forfeit. Open it to see the result.', 'message body');
+    checkEqual(calls.rows[0].body[0].sound, 'default', 'message sound');
+    check(calls.rows[0].body[0].data.url.includes('shonawordwars://game?gameId='), 'message carries the game link');
+
+    const unsent = await query('select count(*)::int as n from public.push_notices where sent_at is null');
+    checkEqual(unsent.rows[0].n, 0, 'all notices marked sent');
+    const second = await serviceSql('select public.deliver_push_notices() as result');
+    checkEqual(second.ok, true, 'second call ok');
+    checkEqual(second.notices, 0, 'second call handles no notices');
+    checkEqual(second.messages, 0, 'second call makes no messages');
+    checkEqual(second.sent, false, 'second call sends nothing');
+    checkEqual((await query('select count(*)::int as n from public.test_http_calls')).rows[0].n, 1, 'no extra HTTP request');
+    checkEqual(await serviceSql('select public.deliver_push_notices(0) as result'), { ok: false, error: 'INVALID_REQUEST' }, 'bad limit rejected');
   });
 }
 

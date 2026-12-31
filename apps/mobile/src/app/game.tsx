@@ -8,6 +8,8 @@ import {
   View,
   useWindowDimensions,
   type ScrollViewInstance,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,7 +59,7 @@ import { validatePlacement } from '../../../../packages/core/src/validate.ts';
 import { extractWords } from '../../../../packages/core/src/words.ts';
 import { addPlayedWords, addVocabularyWord } from '@/lib/vocabulary';
 import { recordFinishedGame } from '@/lib/stats';
-import { useSettings } from '@/lib/settings';
+import { updateSettings, useSettings } from '@/lib/settings';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { hapticTap, playSound, type SoundEvent } from '@/lib/sound';
@@ -85,14 +87,12 @@ import { colors, fonts, layout, radii, shadows, spacing, type as typography } fr
 
 type SheetName =
   | 'pause'
-  | 'exchangeMenu'
   | 'exchange'
   | 'passConfirm'
   | 'tiles'
   | 'abandonConfirm'
   | 'blank'
   | 'gloss'
-  | 'placeAt'
   | 'version'
   | null;
 
@@ -137,8 +137,7 @@ const RACK_SLOTS = 7;
 const GHOST_SIZE = 44;
 const ZOOM_MIN_SCALE = 1;
 const ZOOM_MAX_SCALE = 2.4;
-const ZOOM_DOUBLE_TAP_MS = 320;
-const ZOOM_EMPTY_TAP_DELAY_MS = 280;
+const ZOOM_DOUBLE_TAP_MS = 300;
 
 function touchDistance(touches: ReadonlyArray<{ pageX: number; pageY: number }>): number {
   if (touches.length < 2) return 0;
@@ -198,9 +197,11 @@ function engineErrorCopy(error?: string): string {
 }
 
 const BAR_ICONS: Record<string, string> = {
+  '☰': 'menu',
+  '⇢': 'send_to_mobile',
   '↺': 'replay',
   '⇄': 'swap_horiz',
-  '⤨': 'open_in_full',
+  '⤨': 'swap_vert',
 };
 
 function BarIcon({
@@ -209,12 +210,14 @@ function BarIcon({
   label,
   onPress,
   disabled = false,
+  style,
 }: {
   glyph: string;
   count?: number;
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
   const iconName = BAR_ICONS[glyph];
   return (
@@ -227,6 +230,7 @@ function BarIcon({
       style={({ pressed }) => [
         styles.barButton,
         count !== undefined && styles.barButtonCount,
+        style,
         pressed && styles.pressed,
         disabled && styles.barButtonDisabled,
       ]}
@@ -239,44 +243,6 @@ function BarIcon({
         <Text style={styles.barGlyph}>{glyph}</Text>
       )}
     </Pressable>
-  );
-}
-
-function CoordStepper({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  const lower = label.toLowerCase();
-  return (
-    <View style={styles.stepperRow}>
-      <Text style={styles.stepperLabel}>{label}</Text>
-      <View style={styles.stepper}>
-        <Pressable
-          onPress={() => onChange(Math.max(1, value - 1))}
-          accessibilityRole="button"
-          accessibilityLabel={`Decrease ${lower}`}
-          style={({ pressed }) => [styles.stepperButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.stepperButtonText}>−</Text>
-        </Pressable>
-        <Text style={styles.stepperValue} accessibilityLabel={`${label} ${value}`}>
-          {value}
-        </Text>
-        <Pressable
-          onPress={() => onChange(Math.min(15, value + 1))}
-          accessibilityRole="button"
-          accessibilityLabel={`Increase ${lower}`}
-          style={({ pressed }) => [styles.stepperButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.stepperButtonText}>+</Text>
-        </Pressable>
-      </View>
-    </View>
   );
 }
 
@@ -307,6 +273,10 @@ export default function GameScreen() {
   const [zoomed, setZoomed] = useState(false);
   const [zoomFocus, setZoomFocus] = useState<{ row: number; col: number } | null>(null);
   const [zoomScale, setZoomScale] = useState(1);
+  const [boardViewport, setBoardViewport] = useState({
+    width: Math.max(200, window.width - 16),
+    height: Math.max(200, window.height - 290),
+  });
   const [enterCells, setEnterCells] = useState<string[]>([]);
   const [enterRackIds, setEnterRackIds] = useState<string[]>([]);
   const [postPlay, setPostPlay] = useState<PostPlayData | null>(null);
@@ -314,7 +284,6 @@ export default function GameScreen() {
   const [botThinking, setBotThinking] = useState(false);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [gloss, setGloss] = useState<GlossInfo | null>(null);
-  const [placeAt, setPlaceAt] = useState<{ row: number; col: number }>({ row: 8, col: 8 });
   const [versionWarning, setVersionWarning] = useState<string[]>([]);
   const [onlineBagCount, setOnlineBagCount] = useState(0);
   const [myUserId, setMyUserId] = useState<string | null>(null);
@@ -335,18 +304,22 @@ export default function GameScreen() {
   const pinchRef = useRef({ active: false, startDistance: 0, startScale: 1 });
   const lastZoomTapRef = useRef<{ key: string; time: number } | null>(null);
   const zoomTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingTapRef = useRef<{ row: number; col: number } | null>(null);
+  const boardTapRef = useRef<(row: number, col: number) => void>(() => {});
   const lastBotKeyRef = useRef<string | null>(null);
   const finishingRef = useRef(false);
 
   const ctx = useMemo(() => ({ lexicon: getLexicon(), tileSet: TILESET }), []);
   const trayWidth = Math.max(280, Math.min(layout.maxAppWidth - 28, window.width - 28));
   const tileSize = Math.floor((trayWidth - 18 - RACK_SLOTS * 4) / RACK_SLOTS);
-  const boardMax = Math.max(250, Math.min(420, window.width - 28, window.height - 334));
+  const boardMax = Math.max(250, Math.min(460, window.width - 28, window.height - 290));
+  const viewportWidth = Math.max(200, boardViewport.width);
+  const viewportHeight = Math.max(200, boardViewport.height);
   // Keep each zoomed cell at least 44 px: 44 * 15 + gaps/padding/border = 700.
-  const zoomBaseWidth = Math.max(700, Math.round(boardMax * 2.2));
+  const zoomBaseWidth = Math.max(700, Math.round(Math.max(boardMax, Math.min(viewportWidth, 420)) * 2.2));
   const zoomWidth = Math.round(zoomBaseWidth * zoomScale);
-  const zoomOffsetX = Math.max(0, Math.round((zoomWidth - window.width) / 2));
-  const zoomOffsetY = Math.max(0, Math.round((zoomWidth - Math.max(200, window.height - 230)) / 2));
+  const zoomOffsetX = Math.max(0, Math.round((zoomWidth - viewportWidth) / 2));
+  const zoomOffsetY = Math.max(0, Math.round((zoomWidth - viewportHeight) / 2));
   zoomScaleRef.current = zoomScale;
 
   const pinchResponder = useRef(
@@ -508,18 +481,19 @@ export default function GameScreen() {
       let offsetY = zoomOffsetY;
       if (zoomFocus) {
         const cell = zoomWidth / 15;
-        const viewHeight = Math.max(220, window.height - 230);
         const centerX = (zoomFocus.col - 0.5) * cell;
         const centerY = (zoomFocus.row - 0.5) * cell;
-        offsetX = Math.max(0, Math.min(zoomWidth - window.width, Math.round(centerX - window.width / 2)));
-        offsetY = Math.max(0, Math.min(Math.max(0, zoomWidth - viewHeight), Math.round(centerY - viewHeight / 2)));
+        offsetX = Math.max(0, Math.min(zoomWidth - viewportWidth, Math.round(centerX - viewportWidth / 2)));
+        offsetY = Math.max(0, Math.min(Math.max(0, zoomWidth - viewportHeight), Math.round(centerY - viewportHeight / 2)));
       }
       zoomScrollRef.current = { x: offsetX, y: offsetY };
       zoomVRef.current?.scrollTo({ y: offsetY, animated: !reduceMotion });
       zoomHRef.current?.scrollTo({ x: offsetX, animated: !reduceMotion });
     }, 80);
     return () => clearTimeout(timer);
-  }, [zoomed, zoomFocus, zoomOffsetX, zoomOffsetY, zoomWidth, window.width, window.height, reduceMotion]);
+  }, [zoomed, zoomFocus, zoomOffsetX, zoomOffsetY, zoomWidth, viewportWidth, viewportHeight, reduceMotion]);
+
+  useEffect(() => () => clearZoomTapTimer(), []);
 
   const boardTiles = useMemo(() => {
     const tiles: Record<string, BoardTileView> = {};
@@ -878,6 +852,7 @@ export default function GameScreen() {
       clearTimeout(zoomTapTimerRef.current);
       zoomTapTimerRef.current = null;
     }
+    pendingTapRef.current = null;
   }
 
   function fitZoom(): void {
@@ -925,18 +900,51 @@ export default function GameScreen() {
     return true;
   }
 
+  function focusAfterPlace(row: number, col: number): void {
+    if (settings.autoZoom && !zoomed) {
+      openZoomAt(row, col);
+      return;
+    }
+    if (zoomed) setZoomFocus({ row, col });
+  }
+
   function handleCellPress(row: number, col: number): void {
     if (!game || !player) return;
-    if (zoomed) {
-      const tapKey = `${row},${col}`;
-      const now = Date.now();
-      const last = lastZoomTapRef.current;
-      if (last && last.key === tapKey && now - last.time <= ZOOM_DOUBLE_TAP_MS) {
+    const tapKey = `${row},${col}`;
+    const now = Date.now();
+    const last = lastZoomTapRef.current;
+    const isDoubleTap = Boolean(last && last.key === tapKey && now - last.time <= ZOOM_DOUBLE_TAP_MS);
+    if (isDoubleTap) {
+      clearZoomTapTimer();
+      lastZoomTapRef.current = null;
+      if (zoomed) {
         fitZoom();
-        return;
+      } else {
+        openZoomAt(row, col);
       }
-      lastZoomTapRef.current = { key: tapKey, time: now };
+      return;
     }
+    // A quick tap on another square must not drop the first tap. Apply it now.
+    const previousTap = pendingTapRef.current;
+    if (zoomTapTimerRef.current && previousTap) {
+      clearTimeout(zoomTapTimerRef.current);
+      zoomTapTimerRef.current = null;
+      pendingTapRef.current = null;
+      boardTapRef.current(previousTap.row, previousTap.col);
+    }
+    lastZoomTapRef.current = { key: tapKey, time: now };
+    pendingTapRef.current = { row, col };
+    // Wait for the double-tap window before a single tap acts on the square.
+    zoomTapTimerRef.current = setTimeout(() => {
+      zoomTapTimerRef.current = null;
+      pendingTapRef.current = null;
+      lastZoomTapRef.current = null;
+      boardTapRef.current(row, col);
+    }, ZOOM_DOUBLE_TAP_MS);
+  }
+
+  function handleBoardTap(row: number, col: number): void {
+    if (!game || !player) return;
     if (!guardHumanTurn()) return;
     const pendingTile = game.pending.find((tile) => tile.row === row && tile.col === col);
     if (pendingTile) {
@@ -952,19 +960,15 @@ export default function GameScreen() {
       openGlossForCell(row, col);
       return;
     }
-    if (!zoomed) {
-      openZoomAt(row, col);
-      if (selectedTileId) {
-        setNotice({ message: 'Tap the square again to place your tile.', kind: 'info' });
-      }
-      return;
-    }
     if (!selectedTileId) {
-      clearZoomTapTimer();
-      zoomTapTimerRef.current = setTimeout(() => {
-        zoomTapTimerRef.current = null;
-        setNotice({ message: 'Tap a tile from your rack first.', kind: 'info' });
-      }, ZOOM_EMPTY_TAP_DELAY_MS);
+      if (settings.autoZoom && !zoomed) {
+        openZoomAt(row, col);
+      } else {
+        setNotice({
+          message: zoomed ? 'Tap a tile from your rack first.' : 'Double-tap the board to zoom.',
+          kind: 'info',
+        });
+      }
       return;
     }
     const tile = player.rack.find((item) => item.id === selectedTileId);
@@ -984,13 +988,15 @@ export default function GameScreen() {
       acceptState(result.state);
       setSelectedTileId(null);
       setInvalidCells([]);
-      if (zoomed) setZoomFocus({ row, col });
+      focusAfterPlace(row, col);
       sfx('place');
     } else {
       sfx('error');
       setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
     }
   }
+
+  boardTapRef.current = handleBoardTap;
 
   function handleCellLongPress(row: number, col: number): void {
     if (!game) return;
@@ -1045,72 +1051,10 @@ export default function GameScreen() {
     setSheet('passConfirm');
   }
 
-  function openPlaceAt(): void {
-    if (!game || !player) return;
-    if (!guardHumanTurn()) return;
-    const start = pendingFocus() ?? zoomFocus ?? { row: 8, col: 8 };
-    setPlaceAt({ row: start.row, col: start.col });
-    setSheet('placeAt');
-  }
-
-  function pendingFocus(): { row: number; col: number } | null {
-    if (!game || game.pending.length === 0) return null;
-    const first = game.pending[0];
-    return { row: first.row, col: first.col };
-  }
-
-  function handlePlaceAt(): void {
-    if (!game || !player) return;
-    if (!guardHumanTurn()) return;
-    if (!selectedTileId) {
-      setNotice({ message: 'Select a rack tile first.', kind: 'info' });
-      return;
-    }
-    const tile = player.rack.find((item) => item.id === selectedTileId);
-    if (!tile) {
-      setSelectedTileId(null);
-      return;
-    }
-    const occupied =
-      game.board.some((item) => item.row === placeAt.row && item.col === placeAt.col) ||
-      game.pending.some((item) => item.row === placeAt.row && item.col === placeAt.col);
-    if (occupied) {
-      sfx('error');
-      setNotice({ message: 'That square already has a tile.', kind: 'error' });
-      return;
-    }
-    if (tile.isBlank) {
-      setBlankTarget({ row: placeAt.row, col: placeAt.col });
-      setBlankUnit('a');
-      setSheet('blank');
-      return;
-    }
-    const result = applyAction(
-      game,
-      { type: 'PLACE_TILE', tileId: tile.id, row: placeAt.row, col: placeAt.col },
-      ctx,
-    );
-    if (!result.ok) {
-      sfx('error');
-      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
-      return;
-    }
-    markEnterCells([{ row: placeAt.row, col: placeAt.col }]);
-    acceptState(result.state);
-    setSelectedTileId(null);
-    setInvalidCells([]);
-    setSheet(null);
-    if (zoomed) setZoomFocus({ row: placeAt.row, col: placeAt.col });
-    sfx('place');
-  }
-
   function handleSubmit(): void {
     if (!game || !player) return;
     if (!guardHumanTurn()) return;
-    if (game.pending.length === 0) {
-      setSheet('exchangeMenu');
-      return;
-    }
+    if (game.pending.length === 0) return;
     if (isOnlineGame) {
       const validation = validatePlacement(game.pending, game.board, ctx.lexicon);
       if (!validation.valid) {
@@ -1258,7 +1202,7 @@ export default function GameScreen() {
     acceptState(result.state);
     setSelectedTileId(null);
     setInvalidCells([]);
-    if (zoomed && blankTarget) setZoomFocus({ row: blankTarget.row, col: blankTarget.col });
+    focusAfterPlace(blankTarget.row, blankTarget.col);
     closeSheet();
     sfx('place');
   }
@@ -1577,7 +1521,7 @@ export default function GameScreen() {
       acceptState(result.state);
       setSelectedTileId(null);
       setInvalidCells([]);
-      if (zoomed) setZoomFocus({ row: target.row, col: target.col });
+      focusAfterPlace(target.row, target.col);
       sfx('place');
     } else {
       sfx('error');
@@ -1634,7 +1578,6 @@ export default function GameScreen() {
   }
 
   const rackTiles = rackPlayer?.rack ?? [];
-  const selectedTile = rackTiles.find((tile) => tile.id === selectedTileId) ?? null;
   const pendingCount = game.pending.length;
   const nextPlayer = game.players[(game.currentPlayerIndex + 1) % game.players.length];
   const isMyOnlineTurn = isOnlineGame && Boolean(myUserId && player.id === myUserId);
@@ -1644,24 +1587,7 @@ export default function GameScreen() {
     !sendingOnline &&
     !pendingOnlineMove;
   const submitLabel =
-    pendingCount === 0
-      ? 'Pass ▾'
-      : settings.scorePreview && previewPoints !== null
-        ? `Submit · ${previewPoints}`
-        : 'Submit';
-  const rackHint = isOnlineGame && pendingOnlineMove
-    ? 'Your move is kept. It will be sent when you are back online.'
-    : isOnlineGame && !isMyOnlineTurn
-      ? `Waiting for ${player.name} to move…`
-      : player.isBot
-        ? `${player.name} is thinking…`
-        : selectedTile && selectedTile.isBlank
-      ? 'Tap a square, then choose the blank unit.'
-      : selectedTile
-        ? 'Tap a square on the board to place it, or drag the tile.'
-        : pendingCount > 0
-          ? 'Tap a placed tile to pick it up, or recall all.'
-          : 'Tap a tile, then tap a square.';
+    pendingCount > 0 && settings.scorePreview && previewPoints !== null ? `Submit · ${previewPoints}` : 'Submit';
 
   let scorelessHint: string | null = null;
   if (game.consecutiveScorelessTurns >= 3) {
@@ -1682,9 +1608,6 @@ export default function GameScreen() {
         : 'Continue'
     : 'Continue';
   const dragEnabled = isHumanTurn && !postPlay && !handoff && !sheet && !botThinking;
-  const placePreviewOccupied =
-    game.board.some((tile) => tile.row === placeAt.row && tile.col === placeAt.col) ||
-    game.pending.some((tile) => tile.row === placeAt.row && tile.col === placeAt.col);
 
   const renderRack = () => (
     <View style={styles.rackTray}>
@@ -1758,15 +1681,6 @@ export default function GameScreen() {
                   : turnLabel(player.name)}
             </Text>
           </View>
-          <Pressable
-            onPress={() => setSheet('pause')}
-            accessibilityRole="button"
-            accessibilityLabel="Pause menu"
-            hitSlop={8}
-            style={({ pressed }) => [styles.topCircle, pressed && styles.pressed]}
-          >
-            <Icon name="pause" size={20} color={colors.onZambezi} />
-          </Pressable>
         </View>
 
         {game.players.length <= 2 ? (
@@ -1819,77 +1733,129 @@ export default function GameScreen() {
 
       {!online ? <OfflineBanner style={styles.offlineWrap} /> : null}
 
-      <View style={styles.boardZone}>
-        <View ref={boardWrapRef} style={styles.boardWrap} collapsable={false}>
-          <Board
-            tiles={boardTiles}
-            maxWidth={boardMax}
-            onCellPress={handleCellPress}
-            onCellLongPress={handleCellLongPress}
-            dragTarget={drag?.target ?? null}
-            enterCells={enterCells}
-            reduceMotion={reduceMotion}
-          />
-        </View>
-      </View>
-
-      <View style={styles.rackArea}>
-        <View style={styles.rackHintRow}>
-          <Text style={styles.rackHint} numberOfLines={2}>
-            {rackHint}
-            {botThinking && player.isBot ? ' Bot is choosing a move…' : ''}
-          </Text>
-          <View style={styles.hintLinks}>
-            <Pressable
-              onPress={openPlaceAt}
-              accessibilityRole="button"
-              accessibilityLabel="Place selected tile at a row and column"
-              hitSlop={6}
-              style={({ pressed }) => [styles.zoomLink, pressed && styles.pressed]}
+      <View
+        style={styles.boardZone}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          const nextWidth = Math.max(200, Math.round(width - 16));
+          const nextHeight = Math.max(200, Math.round(height - 16));
+          setBoardViewport((previous) =>
+            previous.width === nextWidth && previous.height === nextHeight
+              ? previous
+              : { width: nextWidth, height: nextHeight },
+          );
+        }}
+      >
+        {zoomed ? (
+          <View
+            style={styles.zoomViewport}
+            testID="zoom-viewport"
+            accessibilityLabel="Zoomed board. Pinch to zoom. Double-tap to fit."
+            {...pinchResponder.panHandlers}
+          >
+            <ScrollView
+              ref={zoomVRef}
+              style={styles.zoomVertical}
+              contentContainerStyle={styles.zoomVerticalContent}
+              showsVerticalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onScroll={(event) => {
+                zoomScrollRef.current = {
+                  ...zoomScrollRef.current,
+                  y: event.nativeEvent.contentOffset.y,
+                };
+              }}
             >
-              <Text style={styles.zoomLinkText}>Place at…</Text>
-            </Pressable>
+              <ScrollView
+                ref={zoomHRef}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.zoomHorizontal}
+                contentContainerStyle={styles.zoomHorizontalContent}
+                scrollEventThrottle={16}
+                onScroll={(event) => {
+                  zoomScrollRef.current = {
+                    ...zoomScrollRef.current,
+                    x: event.nativeEvent.contentOffset.x,
+                  };
+                }}
+              >
+                <View ref={zoomBoardWrapRef} style={[styles.zoomBoardWrap, { width: zoomWidth }]} collapsable={false}>
+                  <Board
+                    tiles={boardTiles}
+                    maxWidth={zoomWidth}
+                    onCellPress={handleCellPress}
+                    onCellLongPress={handleCellLongPress}
+                    dragTarget={drag?.target ?? null}
+                    enterCells={enterCells}
+                    reduceMotion={reduceMotion}
+                  />
+                </View>
+              </ScrollView>
+            </ScrollView>
             <Pressable
-              onPress={() => openZoomAt(zoomFocus?.row ?? 8, zoomFocus?.col ?? 8)}
+              onPress={fitZoom}
               accessibilityRole="button"
-              accessibilityLabel="Zoom board two times"
+              accessibilityLabel="Fit board to screen"
               hitSlop={6}
-              style={({ pressed }) => [styles.zoomLink, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.fitChip, pressed && styles.pressed]}
             >
-              <Text style={styles.zoomLinkText}>Zoom 2×</Text>
+              <Text style={styles.fitChipText}>Fit</Text>
             </Pressable>
           </View>
-        </View>
-        {renderRack()}
+        ) : (
+          <View ref={boardWrapRef} style={styles.boardWrap} collapsable={false}>
+            <Board
+              tiles={boardTiles}
+              maxWidth={boardMax}
+              onCellPress={handleCellPress}
+              onCellLongPress={handleCellLongPress}
+              dragTarget={drag?.target ?? null}
+              enterCells={enterCells}
+              reduceMotion={reduceMotion}
+            />
+          </View>
+        )}
       </View>
 
+      <View style={styles.rackArea}>{renderRack()}</View>
+
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-        <BarIcon glyph="↺" label="Recall tiles" onPress={handleRecall} />
-        <BarIcon glyph="⇄" label="Exchange tiles" onPress={openExchange} disabled={pendingCount > 0 || !isHumanTurn} />
+        <BarIcon glyph="☰" label="Open game menu" onPress={() => setSheet('pause')} />
+        <BarIcon
+          glyph="⇢"
+          label="Pass turn"
+          onPress={openPassConfirm}
+          disabled={pendingCount > 0 || !isHumanTurn}
+          style={styles.barGap}
+        />
         <View style={styles.passWrap}>
           <Button
             label={submitLabel}
             variant="primary"
             size="md"
+            disabled={pendingCount === 0 || !isHumanTurn}
             accessibilityLabel={
-              pendingCount > 0
-                ? settings.scorePreview && previewPoints !== null
-                  ? `Submit word, preview ${previewPoints} points`
-                  : 'Submit word'
-                : 'Exchange tiles or pass turn'
+              pendingCount > 0 && settings.scorePreview && previewPoints !== null
+                ? `Submit word, preview ${previewPoints} points`
+                : 'Submit word'
             }
             onPress={handleSubmit}
             style={styles.passButton}
           />
         </View>
-        <BarIcon glyph="⤨" label="Shuffle rack" onPress={handleShuffle} />
-        <BarIcon glyph="" count={bagCount} label="Tiles remaining" onPress={() => setSheet('tiles')} />
+        {pendingCount > 0 ? (
+          <BarIcon glyph="↺" label="Recall tiles" onPress={handleRecall} disabled={!isHumanTurn} />
+        ) : (
+          <BarIcon glyph="⤨" label="Shuffle rack" onPress={handleShuffle} disabled={!isHumanTurn} />
+        )}
+        <BarIcon glyph="" count={bagCount} label="Tiles remaining" onPress={() => setSheet('tiles')} style={styles.barStart} />
       </View>
 
       {sheet === 'pause' ? (
         <Sheet
           onClose={closeSheet}
-          title="Paused"
+          title="Menu"
           subtitle={`${mode === 'bot' ? 'vs Muku' : mode === 'online' ? 'Online game' : 'Pass & Play'} · Turn ${game.turnNumber} · ${game.players.length} players`}
         >
           <OptionButton icon="▶" label="Resume" detail={turnLabel(player.name)} onPress={closeSheet} />
@@ -1900,17 +1866,21 @@ export default function GameScreen() {
             onPress={() => setSheet('tiles')}
           />
           <OptionButton
-            icon="#"
-            label="Place at…"
-            detail={
-              player.isBot
-                ? 'Wait for the bot'
-                : selectedTileId
-                  ? `Row ${placeAt.row}, column ${placeAt.col}`
-                  : 'Select a rack tile first'
-            }
-            disabled={player.isBot}
-            onPress={openPlaceAt}
+            icon={settings.autoZoom ? '✓' : '○'}
+            label="Auto zoom"
+            detail={settings.autoZoom ? 'On · zooms when you place a tile' : 'Off · double-tap the board to zoom'}
+            rightLabel={settings.autoZoom ? 'ON' : 'OFF'}
+            onPress={() => void updateSettings({ autoZoom: !settings.autoZoom })}
+          />
+          <OptionButton
+            icon="↺"
+            label="Recall tiles"
+            detail={pendingCount > 0 ? 'Return placed tiles to your rack' : 'No tiles placed yet'}
+            disabled={pendingCount === 0 || player.isBot}
+            onPress={() => {
+              closeSheet();
+              handleRecall();
+            }}
           />
           <OptionButton
             icon="⇄"
@@ -1950,30 +1920,6 @@ export default function GameScreen() {
             onPress={() => setSheet('abandonConfirm')}
             style={styles.lastOption}
           />
-        </Sheet>
-      ) : null}
-
-      {sheet === 'exchangeMenu' ? (
-        <Sheet
-          onClose={closeSheet}
-          title="Exchange or Pass"
-          subtitle={`Bag: ${bagCount} tiles · ${player.name}`}
-          footer={<Button label="Cancel" variant="ghost" onPress={closeSheet} />}
-        >
-          <OptionButton
-            icon="⇄"
-            label="Exchange tiles"
-            detail={`Swap tiles with the ${bagCount} tiles in the bag`}
-            onPress={openExchange}
-          />
-          <OptionButton
-            icon="→"
-            label="Pass turn"
-            detail="Score no points and hand over the turn"
-            onPress={openPassConfirm}
-            style={scorelessHint ? undefined : styles.lastOption}
-          />
-          {scorelessHint ? <Text style={[typography.caption, styles.sheetNote]}>{scorelessHint}</Text> : null}
         </Sheet>
       ) : null}
 
@@ -2207,45 +2153,6 @@ export default function GameScreen() {
         </Sheet>
       ) : null}
 
-      {sheet === 'placeAt' ? (
-        <Sheet
-          onClose={closeSheet}
-          title="Place at…"
-          subtitle={
-            selectedTile
-              ? `Selected tile: ${selectedTile.isBlank ? 'Blank' : selectedTile.token}. Choose a square.`
-              : 'Select a rack tile first, then choose a square.'
-          }
-          footer={
-            <View style={styles.sheetFooter}>
-              <Button
-                label={
-                  selectedTile?.isBlank
-                    ? `Choose blank unit at row ${placeAt.row}, column ${placeAt.col}`
-                    : `Place at row ${placeAt.row}, column ${placeAt.col}`
-                }
-                disabled={!selectedTile || placePreviewOccupied || player.isBot}
-                onPress={handlePlaceAt}
-              />
-              <Button label="Close" variant="ghost" onPress={closeSheet} />
-            </View>
-          }
-        >
-          <View style={styles.placePreview}>
-            <Text style={styles.placePreviewText}>
-              Cell {placeAt.row}, {placeAt.col}
-            </Text>
-            <Text style={[typography.caption, styles.placeAtNote]}>
-              {placePreviewOccupied
-                ? 'That square already has a tile.'
-                : 'Use the minus and plus buttons to set the row and column.'}
-            </Text>
-          </View>
-          <CoordStepper label="Row" value={placeAt.row} onChange={(row) => setPlaceAt((prev) => ({ ...prev, row }))} />
-          <CoordStepper label="Column" value={placeAt.col} onChange={(col) => setPlaceAt((prev) => ({ ...prev, col }))} />
-        </Sheet>
-      ) : null}
-
       {guestWarning ? (
         <Sheet
           onClose={() => {
@@ -2291,85 +2198,6 @@ export default function GameScreen() {
             tile set changed, start a new game instead.
           </Text>
         </Sheet>
-      ) : null}
-
-      {zoomed ? (
-        <View style={styles.zoomOverlay}>
-          <FeltBackground />
-          <View style={[styles.zoomHeader, { paddingTop: insets.top + spacing.xs }]}>
-            <View style={styles.zoomHeaderText}>
-              <Text style={styles.zoomTitle}>Board</Text>
-              <Text style={styles.zoomSubtitle} numberOfLines={1}>
-                {player.isBot ? `${player.name} is thinking…` : turnLabel(player.name)} · Pinch to zoom · Double-tap to fit
-              </Text>
-            </View>
-            <Pressable
-              onPress={fitZoom}
-              accessibilityRole="button"
-              accessibilityLabel="Fit board to screen"
-              hitSlop={8}
-              style={({ pressed }) => [styles.fitButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.fitText}>Fit</Text>
-            </Pressable>
-            <ChevronRibbon style={styles.zoomRibbon} height={10} opacity={0.34} />
-          </View>
-          <View
-            style={styles.zoomViewport}
-            testID="zoom-viewport"
-            accessibilityLabel="Zoomed board. Pinch to zoom. Double-tap to fit."
-            {...pinchResponder.panHandlers}
-          >
-            <ScrollView
-              ref={zoomVRef}
-              style={styles.zoomVertical}
-              contentContainerStyle={styles.zoomVerticalContent}
-              showsVerticalScrollIndicator={false}
-              scrollEventThrottle={16}
-              onScroll={(event) => {
-                zoomScrollRef.current = {
-                  ...zoomScrollRef.current,
-                  y: event.nativeEvent.contentOffset.y,
-                };
-              }}
-            >
-              <ScrollView
-                ref={zoomHRef}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.zoomHorizontal}
-                contentContainerStyle={styles.zoomHorizontalContent}
-                scrollEventThrottle={16}
-                onScroll={(event) => {
-                  zoomScrollRef.current = {
-                    ...zoomScrollRef.current,
-                    x: event.nativeEvent.contentOffset.x,
-                  };
-                }}
-              >
-                <View ref={zoomBoardWrapRef} style={[styles.zoomBoardWrap, { width: zoomWidth }]} collapsable={false}>
-                  <Board
-                    tiles={boardTiles}
-                    maxWidth={zoomWidth}
-                    onCellPress={handleCellPress}
-                    onCellLongPress={handleCellLongPress}
-                    dragTarget={drag?.target ?? null}
-                    enterCells={enterCells}
-                    reduceMotion={reduceMotion}
-                  />
-                </View>
-              </ScrollView>
-            </ScrollView>
-          </View>
-          <View style={[styles.zoomRack, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-            <View style={styles.zoomRackHintRow}>
-              <Text style={styles.rackHint} numberOfLines={1}>
-                {rackHint}
-              </Text>
-            </View>
-            {renderRack()}
-          </View>
-        </View>
       ) : null}
 
       {drag && draggedTile ? (
@@ -2480,18 +2308,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backGlyph: {
-    color: colors.white,
-    fontSize: 28,
-    lineHeight: 30,
-    fontWeight: '700',
-    marginTop: -2,
-  },
-  pauseGlyph: {
-    color: colors.white,
-    fontSize: 15,
-    lineHeight: 19,
-  },
   turnPill: {
     flex: 1,
     marginHorizontal: spacing.md,
@@ -2583,35 +2399,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs,
   },
-  rackHintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.xs,
-    paddingBottom: 4,
-  },
-  rackHint: {
-    flex: 1,
-    color: colors.inkSoft,
-    fontFamily: fonts.body,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  zoomLink: {
-    marginLeft: spacing.sm,
-    paddingHorizontal: spacing.md,
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
-  zoomLinkText: {
-    color: colors.ink,
-    fontFamily: fonts.body,
-    fontSize: 12,
-    lineHeight: 16,
-  },
   rackTray: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2661,6 +2448,12 @@ const styles = StyleSheet.create({
   },
   barButtonDisabled: {
     opacity: 0.4,
+  },
+  barGap: {
+    marginLeft: spacing.sm,
+  },
+  barStart: {
+    marginLeft: spacing.xs,
   },
   barGlyph: {
     color: colors.ink,
@@ -2814,50 +2607,17 @@ const styles = StyleSheet.create({
   blankChipTextActive: {
     color: colors.white,
   },
-  zoomOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 60,
-    backgroundColor: colors.page,
-  },
-  zoomHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.zambezi,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.lg + 4,
+  zoomViewport: {
+    flex: 1,
+    alignSelf: 'stretch',
     position: 'relative',
   },
-  zoomRibbon: {
+  fitChip: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  zoomHeaderText: {
-    flex: 1,
-    minWidth: 0,
-    paddingRight: spacing.sm,
-  },
-  zoomTitle: {
-    color: colors.onZambezi,
-    fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 28,
-  },
-  zoomSubtitle: {
-    color: colors.zambeziSoft,
-    fontFamily: fonts.body,
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 2,
-  },
-  fitButton: {
-    flexShrink: 0,
-    height: 40,
+    top: spacing.xs,
+    right: spacing.xs,
+    zIndex: 70,
+    minHeight: 36,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
@@ -2866,14 +2626,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fitText: {
+  fitChipText: {
     color: colors.zambezi,
     fontFamily: fonts.display,
-    fontSize: 16,
-    lineHeight: 20,
-  },
-  zoomViewport: {
-    flex: 1,
+    fontSize: 15,
+    lineHeight: 19,
   },
   zoomVertical: {
     flex: 1,
@@ -2889,17 +2646,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  zoomRack: {
-    paddingHorizontal: 10,
-    paddingTop: spacing.xs,
-    backgroundColor: colors.page,
-    borderTopWidth: 2,
-    borderTopColor: colors.border,
-  },
-  zoomRackHintRow: {
-    paddingHorizontal: spacing.xs,
-    paddingBottom: 4,
-  },
   offlineWrap: {
     marginHorizontal: spacing.md,
     marginBottom: spacing.xs,
@@ -2910,11 +2656,6 @@ const styles = StyleSheet.create({
   zoomBoardWrap: {
     alignSelf: 'flex-start',
     alignItems: 'center',
-  },
-  hintLinks: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 0,
   },
   dragGhost: {
     position: 'absolute',
@@ -2945,63 +2686,5 @@ const styles = StyleSheet.create({
   },
   glossText: {
     marginTop: spacing.xs,
-  },
-  placePreview: {
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  placePreviewText: {
-    color: colors.zambezi,
-    fontFamily: fonts.display,
-    fontSize: 20,
-    lineHeight: 24,
-  },
-  placeAtNote: {
-    marginTop: 2,
-  },
-  stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
-  },
-  stepperLabel: {
-    color: colors.ink,
-    fontFamily: fonts.body,
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  stepperButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.zambeziSoft,
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
-  stepperButtonText: {
-    color: colors.zambeziDeep,
-    fontFamily: fonts.display,
-    fontSize: 22,
-    lineHeight: 26,
-  },
-  stepperValue: {
-    minWidth: 34,
-    textAlign: 'center',
-    color: colors.ink,
-    fontFamily: fonts.mono,
-    fontSize: 18,
-    lineHeight: 22,
   },
 });

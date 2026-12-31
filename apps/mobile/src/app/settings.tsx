@@ -120,6 +120,12 @@ export default function SettingsScreen() {
           value={settings.scorePreview}
           onValueChange={(value) => void updateSettings({ scorePreview: value })}
         />
+        <SwitchRow
+          title="Auto zoom"
+          detail="Zoom the board when you place a tile. When off, double-tap the board to zoom. On by default."
+          value={settings.autoZoom}
+          onValueChange={(value) => void updateSettings({ autoZoom: value })}
+        />
       </Card>
 
       <LexiconUpdateCard />
