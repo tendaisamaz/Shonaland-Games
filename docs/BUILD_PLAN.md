@@ -2,7 +2,7 @@
 
 **Version:** 1.0 · 2026-12-29
 **Goal:** build the v1.0 app described in `docs/specs/`, phase by phase, with a checkable progress log.
-**Stack:** Expo (React Native, TypeScript) · SQLite (`expo-sqlite`) · Supabase (online, later) · AdMob (boosts, later).
+**Stack:** Expo (React Native, TypeScript) · SQLite (`expo-sqlite`) · Supabase (hosted project for sign-in; online play later) · AdMob (boosts, later).
 
 ---
 
@@ -31,7 +31,7 @@
 | 8 | Learning loop (Learn tab, Word Detail, Suggest a Word) | ✅ Done — vocabulary store, Learn search/filters, Word Detail tokens/gloss/toggles, Suggest local save with honest pending upload, Home learned count, board gloss sheet, Stats; web preview checked; no audio clips exist in draft data | 2026-12-30 | 2026-12-30 | |
 | 9 | Bot opponent and tileset tuning | 🟨 In progress — trie, anchor generator, difficulty tiers, Easy pass fix, bot setup/turn/post-play done; draft tile set `0.2.0-draft` tuned to 45% vowels and 100-game simulation rerun (100/100 finished, 0 illegal moves, 8.06% scoreless turns, avg 65 ms, max 477 ms); draft tileset not locked; phone timing pending | 2026-12-30 | | |
 | 10 | Boosts, wallet, ads (monetisation v1.0) | ⏭️ Skipped by user (2026-12-30) — monetisation and ads not built; shell routes not linked | | | |
-| 11 | Polish, stats, settings, accessibility, cross-promo | 🟨 In progress — Settings, About/Licences, Supabase email-code sign-in client, score preview, Place at… steppers, 44 pt zoom cells, offline banner (web), onboarding/tour, test pass report done; live Supabase email test, phone usability test and native offline/sound pending | 2026-12-30 | | |
+| 11 | Polish, stats, settings, accessibility, cross-promo | 🟨 In progress — Settings, About/Licences, hosted Supabase "Sign in or sign up" with 6-digit email codes and saved templates, score preview, Place at… steppers, 44 pt zoom cells, offline banner (web), onboarding/tour, test pass report done; live email inbox test, phone usability test and native offline/sound pending | 2026-12-30 | | |
 | 12 | Store release build (v1.0) | ⛔ Blocked — needs signing keys, store accounts and physical phone tests | | | |
 | 13 | v1.1: async friend play, purchases, Supporter | ⬜ Later | | | |
 
@@ -294,10 +294,10 @@ New folder: `apps/mobile/` (Expo, TypeScript)
 - [x] Sound effects (optional setting) — web tones wired to the toggle; native audio clips are not bundled yet and the Settings text says so (2026-12-30)
 - [x] Score preview setting (default off) — setting persists; preview uses placement points without the word-list check so it does not reveal validity (2026-12-30)
 - [x] Cross-promotion: "Learn more Shona" link to the Shonaland GitHub (About + Home banner); deep link scheme declared in app config; deep link flow not device-tested (2026-12-30)
-- [x] Onboarding card and first-run flag; S-03 Sign In with one-time email code (Supabase client, secure session storage on phones) — Home tour card, Play first-run tour offer, Sign In and Play as Guest checked in web preview, including a mock-endpoint code flow, session restore and sign-out; live Supabase email not tested (no keys), native SecureStore not phone-tested (2026-12-30)
+- [x] Onboarding card and first-run flag; S-03 "Sign in or sign up" with one-time email code (Supabase client, secure session storage on phones) — Home tour card, Play first-run tour offer, "Sign in or sign up" and Play as Guest checked in web preview, including a mock-endpoint code flow, session restore and sign-out. The app now uses the hosted Supabase project (`ykzkjvlipalrccrhbvks`) with a 6-digit email code, custom SMTP and templates saved in `supabase/templates/` and declared in `supabase/config.jsonc` (2026-12-31); the hosted settings were checked through the Management API. Real email delivery to an inbox was not tested, and native SecureStore was not phone-tested (2026-12-30)
 - [x] Full test pass against spec §20 — recorded in `docs/TEST_REPORT.md`; automated tests pass; web preview checks done; phone and native items stay blocked
 
-**Phase 11 status (2026-12-30):** settings, About/Licences, Supabase email-code sign-in, score preview, Place at… steppers, 44 pt zoom cells and main targets, offline banner (web), onboarding/tour and the §20 test report are done. The ship-gate report is in `docs/TEST_REPORT.md`. Still open: live Supabase project key and email-template check, native SecureStore test, native offline detection, native sound assets, and the small-phone usability test.
+**Phase 11 status (2026-12-31):** settings, About/Licences, hosted Supabase "Sign in or sign up" with 6-digit email codes, saved email templates in `supabase/templates/`, score preview, Place at… steppers, 44 pt zoom cells and main targets, offline banner (web), onboarding/tour and the §20 test report are done. The ship-gate report is in `docs/TEST_REPORT.md`. Still open: test a real sign-in email in an inbox, native SecureStore test, native offline detection, native sound assets, and the small-phone usability test.
 
 **Exit gate:** the ship-gate test plan passes. A small usability test on a small phone with 3–5 people is done.
 
