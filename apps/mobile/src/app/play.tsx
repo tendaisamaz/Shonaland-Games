@@ -69,10 +69,15 @@ export default function PlayScreen() {
   const [opening, setOpening] = useState(false);
   const [query, setQuery] = useState('');
 
-  const openLocalMode = async (href: '/setup' | '/setup?mode=bot') => {
+  type ModeHref = '/setup' | '/setup?mode=bot' | '/online-setup' | '/join';
+  const openMode = async (href: ModeHref) => {
     if (opening) return;
     setOpening(true);
     try {
+      if (href === '/online-setup' || href === '/join') {
+        router.push(href);
+        return;
+      }
       const flags = await loadFlags();
       if (!flags.tourSeen) {
         router.push('/how-to-play?from=play');
@@ -116,6 +121,34 @@ export default function PlayScreen() {
       section: 'Play vs Player',
       action: ['PLAY', 'NOW'] as [string, string],
     },
+    {
+      key: 'friend',
+      title: 'Friend Game',
+      detail: 'Play online with a code.',
+      search: 'friend online invite code share create lobby',
+      href: '/online-setup' as const,
+      glyph: undefined as string | undefined,
+      icon: 'group' as string | undefined,
+      tone: colors.matobo,
+      glyphColor: colors.white,
+      tile: 'F',
+      section: 'Play Online',
+      action: ['CREATE', 'GAME'] as [string, string],
+    },
+    {
+      key: 'join',
+      title: 'Join with Code',
+      detail: 'Enter a 6-character code.',
+      search: 'join online invite code friend enter link',
+      href: '/join' as const,
+      glyph: '#' as string | undefined,
+      icon: undefined as string | undefined,
+      tone: colors.zambezi,
+      glyphColor: colors.white,
+      tile: '6',
+      section: 'Play Online',
+      action: ['JOIN', 'GAME'] as [string, string],
+    },
   ];
   const visible = modes.filter(
     (mode) =>
@@ -131,7 +164,7 @@ export default function PlayScreen() {
       contentStyle={styles.content}
       right={
         <Pressable
-          onPress={() => void openLocalMode('/setup')}
+          onPress={() => void openMode('/setup')}
           accessibilityRole="button"
           accessibilityLabel="Open Player Selection"
           hitSlop={8}
@@ -162,12 +195,18 @@ export default function PlayScreen() {
           <Text style={styles.emptyText}>No game modes match your search.</Text>
         </View>
       ) : (
-        ['Play vs the Computer', 'Play vs Player'].map((section) => {
+        ['Play vs the Computer', 'Play vs Player', 'Play Online'].map((section) => {
           const rows = visible.filter((mode) => mode.section === section);
           if (rows.length === 0) return null;
+          const tone =
+            section === 'Play vs the Computer'
+              ? colors.zambezi
+              : section === 'Play vs Player'
+                ? colors.terracotta
+                : colors.matobo;
           return (
             <View key={section} style={styles.section}>
-              <SectionBand label={section} tone={section === 'Play vs the Computer' ? colors.zambezi : colors.terracotta} />
+              <SectionBand label={section} tone={tone} />
               <View style={styles.sectionBody}>
                 {rows.map((mode) => (
                   <GameRow
@@ -180,7 +219,7 @@ export default function PlayScreen() {
                     title={mode.title}
                     detail={mode.detail}
                     action={mode.action}
-                    onPress={() => void openLocalMode(mode.href)}
+                    onPress={() => void openMode(mode.href)}
                   />
                 ))}
               </View>
@@ -193,7 +232,7 @@ export default function PlayScreen() {
         <SectionBand label="Others" tone={colors.matobo} />
         <View style={styles.othersRow}>
           <Pressable
-            onPress={() => void openLocalMode('/setup')}
+            onPress={() => void openMode('/setup')}
             accessibilityRole="button"
             accessibilityLabel="Multiplayer. Pick local players."
             style={({ pressed }) => [styles.otherButton, shadows.card, pressed && styles.pressed]}

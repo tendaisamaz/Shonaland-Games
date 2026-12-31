@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { GameState } from '../../../../packages/engine/src/state.ts';
 import type { BotDifficulty } from '../../../../packages/engine/src/bot.ts';
 
-export type GameMode = 'pass' | 'bot';
+export type GameMode = 'pass' | 'bot' | 'online';
 
 export interface SavedGame {
   state: GameState;
@@ -34,7 +34,7 @@ function parseDifficulty(value: unknown): BotDifficulty | undefined {
 }
 
 function parseMode(value: unknown): GameMode | undefined {
-  return value === 'pass' || value === 'bot' ? value : undefined;
+  return value === 'pass' || value === 'bot' || value === 'online' ? value : undefined;
 }
 
 function parseSaved(raw: string | null): SavedGame | null {

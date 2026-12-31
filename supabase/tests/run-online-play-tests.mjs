@@ -44,6 +44,8 @@ async function test(name, fn) {
     await fn();
   } catch (error) {
     failedTests.push(`${name}: ${error.message}`);
+    const line = `${name}: ${error.message}`;
+    if (failures[failures.length - 1] !== line) failures.push(line);
     console.error(`FAIL  ${name}\n      ${error.message}`);
     return;
   }
@@ -126,6 +128,11 @@ const RPC_SIGNATURES = {
   join_game: ['$1::text', '$2::text'],
   start_game: ['$1::uuid'],
   set_display_name: ['$1::text'],
+  preview_game: ['$1::text'],
+  cancel_game: ['$1::uuid'],
+  register_push_token: ['$1::text', '$2::text'],
+  remove_push_token: ['$1::text'],
+  list_my_games: [],
 };
 
 async function rpc(userKey, name, args, headers = null) {
@@ -329,13 +336,15 @@ async function runTests() {
          (select count(*)::int from public.bags where game_id = $1) as bags,
          (select count(*)::int from public.racks where game_id = $1) as racks,
          (select length(seed) > 0 from public.bags where game_id = $1) as has_seed,
-         (select bool_and(tiles = '[]'::jsonb) from public.racks where game_id = $1) as empty_racks`,
+         (select bool_and(jsonb_array_length(tiles) = 7) from public.racks where game_id = $1) as dealt_racks,
+         (select jsonb_array_length(tiles) from public.bags where game_id = $1) as bag_tiles`,
       [started.game.id],
     );
     checkEqual(bagAndRacks.rows[0].bags, 1, 'one bag row at start');
     checkEqual(bagAndRacks.rows[0].racks, 3, 'one rack row per player at start');
     checkEqual(bagAndRacks.rows[0].has_seed, true, 'bag seed saved');
-    checkEqual(bagAndRacks.rows[0].empty_racks, true, 'Phase 1 start leaves racks empty for Phase 2');
+    checkEqual(bagAndRacks.rows[0].dealt_racks, true, 'each rack is dealt 7 tiles at start');
+    checkEqual(bagAndRacks.rows[0].bag_tiles, 79, 'bag keeps 100 - 21 = 79 tiles at start');
     codes.active3 = started.game.invite_code;
     codes.game3 = started.game.id;
 
@@ -406,6 +415,94 @@ async function runTests() {
     checkEqual((await rpc('host', 'start_game', [expiring.game.id])).error, 'INVITE_EXPIRED', 'start after expiry');
     const status = await query('select status from public.games where id = $1', [expiring.game.id]);
     checkEqual(status.rows[0].status, 'expired', 'start marks an expired lobby');
+  });
+
+  await test('preview_game and cancel_game: lobby preview, join errors and host cancel', async () => {
+    await createUser('lobbyhost');
+    await createUser('lobbyguest');
+    await createUser('lobbythird');
+    await createUser('lobbyviewer');
+
+    checkEqual((await rpc(null, 'preview_game', ['ABCDEF'])).error, 'NOT_SIGNED_IN', 'preview needs sign in');
+    checkEqual((await rpc(null, 'cancel_game', [null])).error, 'NOT_SIGNED_IN', 'cancel needs sign in');
+
+    const lobby = await newGame('lobbyhost', 3, 'Rudo Host');
+    const code = lobby.game.invite_code;
+
+    checkEqual((await rpc('lobbyviewer', 'preview_game', ['ZZZZZZ'])).error, 'CODE_NOT_FOUND', 'unknown code');
+    const logged = await query('select code_tried from public.join_attempts where user_id = $1', [users.lobbyviewer]);
+    checkEqual(logged.rows.map((r) => r.code_tried), ['ZZZZZZ'], 'failed preview try is logged');
+
+    const preview = await rpc('lobbyviewer', 'preview_game', [code.toLowerCase()]);
+    checkEqual(preview.ok, true, 'preview succeeds with a lowercase code');
+    checkEqual(preview.joined, false, 'viewer has not joined yet');
+    checkEqual(preview.game.id, lobby.game.id, 'preview returns the game id');
+    checkEqual(preview.game.seat_count, 3, 'preview returns the seat count');
+    checkEqual(preview.game.status, 'lobby', 'preview shows lobby status');
+    checkEqual(preview.players.length, 1, 'one seat is filled');
+    checkEqual(preview.players[0].seat, 1, 'host seat is 1');
+    checkEqual(preview.players[0].display_name, 'Rudo Host', 'host name is shown');
+    checkEqual(preview.players[0].is_host, true, 'host is marked');
+    check(!('user_id' in preview.players[0]), 'preview player rows have no user id');
+    check(!JSON.stringify(preview).includes(users.lobbyhost), 'preview hides user ids');
+
+    const hostPreview = await rpc('lobbyhost', 'preview_game', [code]);
+    checkEqual(hostPreview.ok, true, 'host preview works');
+    checkEqual(hostPreview.joined, true, 'host preview says already joined');
+
+    checkEqual((await rpc('lobbyguest', 'cancel_game', [lobby.game.id])).error, 'NOT_HOST', 'guest cannot cancel');
+    checkEqual((await rpc('lobbyviewer', 'cancel_game', [lobby.game.id])).error, 'NOT_HOST', 'non-player cannot cancel');
+    checkEqual(
+      (await rpc('lobbyhost', 'cancel_game', ['00000000-0000-0000-0000-000000000000'])).error,
+      'GAME_NOT_FOUND',
+      'unknown game',
+    );
+
+    // Full lobby fixture (join_game auto-starts a full lobby, so build this state directly).
+    const full = await newGame('lobbyhost', 2, 'Host');
+    await query(
+      "insert into public.game_players (game_id, user_id, seat, display_name) values ($1, $2, 2, 'Guest')",
+      [full.game.id, users.lobbyguest],
+    );
+    checkEqual((await rpc('lobbythird', 'preview_game', [full.game.invite_code])).error, 'GAME_FULL', 'full lobby preview');
+
+    // Started game: an outsider gets GAME_STARTED, a player gets a joined preview.
+    const created = await newGame('lobbyhost', 2, 'Host');
+    checkEqual((await rpc('lobbyguest', 'join_game', [created.game.invite_code, 'Guest'])).ok, true, 'second player joins and starts');
+    checkEqual((await rpc('lobbythird', 'preview_game', [created.game.invite_code])).error, 'GAME_STARTED', 'preview started game');
+    const playerPreview = await rpc('lobbyguest', 'preview_game', [created.game.invite_code]);
+    checkEqual(playerPreview.ok, true, 'player preview succeeds');
+    checkEqual(playerPreview.joined, true, 'player preview says joined');
+    checkEqual((await rpc('lobbyhost', 'cancel_game', [created.game.id])).error, 'GAME_STARTED', 'cannot cancel a started game');
+
+    // Expired lobby preview marks it expired.
+    const expiring = await newGame('lobbyhost', 2, 'Host');
+    await query("update public.games set invite_expires_at = now() - interval '1 minute' where id = $1", [
+      expiring.game.id,
+    ]);
+    checkEqual((await rpc('lobbyviewer', 'preview_game', [expiring.game.invite_code])).error, 'INVITE_EXPIRED', 'expired invite preview');
+    const expiredRow = await query('select status from public.games where id = $1', [expiring.game.id]);
+    checkEqual(expiredRow.rows[0].status, 'expired', 'expired lobby marked on preview');
+
+    // Host cancels the lobby; the code stops working.
+    checkEqual(await rpc('lobbyhost', 'cancel_game', [lobby.game.id]), { ok: true }, 'host cancels lobby');
+    const row = await query('select status, finished_reason, finished_at from public.games where id = $1', [
+      lobby.game.id,
+    ]);
+    checkEqual(row.rows[0].status, 'cancelled', 'lobby marked cancelled');
+    checkEqual(row.rows[0].finished_reason, 'cancelled', 'cancel reason saved');
+    check(row.rows[0].finished_at !== null, 'cancel time saved');
+    checkEqual(await rpc('lobbyhost', 'cancel_game', [lobby.game.id]), { ok: true }, 'cancel is idempotent');
+    checkEqual((await rpc('lobbyviewer', 'preview_game', [code])).error, 'INVITE_CANCELLED', 'cancelled preview');
+    checkEqual((await rpc('lobbyguest', 'join_game', [code, null])).error, 'INVITE_CANCELLED', 'cancelled join');
+
+    const privilege = async (role, signature) =>
+      (await query('select has_function_privilege($1, $2, $3) as allowed', [role, signature, 'execute'])).rows[0]
+        .allowed;
+    for (const signature of ['public.preview_game(text)', 'public.cancel_game(uuid)']) {
+      checkEqual(await privilege('authenticated', signature), true, `authenticated can run ${signature}`);
+      checkEqual(await privilege('anon', signature), false, `anon cannot run ${signature}`);
+    }
   });
 
   await test('set_display_name validates and updates only the caller profile', async () => {
@@ -661,6 +758,137 @@ async function runTests() {
     checkEqual(otherIp, { ok: false, error: 'CODE_NOT_FOUND' }, 'a different network address is not blocked');
     const badHeader = await rpc('networker', 'join_game', ['YYYYYY', null], { 'x-forwarded-for': '' });
     checkEqual(badHeader, { ok: false, error: 'CODE_NOT_FOUND' }, 'an empty network header is treated as no address');
+  });
+
+  await test('list_my_games: active and lobby games, turn order and no hidden data', async () => {
+    await createUser('listHost');
+    await createUser('listGuest');
+    await createUser('listOutsider');
+
+    // A two-seat lobby starts at once when the guest joins. Seat 1 (host) plays first.
+    const started = await newGame('listHost', 2, 'Tendai');
+    checkEqual(started.ok, true, 'host creates a two-seat game');
+    const joined = await rpc('listGuest', 'join_game', [started.game.invite_code, 'Rudo']);
+    checkEqual(joined.ok, true, 'guest joins and the game starts');
+    const startedId = started.game.id;
+
+    const hostList = await rpc('listHost', 'list_my_games', []);
+    checkEqual(hostList.ok, true, 'host lists games');
+    const hostGame = hostList.games.find((g) => g.id === startedId);
+    check(hostGame, 'host sees the started game');
+    checkEqual(hostGame.status, 'active', 'started game is listed as active');
+    checkEqual(hostGame.my_seat, 1, 'host seat');
+    checkEqual(hostGame.my_turn, true, 'host moves first');
+    checkEqual(hostGame.players.length, 2, 'both players listed');
+    checkEqual(hostGame.players[0].display_name, 'Tendai', 'first player name');
+    checkEqual(hostGame.players[1].display_name, 'Rudo', 'second player name');
+    checkEqual(hostGame.players[0].score, 0, 'scores listed');
+    checkEqual(hostGame.invite_code, null, 'active game hides the invite code');
+    const hostJson = JSON.stringify(hostList);
+    for (const hidden of ['my_rack', 'bag', 'seed', 'rng_state', 'lexicon_version', 'tileset_version']) {
+      check(!hostJson.includes(hidden), `list_my_games never returns ${hidden}`);
+    }
+    check(!hostJson.includes(users.listGuest), 'list_my_games hides other user ids');
+
+    const guestList = await rpc('listGuest', 'list_my_games', []);
+    const guestGame = guestList.games.find((g) => g.id === startedId);
+    checkEqual(guestGame.my_seat, 2, 'guest seat');
+    checkEqual(guestGame.my_turn, false, 'guest waits on turn 1');
+
+    const outsiderList = await rpc('listOutsider', 'list_my_games', []);
+    checkEqual(outsiderList, { ok: true, games: [] }, 'outsider sees no games');
+
+    // A four-seat lobby stays in the list with its code while it waits for more players.
+    const lobby = await newGame('listHost', 4, 'Tendai');
+    await rpc('listGuest', 'join_game', [lobby.game.invite_code, 'Rudo']);
+    const lobbyList = await rpc('listGuest', 'list_my_games', []);
+    const lobbyRow = lobbyList.games.find((g) => g.id === lobby.game.id);
+    check(lobbyRow, 'lobby is listed');
+    checkEqual(lobbyRow.status, 'lobby', 'lobby status');
+    checkEqual(lobbyRow.invite_code, lobby.game.invite_code, 'lobby shows its invite code');
+    checkEqual(lobbyRow.my_turn, false, 'a lobby is never your turn');
+
+    // Cancelled and finished games leave the list.
+    await rpc('listHost', 'cancel_game', [lobby.game.id]);
+    await query("update public.games set status = 'finished', finished_at = now() where id = $1", [startedId]);
+    const after = await rpc('listHost', 'list_my_games', []);
+    checkEqual(after.games.length, 0, 'cancelled and finished games are not listed');
+
+    const anonAllowed = (
+      await query("select has_function_privilege('anon', 'public.list_my_games()', 'execute') as allowed")
+    ).rows[0].allowed;
+    checkEqual(anonAllowed, false, 'anon cannot call list_my_games');
+  });
+
+  await test('push tokens: register, own-row reads, remove and permissions', async () => {
+    await createUser('pushHost');
+    await createUser('pushGuest');
+    const token = 'ExponentPushToken[test-token-123456]';
+    const token2 = 'ExpoPushToken[test-token-654321]';
+
+    const reg = await rpc('pushHost', 'register_push_token', [token, 'ios']);
+    checkEqual(reg, { ok: true }, 'host registers a token');
+    const regAgain = await rpc('pushHost', 'register_push_token', [token, 'android']);
+    checkEqual(regAgain, { ok: true }, 'same token can be registered again');
+    const rows = await query('select user_id, platform from public.push_tokens where token = $1', [token]);
+    checkEqual(rows.rows.length, 1, 'one row per token');
+    checkEqual(rows.rows[0].platform, 'android', 'platform is updated');
+
+    checkEqual(await rpc('pushHost', 'register_push_token', ['bad', 'ios']), { ok: false, error: 'BAD_TOKEN' }, 'bad token rejected');
+    checkEqual(
+      await rpc('pushHost', 'register_push_token', [token2, 'web']),
+      { ok: false, error: 'BAD_PLATFORM' },
+      'web platform rejected',
+    );
+
+    // Own rows only, and no direct writes from the app.
+    checkEqual((await selectAs('pushHost', 'select token, user_id from public.push_tokens')).length, 1, 'host reads own token');
+    checkEqual((await selectAs('pushGuest', 'select token from public.push_tokens')).length, 0, 'guest cannot read the host token');
+    await expectSqlError(
+      () =>
+        asRole('authenticated', users.pushGuest, async () =>
+          query("insert into public.push_tokens (token, user_id, platform) values ($1, $2, 'ios')", [token2, users.pushGuest]),
+        ),
+      '42501',
+      'app cannot insert push tokens directly',
+    );
+
+    // Another account can claim a device token (for example after a sign-out on the same phone).
+    checkEqual(await rpc('pushGuest', 'register_push_token', [token, 'ios']), { ok: true }, 'guest registers the same device');
+    const claimed = await query('select user_id from public.push_tokens where token = $1', [token]);
+    checkEqual(claimed.rows[0].user_id, users.pushGuest, 'newer registration owns the device token');
+
+    // Remove only own tokens.
+    checkEqual(await rpc('pushHost', 'remove_push_token', [token]), { ok: true }, 'remove returns ok for a token it does not own');
+    checkEqual(
+      (await query('select count(*)::int as n from public.push_tokens where token = $1', [token])).rows[0].n,
+      1,
+      'guest token stays when the host removes it',
+    );
+    checkEqual(await rpc('pushGuest', 'remove_push_token', [token]), { ok: true }, 'guest removes own token');
+    checkEqual(
+      (await query('select count(*)::int as n from public.push_tokens where token = $1', [token])).rows[0].n,
+      0,
+      'token removed',
+    );
+    checkEqual(await rpc('pushGuest', 'remove_push_token', ['bad']), { ok: false, error: 'BAD_TOKEN' }, 'bad token on remove rejected');
+
+    // The service role reads all tokens to send turn notices.
+    await rpc('pushHost', 'register_push_token', [token2, 'ios']);
+    const serviceCount = await asRole('service_role', null, async () => {
+      const res = await query('select count(*)::int as n from public.push_tokens where token = $1', [token2]);
+      return res.rows[0].n;
+    });
+    checkEqual(serviceCount, 1, 'service role can read tokens');
+
+    const anonAllowed = (
+      await query("select has_function_privilege('anon', 'public.register_push_token(text, text)', 'execute') as allowed")
+    ).rows[0].allowed;
+    checkEqual(anonAllowed, false, 'anon cannot call register_push_token');
+    const authAllowed = (
+      await query("select has_function_privilege('authenticated', 'public.register_push_token(text, text)', 'execute') as allowed")
+    ).rows[0].allowed;
+    checkEqual(authAllowed, true, 'authenticated players can call register_push_token');
   });
 }
 

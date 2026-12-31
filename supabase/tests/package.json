@@ -2,9 +2,10 @@
   "name": "shona-word-wars-supabase-tests",
   "private": true,
   "type": "module",
-  "description": "Local database tests for Shona Word Wars online play (Phase 1).",
+  "description": "Local database tests for Shona Word Wars online play (Phase 1 to Phase 5).",
   "scripts": {
-    "test": "node run-online-play-tests.mjs"
+    "test": "node run-online-play-tests.mjs && node run-move-server-tests.mjs && node run-push-notice-tests.mjs",
+    "load-lexicon": "node load-lexicon.mjs"
   },
   "devDependencies": {
     "embedded-postgres": "17.12.0-beta.19",

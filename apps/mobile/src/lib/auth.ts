@@ -103,6 +103,38 @@ export async function verifyEmailCode(input: string, token: string): Promise<Aut
   }
 }
 
+/** Sends a code to add an email to the current guest account. Supabase keeps the same user id and games. */
+export async function addEmailToGuest(input: string): Promise<AuthResult> {
+  const client = getSupabaseClient();
+  if (!client) return { ok: false, error: 'Sign-in is not connected yet.' };
+  const email = normalizeEmail(input);
+  if (!isValidEmail(email)) return { ok: false, error: 'Enter a valid email address.' };
+  try {
+    const { error } = await client.auth.updateUser({ email });
+    if (error) return { ok: false, error: authErrorCopy(error, 'Could not send the code. Try again.') };
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: authErrorCopy(error as Error, 'Could not send the code. Try again.') };
+  }
+}
+
+/** Checks the 6-digit code that confirms the guest's new email. The same account becomes permanent. */
+export async function verifyGuestEmailCode(input: string, token: string): Promise<AuthResult> {
+  const client = getSupabaseClient();
+  if (!client) return { ok: false, error: 'Sign-in is not connected yet.' };
+  const email = normalizeEmail(input);
+  if (!isValidEmail(email)) return { ok: false, error: 'Enter a valid email address.' };
+  const cleanToken = token.replace(/\D/g, '');
+  if (cleanToken.length !== 6) return { ok: false, error: 'Enter the 6-digit code.' };
+  try {
+    const { error } = await client.auth.verifyOtp({ email, token: cleanToken, type: 'email_change' });
+    if (error) return { ok: false, error: authErrorCopy(error, 'Could not check the code. Try again.') };
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: authErrorCopy(error as Error, 'Could not check the code. Try again.') };
+  }
+}
+
 export async function getCurrentSession(): Promise<Session | null> {
   const client = getSupabaseClient();
   if (!client) return null;

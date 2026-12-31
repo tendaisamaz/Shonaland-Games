@@ -44,13 +44,13 @@ export async function loadStats(): Promise<AppStats> {
   return readRaw();
 }
 
-export function recordFinishedGame(state: GameState, options: { mode?: 'pass' | 'bot' } = {}): Promise<void> {
+export function recordFinishedGame(state: GameState, options: { mode?: 'pass' | 'bot' | 'online' } = {}): Promise<void> {
   const next = queue.catch(() => undefined).then(async () => {
     const stats = await readRaw();
     stats.gamesFinished += 1;
     const firstPlayer = state.players[0];
     const isPassAndPlay =
-      options.mode !== 'bot' && !state.players.some((player) => player.isBot);
+      options.mode !== 'bot' && options.mode !== 'online' && !state.players.some((player) => player.isBot);
     if (isPassAndPlay && firstPlayer && state.endgame?.winnerIds.includes(firstPlayer.id)) {
       stats.firstPlayerWins += 1;
     }

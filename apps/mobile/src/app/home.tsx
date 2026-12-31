@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,14 @@ import { clearActiveGame, loadActiveGame, type SavedGame } from '@/engine/game-s
 import { checkResumeCompatibility } from '../../../../packages/engine/src/index.ts';
 import { useAuthSession } from '@/lib/auth';
 import { loadFlags, markFirstRunDone } from '@/lib/flags';
+import { listOnlineGames } from '@/lib/online';
+import {
+  onlineGameScoreLine,
+  onlineGameTitle,
+  splitOnlineGames,
+  type OnlineGameSummary,
+} from '@/lib/online-core';
+import { syncPushToken } from '@/lib/push';
 import { timeAgo } from '@/lib/sound';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { colors, fonts, radii, shadows, spacing, type as typography } from '@/theme/theme';
@@ -112,6 +120,7 @@ export default function HomeScreen() {
   const [tourDismissed, setTourDismissed] = useState(false);
   const [tourSeen, setTourSeen] = useState(true);
   const [savedGame, setSavedGame] = useState<SavedGame | null>(null);
+  const [onlineGames, setOnlineGames] = useState<OnlineGameSummary[]>([]);
   const [resumePromptVisible, setResumePromptVisible] = useState(false);
   const [discardStep, setDiscardStep] = useState(false);
   const resumePromptShown = useRef(false);
@@ -141,11 +150,22 @@ export default function HomeScreen() {
           if (!flags.firstRunDone) void markFirstRunDone();
         })
         .catch(() => undefined);
+      listOnlineGames()
+        .then((result) => {
+          if (!active || !result.ok) return;
+          setOnlineGames(result.data);
+        })
+        .catch(() => undefined);
       return () => {
         active = false;
       };
     }, []),
   );
+
+  // Turn notices need this phone's token, but only for a player with an online account.
+  useEffect(() => {
+    if (session) void syncPushToken();
+  }, [session]);
 
   const compatibility = savedGame ? checkResumeCompatibility(savedGame.state, CURRENT_VERSIONS) : null;
   const canResume = compatibility?.canResume === true;
@@ -154,6 +174,11 @@ export default function HomeScreen() {
   const isNotYourTurn = canResume && Boolean(currentPlayer && currentPlayer.isBot);
   const savedModeLabel = savedGame?.mode === 'bot' ? 'vs Muku' : 'Pass & Play';
   const savedTitle = savedGame?.state.players.map((player) => player.name).join(' vs ') ?? '';
+  const onlineSections = splitOnlineGames(onlineGames);
+  const openOnlineGame = (game: OnlineGameSummary) => {
+    if (game.status === 'lobby') router.push({ pathname: '/lobby', params: { gameId: game.id } });
+    else router.push({ pathname: '/game', params: { gameId: game.id } });
+  };
 
   const closeResumePrompt = () => {
     setResumePromptVisible(false);
@@ -263,6 +288,17 @@ export default function HomeScreen() {
 
         <SectionBand label="Your Turn" />
         <View style={styles.sectionBody}>
+          {onlineSections.yourTurn.map((onlineGame) => (
+            <SplitCard
+              key={onlineGame.id}
+              glyph={onlineGameTitle(onlineGame).slice(0, 1).toUpperCase() || 'G'}
+              tone={colors.zambezi}
+              title={onlineGameTitle(onlineGame)}
+              detail={`${onlineGameScoreLine(onlineGame)} · Turn ${onlineGame.turn_number} · Online`}
+              action={['Your', 'Turn']}
+              onPress={() => openOnlineGame(onlineGame)}
+            />
+          ))}
           {isYourTurn && savedGame ? (
             <SplitCard
               glyph={currentPlayer?.name.slice(0, 1).toUpperCase() ?? 'Y'}
@@ -277,7 +313,8 @@ export default function HomeScreen() {
                   : null
               }
             />
-          ) : savedGame && !canResume ? (
+          ) : null}
+          {savedGame && !canResume ? (
             <SplitCard
               glyph="!"
               tone={colors.terracotta}
@@ -287,7 +324,8 @@ export default function HomeScreen() {
               onPress={() => setResumePromptVisible(true)}
               warning="This saved game uses an older tile set and cannot resume."
             />
-          ) : (
+          ) : null}
+          {onlineSections.yourTurn.length === 0 && !(isYourTurn && savedGame) && !(savedGame && !canResume) ? (
             <SplitCard
               glyph="+"
               tone={colors.zambeziSoft}
@@ -297,11 +335,34 @@ export default function HomeScreen() {
               action={['New', 'Game']}
               onPress={() => router.push('/play')}
             />
-          )}
+          ) : null}
         </View>
 
         <SectionBand label="Not Your Turn" />
         <View style={styles.sectionBody}>
+          {onlineSections.waiting.map((onlineGame) => (
+            <SplitCard
+              key={onlineGame.id}
+              glyph={onlineGameTitle(onlineGame).slice(0, 1).toUpperCase() || 'G'}
+              tone={colors.matobo}
+              title={onlineGameTitle(onlineGame)}
+              detail={`${onlineGameScoreLine(onlineGame)} · Turn ${onlineGame.turn_number} · Online`}
+              action={['Waiting', '']}
+              onPress={() => openOnlineGame(onlineGame)}
+            />
+          ))}
+          {onlineSections.lobbies.map((onlineGame) => (
+            <SplitCard
+              key={onlineGame.id}
+              glyph="+"
+              tone={colors.zambeziSoft}
+              glyphLight
+              title={onlineGameTitle(onlineGame)}
+              detail={`Lobby · ${onlineGame.players.length} of ${onlineGame.seat_count} joined · Code ${onlineGame.invite_code ?? ''}`}
+              action={['Open', 'Lobby']}
+              onPress={() => openOnlineGame(onlineGame)}
+            />
+          ))}
           {isNotYourTurn && savedGame ? (
             <SplitCard
               glyph={currentPlayer?.name.slice(0, 1).toUpperCase() ?? 'M'}
@@ -311,7 +372,8 @@ export default function HomeScreen() {
               action={['Waiting', '']}
               onPress={() => router.push('/game')}
             />
-          ) : (
+          ) : null}
+          {onlineSections.waiting.length === 0 && onlineSections.lobbies.length === 0 && !(isNotYourTurn && savedGame) ? (
             <SplitCard
               glyph="…"
               tone={colors.zambeziSoft}
@@ -319,7 +381,7 @@ export default function HomeScreen() {
               title="No games waiting"
               detail="Turns for Muku or other players show here."
             />
-          )}
+          ) : null}
         </View>
 
         <SectionBand label="Game Invitations" />
@@ -327,13 +389,23 @@ export default function HomeScreen() {
           <SplitCard
             glyph="✉"
             tone={colors.matobo}
-            title="No invitations yet"
-            detail="Invitations appear here when online play arrives."
+            title="Invite friends with a code"
+            detail="Start a Friend Game, then share the code or link from the Lobby."
+            action={['New', 'Game']}
+            onPress={() => router.push('/play')}
           />
         </View>
 
         <SectionBand label="Others" />
         <View style={styles.sectionBody}>
+          <SplitCard
+            glyph="◎"
+            tone={colors.zambezi}
+            title="Active Games"
+            detail="All your online lobbies and games in play."
+            action={['View', '']}
+            onPress={() => router.push('/active-games')}
+          />
           <SplitCard
             glyph="?"
             tone={colors.terracotta}

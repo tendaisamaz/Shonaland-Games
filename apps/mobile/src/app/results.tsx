@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
+import { AddEmailSheet } from '@/components/online/AddEmailSheet';
 import { Avatar, Button, Card, Icon } from '@/components/ui';
+import { useAuthSession } from '@/lib/auth';
 import { loadLastResult, saveActiveGame, type SavedGame } from '@/engine/game-storage';
 import { BOT_DIFFICULTY_LABELS, preloadBotTrie } from '@/engine/bot-runtime';
 import { CURRENT_VERSIONS, TILESET } from '@/engine/lexicon';
@@ -39,6 +41,19 @@ export default function ResultsScreen() {
   const [loading, setLoading] = useState(true);
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [rematching, setRematching] = useState(false);
+  const { session } = useAuthSession();
+  const [emailPromptOpen, setEmailPromptOpen] = useState(false);
+  const [emailAdded, setEmailAdded] = useState(false);
+  const emailPromptShown = useRef(false);
+  const onlineGuestFinished =
+    saved?.mode === 'online' && saved.state.status === 'FINISHED' && session?.user.is_anonymous === true;
+
+  // Ask a guest to add an email only after a finished online game, never before play.
+  useEffect(() => {
+    if (!onlineGuestFinished || emailPromptShown.current) return;
+    emailPromptShown.current = true;
+    setEmailPromptOpen(true);
+  }, [onlineGuestFinished]);
 
   useEffect(() => {
     let active = true;
@@ -115,7 +130,9 @@ export default function ResultsScreen() {
   const modeLabel =
     saved.mode === 'bot'
       ? `vs Muku · ${BOT_DIFFICULTY_LABELS[saved.difficulty ?? 'medium']}`
-      : 'Pass & Play';
+      : saved.mode === 'online'
+        ? 'Online game'
+        : 'Pass & Play';
   const shareText = [
     `Shona Word Wars — ${winnerTitle}`,
     breakdown.map((entry) => `${entry.name} ${entry.finalScore}`).join(' · '),
@@ -231,11 +248,27 @@ export default function ResultsScreen() {
         </Card>
       ) : null}
 
+      {emailAdded ? (
+        <Card style={styles.shareCard}>
+          <Text style={styles.shareNote}>Email added. Your online games are safe.</Text>
+        </Card>
+      ) : null}
+
       <View style={styles.actions}>
         <Button label="Share result" variant="secondary" onPress={() => void handleShare()} />
-        <Button label="Play Again" disabled={rematching} onPress={() => void handleRematch()} />
-        <Button label="Home" variant="secondary" onPress={() => router.replace('/home')} />
+        {saved.mode === 'online' ? null : (
+          <Button label="Play Again" disabled={rematching} onPress={() => void handleRematch()} />
+        )}
+        <Button label="Home" variant={saved.mode === 'online' ? 'primary' : 'secondary'} onPress={() => router.replace('/home')} />
       </View>
+      <AddEmailSheet
+        visible={emailPromptOpen}
+        onClose={() => setEmailPromptOpen(false)}
+        onDone={() => {
+          setEmailPromptOpen(false);
+          setEmailAdded(true);
+        }}
+      />
     </AppScreen>
   );
 }

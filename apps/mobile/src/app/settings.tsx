@@ -98,6 +98,16 @@ export default function SettingsScreen() {
 
       <LexiconUpdateCard />
 
+      {session?.user.is_anonymous ? (
+        <Card>
+          <Text style={styles.sectionLabel}>Guest account</Text>
+          <Text style={styles.guestText}>
+            You play online as a guest. If you delete the app or lose this phone, your online games and progress are
+            gone. Add an email to keep them.
+          </Text>
+        </Card>
+      ) : null}
+
       <Card style={styles.linksCard}>
         <ListRow iconName="help" title="How to Play" detail="One-minute tour" onPress={() => router.push('/how-to-play')} />
         <ListRow
@@ -190,5 +200,11 @@ const styles = StyleSheet.create({
   },
   linksCard: {
     paddingVertical: spacing.xs,
+  },
+  guestText: {
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 13,
+    lineHeight: 19,
   },
 });

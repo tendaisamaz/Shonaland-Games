@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRibbon } from '@/components/ChevronRibbon';
 import { FeltBackground } from '@/components/FeltBackground';
@@ -53,6 +53,7 @@ import {
 } from '../../../../packages/engine/src/index.ts';
 import { cellKey } from '../../../../packages/core/src/board.ts';
 import { computeScore } from '../../../../packages/core/src/score.ts';
+import { validatePlacement } from '../../../../packages/core/src/validate.ts';
 import { extractWords } from '../../../../packages/core/src/words.ts';
 import { addPlayedWords, addVocabularyWord } from '@/lib/vocabulary';
 import { recordFinishedGame } from '@/lib/stats';
@@ -60,6 +61,26 @@ import { useSettings } from '@/lib/settings';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { hapticTap, playSound, type SoundEvent } from '@/lib/sound';
+import {
+  appendMove,
+  isOnlineGameId,
+  newMoveId,
+  onlineErrorCopy,
+  onlineStateFromPayload,
+  placementsFromPending,
+  type OnlineMoveRequest,
+  type OnlinePendingMove,
+} from '@/lib/online-core';
+import {
+  buildOnlineMoveRequest,
+  loadOnlineGame,
+  submitOnlineMoveRequest,
+  type LoadedOnlineGame,
+  type OnlineFailure,
+  type OnlineSubmitData,
+} from '@/lib/online';
+import { loadFlags, markGuestWarningSeen } from '@/lib/flags';
+import { syncPushToken } from '@/lib/push';
 import { colors, fonts, layout, radii, shadows, spacing, type as typography } from '@/theme/theme';
 
 type SheetName =
@@ -267,6 +288,9 @@ export default function GameScreen() {
   const settings = useSettings();
   const reduceMotion = useReduceMotion();
   const online = useOnlineStatus();
+  const params = useLocalSearchParams<{ gameId?: string }>();
+  const onlineGameId = isOnlineGameId(params.gameId) ? params.gameId : null;
+  const isOnlineGame = onlineGameId !== null;
 
   const [game, setGame] = useState<GameState | null>(null);
   const boosts = false;
@@ -292,6 +316,14 @@ export default function GameScreen() {
   const [gloss, setGloss] = useState<GlossInfo | null>(null);
   const [placeAt, setPlaceAt] = useState<{ row: number; col: number }>({ row: 8, col: 8 });
   const [versionWarning, setVersionWarning] = useState<string[]>([]);
+  const [onlineBagCount, setOnlineBagCount] = useState(0);
+  const [myUserId, setMyUserId] = useState<string | null>(null);
+  const [sendingOnline, setSendingOnline] = useState(false);
+  const [pendingOnlineMove, setPendingOnlineMove] = useState<OnlinePendingMove | null>(null);
+  const [onlineLoadError, setOnlineLoadError] = useState<string | null>(null);
+  const [guestWarning, setGuestWarning] = useState(false);
+  const pendingOnlineRef = useRef<OnlinePendingMove | null>(null);
+  const sendingOnlineRef = useRef(false);
   const zoomHRef = useRef<ScrollViewInstance>(null);
   const zoomVRef = useRef<ScrollViewInstance>(null);
   const boardWrapRef = useRef<ComponentRef<typeof View>>(null);
@@ -357,9 +389,52 @@ export default function GameScreen() {
   ).current;
 
   const player = game ? game.players[game.currentPlayerIndex] : null;
+  const me = game && myUserId ? game.players.find((item) => item.id === myUserId) ?? null : null;
+  const rackPlayer = isOnlineGame && me ? me : player;
+  const bagCount = isOnlineGame ? onlineBagCount : (game?.bag.length ?? 0);
 
   useEffect(() => {
     let cancelled = false;
+    if (onlineGameId) {
+      (async () => {
+        const loaded = await loadOnlineGame(onlineGameId);
+        if (cancelled) return;
+        if (!loaded.ok) {
+          setLoading(false);
+          setOnlineLoadError(onlineErrorCopy(loaded.error));
+          return;
+        }
+        const data = loaded.data;
+        setMyUserId(data.myUserId);
+        setOnlineBagCount(data.bagCount);
+        setMode('online');
+        setGame(data.state);
+        setLoading(false);
+        void syncPushToken();
+        if (data.isGuest) {
+          loadFlags()
+            .then((flags) => {
+              if (!cancelled && !flags.guestWarningSeen) setGuestWarning(true);
+            })
+            .catch(() => undefined);
+        }
+        if (data.state.status === 'FINISHED') {
+          void saveLastResult(data.state, false, { mode: 'online' })
+            .catch(() => undefined)
+            .then(() => {
+              if (!cancelled) router.replace('/results');
+            });
+        }
+      })().catch(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setOnlineLoadError('Could not load the game. Check your connection and try again.');
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     (async () => {
       const saved = await loadActiveGame();
       if (cancelled) return;
@@ -506,6 +581,7 @@ export default function GameScreen() {
   }
 
   function needsHandoff(state: GameState): boolean {
+    if (isOnlineGame) return false;
     const next = state.players[state.currentPlayerIndex];
     if (!next || next.isBot) return false;
     const humans = state.players.filter((item) => !item.isBot).length;
@@ -521,14 +597,17 @@ export default function GameScreen() {
           mode,
           difficulty: mode === 'bot' ? difficulty : undefined,
         });
-        await clearActiveGame();
+        // Online games never use the local save file, so keep any local game in progress.
+        if (!isOnlineGame) await clearActiveGame();
       } catch {
         // Results still opens; it shows its empty state if storage failed.
       }
-      try {
-        await recordFinishedGame(state, { mode });
-      } catch {
-        // Stats are optional.
+      if (!isOnlineGame) {
+        try {
+          await recordFinishedGame(state, { mode });
+        } catch {
+          // Stats are optional.
+        }
       }
       router.replace('/results');
     })();
@@ -550,13 +629,127 @@ export default function GameScreen() {
       finishAndShowResults(next, boosts);
       return;
     }
-    void saveActiveGame(next, boosts, {
-      mode,
-      difficulty: mode === 'bot' ? difficulty : undefined,
-    }).catch(() => {
-      setNotice({ message: 'Could not save the game on this device.', kind: 'error' });
-    });
+    if (!isOnlineGame) {
+      void saveActiveGame(next, boosts, {
+        mode,
+        difficulty: mode === 'bot' ? difficulty : undefined,
+      }).catch(() => {
+        setNotice({ message: 'Could not save the game on this device.', kind: 'error' });
+      });
+    }
     if (next.players.some((item) => item.isBot)) preloadBotTrie();
+  }
+
+  function showOnlineError(result: OnlineFailure, placedTiles: boolean): void {
+    sfx('error');
+    if (placedTiles && game) setInvalidCells(failingCells({ error: result.error, word: result.word }));
+    const canSuggest = result.error === 'NOT_IN_LEXICON' && Boolean(result.word);
+    setNotice({
+      message: onlineErrorCopy(result.error, result.word),
+      kind: 'error',
+      actionLabel: canSuggest ? 'Suggest this word' : undefined,
+      onAction: canSuggest
+        ? () => {
+            setNotice(null);
+            router.push({ pathname: '/suggest', params: { word: result.word } });
+          }
+        : undefined,
+    });
+  }
+
+  function applyOnlineSuccess(data: OnlineSubmitData, requestType: OnlineMoveRequest['type']): void {
+    const previous = game;
+    const nextState = onlineStateFromPayload(data.payload, data.myUserId, {
+      moveLog: appendMove(previous?.moveLog ?? [], data.move),
+    });
+    setMyUserId(data.myUserId);
+    setOnlineBagCount(data.bagCount);
+    if (previous) rememberNewRackTiles(previous, nextState);
+    setInvalidCells([]);
+    setSelectedTileId(null);
+    if (data.move && data.move.type === 'PLAY') {
+      void addPlayedWords(data.move.words.map((word) => word.text)).catch(() => undefined);
+    }
+    setGame(nextState);
+    if (nextState.status === 'FINISHED') {
+      sfx('success', true);
+      finishAndShowResults(nextState, false);
+      return;
+    }
+    if (requestType === 'play' && data.move && data.move.type === 'PLAY') {
+      markEnterCells(data.move.placed);
+      setZoomFocus(null);
+      sfx('submit', true);
+      setPostPlay({
+        playerName: 'You',
+        isBot: false,
+        words: data.move.words,
+        score: data.move.score,
+        bingo: data.move.placed.length === 7 || data.move.bingo,
+        finished: false,
+      });
+    } else if (requestType === 'exchange') {
+      sfx('success');
+      const count = data.move && data.move.type === 'EXCHANGE' ? data.move.count : 0;
+      setNotice({ message: `You exchanged ${count} ${count === 1 ? 'tile' : 'tiles'}.`, kind: 'success' });
+    } else {
+      sfx('success');
+      const nextPlayer = nextState.players[nextState.currentPlayerIndex];
+      setNotice({ message: `You passed. ${nextPlayer.name}'s turn.`, kind: 'info' });
+    }
+  }
+
+  function applyLoadedOnline(data: LoadedOnlineGame, allowFinishRedirect = true): void {
+    setMyUserId(data.myUserId);
+    setOnlineBagCount(data.bagCount);
+    setGame(data.state);
+    if (data.state.status === 'FINISHED' && allowFinishRedirect) finishAndShowResults(data.state, false);
+  }
+
+  async function deliverPendingMove(pending: OnlinePendingMove, attempt = 0): Promise<void> {
+    if (!onlineGameId || sendingOnlineRef.current) return;
+    sendingOnlineRef.current = true;
+    setSendingOnline(true);
+    const result = await submitOnlineMoveRequest(onlineGameId, pending);
+    sendingOnlineRef.current = false;
+    setSendingOnline(false);
+    if (result.ok) {
+      pendingOnlineRef.current = null;
+      setPendingOnlineMove(null);
+      applyOnlineSuccess(result.data, pending.request.type);
+      return;
+    }
+    if (result.offline) {
+      // Keep the placed tiles and the same move id. The retry effect sends it when the connection returns.
+      setNotice({ message: onlineErrorCopy('NETWORK'), kind: 'info' });
+      return;
+    }
+    if (result.error === 'TURN_CONFLICT' || result.error === 'NOT_YOUR_TURN') {
+      if (attempt === 0) {
+        setNotice({ message: 'Updating game…', kind: 'info' });
+        const refreshed = await loadOnlineGame(onlineGameId);
+        if (refreshed.ok) applyLoadedOnline(refreshed.data, false);
+        await deliverPendingMove(pending, 1);
+        return;
+      }
+      pendingOnlineRef.current = null;
+      setPendingOnlineMove(null);
+      const refreshed = await loadOnlineGame(onlineGameId);
+      if (refreshed.ok) applyLoadedOnline(refreshed.data);
+      setNotice({ message: 'The game updated. Check the board and try again.', kind: 'info' });
+      return;
+    }
+    pendingOnlineRef.current = null;
+    setPendingOnlineMove(null);
+    showOnlineError(result, pending.request.type === 'play');
+  }
+
+  async function sendOnlineMove(request: OnlineMoveRequest): Promise<void> {
+    if (!game || !onlineGameId || sendingOnlineRef.current || pendingOnlineRef.current) return;
+    const pending: OnlinePendingMove = { moveId: newMoveId(), expectedTurn: game.turnNumber, request };
+    pendingOnlineRef.current = pending;
+    setPendingOnlineMove(pending);
+    await deliverPendingMove(pending);
   }
 
   function closeSheet(): void {
@@ -709,6 +902,22 @@ export default function GameScreen() {
 
   function guardHumanTurn(): boolean {
     if (!game) return false;
+    if (isOnlineGame) {
+      if (game.status === 'FINISHED') {
+        setNotice({ message: 'This game has ended.', kind: 'info' });
+        return false;
+      }
+      const current = game.players[game.currentPlayerIndex];
+      if (!myUserId || !current || current.id !== myUserId) {
+        setNotice({ message: 'Wait for the other player to move.', kind: 'info' });
+        return false;
+      }
+      if (sendingOnline || pendingOnlineMove) {
+        setNotice({ message: sendingOnline ? 'Sending your move…' : onlineErrorCopy('NETWORK'), kind: 'info' });
+        return false;
+      }
+      return true;
+    }
     if (game.players[game.currentPlayerIndex]?.isBot) {
       setNotice({ message: 'Wait for the bot to play.', kind: 'info' });
       return false;
@@ -902,6 +1111,28 @@ export default function GameScreen() {
       setSheet('exchangeMenu');
       return;
     }
+    if (isOnlineGame) {
+      const validation = validatePlacement(game.pending, game.board, ctx.lexicon);
+      if (!validation.valid) {
+        setInvalidCells(failingCells({ error: validation.reason, word: validation.word }));
+        sfx('error');
+        const canSuggest = validation.reason === 'NOT_IN_LEXICON' && Boolean(validation.word);
+        setNotice({
+          message: rejectionCopy(validation.reason, validation.word),
+          kind: 'error',
+          actionLabel: canSuggest ? 'Suggest this word' : undefined,
+          onAction: canSuggest
+            ? () => {
+                setNotice(null);
+                router.push({ pathname: '/suggest', params: { word: validation.word } });
+              }
+            : undefined,
+        });
+        return;
+      }
+      void sendOnlineMove(buildOnlineMoveRequest('play', { placements: placementsFromPending(game.pending) }));
+      return;
+    }
     const tileCount = game.pending.length;
     const result = applyAction(game, { type: 'SUBMIT' }, ctx);
     if (result.ok) {
@@ -958,6 +1189,14 @@ export default function GameScreen() {
   function confirmExchange(): void {
     if (!game || !player || exchangeSelected.length === 0) return;
     if (!guardHumanTurn()) return;
+    if (isOnlineGame) {
+      const tileIds = [...exchangeSelected];
+      closeSheet();
+      setSelectedTileId(null);
+      setInvalidCells([]);
+      void sendOnlineMove(buildOnlineMoveRequest('exchange', { tileIds }));
+      return;
+    }
     const count = exchangeSelected.length;
     const result = applyAction(game, { type: 'EXCHANGE', tileIds: exchangeSelected }, ctx);
     if (!result.ok) {
@@ -979,6 +1218,13 @@ export default function GameScreen() {
   function confirmPass(): void {
     if (!game || !player) return;
     if (!guardHumanTurn()) return;
+    if (isOnlineGame) {
+      closeSheet();
+      setSelectedTileId(null);
+      setInvalidCells([]);
+      void sendOnlineMove(buildOnlineMoveRequest('pass'));
+      return;
+    }
     const nextPlayer = game.players[(game.currentPlayerIndex + 1) % game.players.length];
     const result = applyAction(game, { type: 'PASS' }, ctx);
     if (!result.ok) {
@@ -1019,10 +1265,12 @@ export default function GameScreen() {
 
   async function confirmAbandon(): Promise<void> {
     closeSheet();
-    try {
-      await clearActiveGame();
-    } catch {
-      // Return Home even if storage could not be cleared.
+    if (!isOnlineGame) {
+      try {
+        await clearActiveGame();
+      } catch {
+        // Return Home even if storage could not be cleared.
+      }
     }
     router.replace('/home');
   }
@@ -1195,6 +1443,47 @@ export default function GameScreen() {
     return () => clearTimeout(timer);
   }, [handoff, settings.quickPass]);
 
+  // Offline retry: send the kept move again with the same move id when the connection returns.
+  useEffect(() => {
+    if (!isOnlineGame || !online || !pendingOnlineMove || sendingOnline) return;
+    if (pendingOnlineRef.current !== pendingOnlineMove) return;
+    void deliverPendingMove(pendingOnlineMove);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, pendingOnlineMove, sendingOnline, isOnlineGame]);
+
+  // Live updates: while it is the other player's turn, fetch a fresh game state every few seconds.
+  useEffect(() => {
+    if (!isOnlineGame || !onlineGameId || !game || !myUserId) return;
+    if (game.status !== 'IN_PROGRESS' || !online) return;
+    if (sendingOnline || pendingOnlineMove) return;
+    const current = game.players[game.currentPlayerIndex];
+    if (current && current.id === myUserId) return;
+    let cancelled = false;
+    const refresh = async () => {
+      if (cancelled || sendingOnlineRef.current || pendingOnlineRef.current) return;
+      const loaded = await loadOnlineGame(onlineGameId);
+      if (cancelled || !loaded.ok) return;
+      const next = loaded.data.state;
+      const changed =
+        next.turnNumber !== game.turnNumber ||
+        next.board.length !== game.board.length ||
+        next.status !== game.status;
+      if (!changed) return;
+      applyLoadedOnline(loaded.data);
+      const nextCurrent = next.players[next.currentPlayerIndex];
+      if (next.status === 'IN_PROGRESS' && nextCurrent && nextCurrent.id === myUserId) {
+        setNotice({ message: 'Your turn.', kind: 'info' });
+        sfx('pickup');
+      }
+    };
+    const timer = setInterval(() => void refresh(), 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnlineGame, onlineGameId, online, game, myUserId, sendingOnline, pendingOnlineMove]);
+
   function measureDragBox(): void {
     const ref = zoomed ? zoomBoardWrapRef : boardWrapRef;
     const scroll = { ...zoomScrollRef.current };
@@ -1329,25 +1618,44 @@ export default function GameScreen() {
       <View style={styles.root}>
         <FeltBackground />
         <View style={styles.loadingWrap}>
-          <Text style={styles.loadingText}>{loading ? 'Loading game…' : 'No game in progress.'}</Text>
+          <Text style={styles.loadingText}>{loading ? 'Loading game…' : onlineLoadError ?? 'No game in progress.'}</Text>
+          {!loading && onlineLoadError ? (
+            <Button
+              label="Back to Home"
+              variant="secondary"
+              size="md"
+              onPress={() => router.replace('/home')}
+              style={styles.loadErrorButton}
+            />
+          ) : null}
         </View>
       </View>
     );
   }
 
-  const selectedTile = player.rack.find((tile) => tile.id === selectedTileId) ?? null;
+  const rackTiles = rackPlayer?.rack ?? [];
+  const selectedTile = rackTiles.find((tile) => tile.id === selectedTileId) ?? null;
   const pendingCount = game.pending.length;
   const nextPlayer = game.players[(game.currentPlayerIndex + 1) % game.players.length];
-  const isHumanTurn = !player.isBot && game.status === 'IN_PROGRESS';
+  const isMyOnlineTurn = isOnlineGame && Boolean(myUserId && player.id === myUserId);
+  const isHumanTurn =
+    game.status === 'IN_PROGRESS' &&
+    (isOnlineGame ? isMyOnlineTurn : !player.isBot) &&
+    !sendingOnline &&
+    !pendingOnlineMove;
   const submitLabel =
     pendingCount === 0
       ? 'Pass ▾'
       : settings.scorePreview && previewPoints !== null
         ? `Submit · ${previewPoints}`
         : 'Submit';
-  const rackHint = player.isBot
-    ? `${player.name} is thinking…`
-    : selectedTile && selectedTile.isBlank
+  const rackHint = isOnlineGame && pendingOnlineMove
+    ? 'Your move is kept. It will be sent when you are back online.'
+    : isOnlineGame && !isMyOnlineTurn
+      ? `Waiting for ${player.name} to move…`
+      : player.isBot
+        ? `${player.name} is thinking…`
+        : selectedTile && selectedTile.isBlank
       ? 'Tap a square, then choose the blank unit.'
       : selectedTile
         ? 'Tap a square on the board to place it, or drag the tile.'
@@ -1381,8 +1689,8 @@ export default function GameScreen() {
   const renderRack = () => (
     <View style={styles.rackTray}>
       {Array.from({ length: RACK_SLOTS }, (_, index) => {
-        const tile = player.rack[index];
-        if (!tile || player.isBot) {
+        const tile = rackTiles[index];
+        if (!tile || rackPlayer?.isBot) {
           return (
             <View key={`empty-${index}`} style={styles.rackSlot}>
               <View
@@ -1441,7 +1749,13 @@ export default function GameScreen() {
           </Pressable>
           <View style={styles.turnPill}>
             <Text style={styles.turnText} numberOfLines={1}>
-              {player.isBot ? `${player.name} is thinking…` : turnLabel(player.name)}
+              {player.isBot
+                ? `${player.name} is thinking…`
+                : isOnlineGame
+                  ? isMyOnlineTurn
+                    ? 'Your turn'
+                    : `${player.name}'s turn`
+                  : turnLabel(player.name)}
             </Text>
           </View>
           <Pressable
@@ -1460,7 +1774,13 @@ export default function GameScreen() {
             {game.players.map((item, index) => (
               <ScoreChip
                 key={item.id}
-                name={item.isBot ? `${item.name} (Bot)` : item.name}
+                name={
+                  item.isBot
+                    ? `${item.name} (Bot)`
+                    : isOnlineGame && item.id === myUserId
+                      ? `${item.name} (You)`
+                      : item.name
+                }
                 score={item.score}
                 active={index === game.currentPlayerIndex}
                 onPress={() => setSheet('tiles')}
@@ -1486,7 +1806,7 @@ export default function GameScreen() {
                   ]}
                 >
                   <Text numberOfLines={1} style={[styles.compactName, active && styles.compactNameActive]}>
-                    {item.name}
+                    {isOnlineGame && item.id === myUserId ? `${item.name} (You)` : item.name}
                   </Text>
                   <Text style={[styles.compactScore, active && styles.compactScoreActive]}>{item.score}</Text>
                 </Pressable>
@@ -1563,20 +1883,20 @@ export default function GameScreen() {
           />
         </View>
         <BarIcon glyph="⤨" label="Shuffle rack" onPress={handleShuffle} />
-        <BarIcon glyph="" count={game.bag.length} label="Tiles remaining" onPress={() => setSheet('tiles')} />
+        <BarIcon glyph="" count={bagCount} label="Tiles remaining" onPress={() => setSheet('tiles')} />
       </View>
 
       {sheet === 'pause' ? (
         <Sheet
           onClose={closeSheet}
           title="Paused"
-          subtitle={`${mode === 'bot' ? 'vs Muku' : 'Pass & Play'} · Turn ${game.turnNumber} · ${game.players.length} players`}
+          subtitle={`${mode === 'bot' ? 'vs Muku' : mode === 'online' ? 'Online game' : 'Pass & Play'} · Turn ${game.turnNumber} · ${game.players.length} players`}
         >
           <OptionButton icon="▶" label="Resume" detail={turnLabel(player.name)} onPress={closeSheet} />
           <OptionButton
             icon="◎"
             label="Tiles Remaining"
-            detail={`${game.bag.length} tiles in the bag`}
+            detail={`${bagCount} tiles in the bag`}
             onPress={() => setSheet('tiles')}
           />
           <OptionButton
@@ -1595,7 +1915,7 @@ export default function GameScreen() {
           <OptionButton
             icon="⇄"
             label="Exchange tiles"
-            detail={pendingCount > 0 ? 'Recall placed tiles first' : `${game.bag.length} tiles in the bag`}
+            detail={pendingCount > 0 ? 'Recall placed tiles first' : `${bagCount} tiles in the bag`}
             disabled={pendingCount > 0 || player.isBot}
             onPress={openExchange}
           />
@@ -1624,8 +1944,8 @@ export default function GameScreen() {
           />
           <OptionButton
             icon="✕"
-            label="Abandon game"
-            detail="Discard this game and return Home"
+            label={isOnlineGame ? 'Leave game' : 'Abandon game'}
+            detail={isOnlineGame ? 'The game stays on the server' : 'Discard this game and return Home'}
             destructive
             onPress={() => setSheet('abandonConfirm')}
             style={styles.lastOption}
@@ -1637,13 +1957,13 @@ export default function GameScreen() {
         <Sheet
           onClose={closeSheet}
           title="Exchange or Pass"
-          subtitle={`Bag: ${game.bag.length} tiles · ${player.name}`}
+          subtitle={`Bag: ${bagCount} tiles · ${player.name}`}
           footer={<Button label="Cancel" variant="ghost" onPress={closeSheet} />}
         >
           <OptionButton
             icon="⇄"
             label="Exchange tiles"
-            detail={`Swap tiles with the ${game.bag.length} tiles in the bag`}
+            detail={`Swap tiles with the ${bagCount} tiles in the bag`}
             onPress={openExchange}
           />
           <OptionButton
@@ -1661,7 +1981,7 @@ export default function GameScreen() {
         <Sheet
           onClose={closeSheet}
           title="Exchange tiles"
-          subtitle={`Bag: ${game.bag.length} tiles · Choose tiles to swap`}
+          subtitle={`Bag: ${bagCount} tiles · Choose tiles to swap`}
           footer={
             <View style={styles.sheetFooter}>
               <Button
@@ -1670,7 +1990,7 @@ export default function GameScreen() {
                     ? 'Exchange tiles'
                     : `Exchange ${exchangeSelected.length} ${exchangeSelected.length === 1 ? 'tile' : 'tiles'}`
                 }
-                disabled={exchangeSelected.length === 0 || exchangeSelected.length > game.bag.length}
+                disabled={exchangeSelected.length === 0 || exchangeSelected.length > bagCount}
                 onPress={confirmExchange}
               />
               <Button label="Cancel" variant="ghost" onPress={closeSheet} />
@@ -1678,7 +1998,7 @@ export default function GameScreen() {
           }
         >
           <View style={styles.exchangeGrid}>
-            {player.rack.map((tile) => {
+            {rackTiles.map((tile) => {
               const isSelected = exchangeSelected.includes(tile.id);
               const points = tile.isBlank ? 0 : tile.token ? TILESET.points[tile.token] : 0;
               return (
@@ -1704,7 +2024,7 @@ export default function GameScreen() {
               );
             })}
           </View>
-          {exchangeSelected.length > game.bag.length ? (
+          {exchangeSelected.length > bagCount ? (
             <Text style={[typography.caption, styles.sheetNote]}>The bag does not have that many tiles.</Text>
           ) : null}
           <Text style={[typography.caption, styles.sheetNote]}>
@@ -1736,10 +2056,14 @@ export default function GameScreen() {
         <Sheet
           onClose={closeSheet}
           title="Tiles Remaining"
-          subtitle={`Bag: ${game.bag.length} tiles · Units you cannot see yet`}
+          subtitle={isOnlineGame ? `Bag: ${bagCount} tiles` : `Bag: ${bagCount} tiles · Units you cannot see yet`}
           footer={<Button label="Close" variant="secondary" onPress={closeSheet} />}
         >
-          {unseenUnits.length === 0 && bagCounts.blanks === 0 ? (
+          {isOnlineGame ? (
+            <Text style={[typography.body, styles.sheetText]}>
+              The bag has {bagCount} tiles. In online play you see the count only.
+            </Text>
+          ) : unseenUnits.length === 0 && bagCounts.blanks === 0 ? (
             <Text style={[typography.body, styles.sheetText]}>The bag is empty.</Text>
           ) : (
             <View style={styles.tilesGrid}>
@@ -1757,17 +2081,19 @@ export default function GameScreen() {
               ) : null}
             </View>
           )}
-          <Text style={[typography.caption, styles.sheetNote]}>
-            Counts exclude tiles on the board and tiles in {player.name}&apos;s rack.
-          </Text>
+          {!isOnlineGame ? (
+            <Text style={[typography.caption, styles.sheetNote]}>
+              Counts exclude tiles on the board and tiles in {rackPlayer?.name ?? player.name}&apos;s rack.
+            </Text>
+          ) : null}
         </Sheet>
       ) : null}
 
       {sheet === 'abandonConfirm' ? (
         <Sheet
           onClose={closeSheet}
-          title="Abandon game"
-          subtitle="This cannot be undone"
+          title={isOnlineGame ? 'Leave game' : 'Abandon game'}
+          subtitle={isOnlineGame ? 'The game stays on the server' : 'This cannot be undone'}
           footer={
             <View style={styles.sheetFooter}>
               <Button label="Abandon game" variant="danger" onPress={() => void confirmAbandon()} />
@@ -1776,7 +2102,9 @@ export default function GameScreen() {
           }
         >
           <Text style={[typography.body, styles.sheetText]}>
-            Discard this game? Scores, moves and the saved game will be lost.
+            {isOnlineGame
+              ? 'Leave this game? It stays on the server. You can open it again later.'
+              : 'Discard this game? Scores, moves and the saved game will be lost.'}
           </Text>
         </Sheet>
       ) : null}
@@ -1915,6 +2243,34 @@ export default function GameScreen() {
           </View>
           <CoordStepper label="Row" value={placeAt.row} onChange={(row) => setPlaceAt((prev) => ({ ...prev, row }))} />
           <CoordStepper label="Column" value={placeAt.col} onChange={(col) => setPlaceAt((prev) => ({ ...prev, col }))} />
+        </Sheet>
+      ) : null}
+
+      {guestWarning ? (
+        <Sheet
+          onClose={() => {
+            setGuestWarning(false);
+            void markGuestWarningSeen().catch(() => undefined);
+          }}
+          title="Playing as a guest"
+          subtitle="Keep your online games"
+          footer={
+            <Button
+              label="Got it"
+              onPress={() => {
+                setGuestWarning(false);
+                void markGuestWarningSeen().catch(() => undefined);
+              }}
+            />
+          }
+        >
+          <Text style={[typography.body, styles.sheetText]}>
+            You play online as a guest. If you delete the app or lose this phone, your online games and progress are
+            gone.
+          </Text>
+          <Text style={[typography.caption, styles.sheetNote]}>
+            Add an email later to keep your games. Local Pass &amp; Play and Practice with Muku never need an account.
+          </Text>
         </Sheet>
       ) : null}
 
@@ -2092,6 +2448,10 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 22,
+  },
+  loadErrorButton: {
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.xl,
   },
   matchHeader: {
     backgroundColor: colors.zambezi,

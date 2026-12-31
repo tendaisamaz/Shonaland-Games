@@ -6,9 +6,10 @@ interface AppFlags {
   firstRunDone: boolean;
   tourSeen: boolean;
   welcomeDone: boolean;
+  guestWarningSeen: boolean;
 }
 
-const DEFAULT_FLAGS: AppFlags = { firstRunDone: false, tourSeen: false, welcomeDone: false };
+const DEFAULT_FLAGS: AppFlags = { firstRunDone: false, tourSeen: false, welcomeDone: false, guestWarningSeen: false };
 
 let cached: AppFlags = { ...DEFAULT_FLAGS };
 let loaded = false;
@@ -23,6 +24,7 @@ async function readFlags(): Promise<AppFlags> {
         firstRunDone: parsed.firstRunDone === true,
         tourSeen: parsed.tourSeen === true,
         welcomeDone: parsed.welcomeDone === true,
+        guestWarningSeen: parsed.guestWarningSeen === true,
       };
     }
   } catch {
@@ -57,4 +59,8 @@ export async function markTourSeen(): Promise<void> {
 
 export async function markWelcomeDone(): Promise<void> {
   await writeFlags({ welcomeDone: true });
+}
+
+export async function markGuestWarningSeen(): Promise<void> {
+  await writeFlags({ guestWarningSeen: true });
 }
