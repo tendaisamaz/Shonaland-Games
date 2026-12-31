@@ -20,8 +20,8 @@ This plan adds online friend games to Shona Word Wars, starting from the existin
 | Table | Holds | Who can read it |
 |---|---|---|
 | `profiles` | User id, display name, created date, guest flag | Signed-in player reads own row; other players see display names through game functions only |
-| `games` | Status (lobby, active, finished, cancelled, expired), seat count, host, turn number, current seat, invite code, invite expiry, word-list and tile-set versions, board, scores, last move time, finished reason | Players in that game (through a read view or function) |
-| `game_players` | Game id, user id, seat, display name, forfeited flag | Players in that game |
+| `games` | Status (lobby, active, finished, cancelled, expired), seat count, host, turn number, current seat, invite code, invite expiry, word-list and tile-set versions, board, last move time, finished reason | Players in that game (through a read view or function) |
+| `game_players` | Game id, user id, seat, display name, score, forfeited flag | Players in that game |
 | `racks` | Game id, user id, current tiles | Only that player (row-level security, "RLS", hides each row from other users). Server functions can read all rows |
 | `bags` | Game id, tile bag, random seed | No app access. Server only |
 | `moves` | Game id, move id (unique), turn number, player, move type, placed tiles, words formed, score, time | Players in that game. Append-only. **Never stores exchanged tile letters** |
@@ -102,6 +102,20 @@ Join errors: code not found, game full, invite expired, game already started, to
 | 6. Release hardening | Account deletion button and server function; forfeit, expiry and cleanup jobs; rate limits and CAPTCHA audit; full server tests; two-phone game; docs and screenshots update; then apply migrations to the hosted project after your OK | Store-release checklist passes on a phone |
 
 Phases 1 and 2 must both finish before phase 3. Phase 4 needs phase 3. Phase 5 needs phase 4.
+
+### Phase 1 status (2026-12-31)
+
+Phase 1 is built and tested on local Postgres only. Nothing is applied to the hosted project.
+
+- Migration: `supabase/migrations/20261231070000_create_online_play.sql`.
+- Tables: `profiles`, `games`, `game_players`, `racks`, `bags`, `moves`, `lexicon_words`, `join_attempts`. Scores live on `game_players` (one row per seat), not as a separate scores copy on `games`.
+- Careful: the app never writes these tables directly. All access goes through the RPC functions. Internal helpers are not callable by `anon` or `authenticated`.
+- RPCs: `create_game`, `join_game`, `start_game`, `set_display_name`. They return `{"ok": true, ...}` or `{"ok": false, "error": "CODE"}`.
+- Invite-code limits: 10 failed tries per account and 30 per network address in 15 minutes, checked before any code lookup. Only failed tries are saved, so they persist when a call returns an error.
+- Auth trigger: creates a `profiles` row for each new user (guest flag set for anonymous users) and clears the guest flag when a guest adds an email.
+- Automatic start: when the last seat fills, `join_game` starts the game. `start_game_locked` writes the bag and rack rows with empty tiles and a random seed; phase 2 replaces that with the real dealt bag and racks from the tile set.
+- Tests: `cd supabase/tests && npm test` runs 205 checks on a throwaway embedded Postgres 17 and passes. See `supabase/tests/README.md`. The VM has no Docker or Supabase CLI, so the test uses `supabase/tests/local-shim.sql` for the Supabase roles and a minimal `auth` schema.
+- Open: the full local Supabase stack (`supabase start`) and the hosted project were not used. Phase 2 (move server), push tokens and cleanup jobs are not built yet.
 
 ## 7. Before store release
 

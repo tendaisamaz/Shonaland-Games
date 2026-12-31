@@ -14,6 +14,7 @@ This report records what was checked in the cloud VM and what stays blocked. It 
 | Engine tests (incl. 8 bot tests) | `cd tools/lexicon-pipeline && make test` | 47 passed, 0 failed |
 | Lexicon pipeline tests | `cd tools/lexicon-pipeline && make test` | 26 passed, 0 failed |
 | Bot-vs-bot simulation | `node tools/bot-sim/simulate.ts 100 hard` | 100/100 games finished; 3,708 turns; 8.06% scoreless turns; 0 illegal moves; see `docs/BOT_SIMULATION.md` |
+| Online play Phase 1 database tests | `cd supabase/tests && npm test` | 205 checks pass, exit 0, on a throwaway local Postgres 17 (embedded; not the hosted project). Covers tables, access rules, `create_game`, `join_game`, `start_game`, `set_display_name`, move log limits and invite-code rate limits. See `docs/ONLINE_PLAY_PLAN.md` |
 
 ### Spec §20 coverage from automated tests
 
@@ -22,7 +23,7 @@ This report records what was checked in the cloud VM and what stays blocked. It 
 - **Validation:** reason-code tests, single-tile extension, bridging, off-centre, disconnected, multi-word and multi-token word cases pass.
 - **Scoring:** single word, premium combinations, shared-tile premium, bingo +50, blank on TL, existing tile premium non-retrigger and tileset-derived `chikoro` tests pass.
 - **Integration:** seeded bot-vs-bot simulation terminates; save/resume tests in the engine pass. Bot test checks every generated move through `validatePlacement`. Bot action test now checks Easy's 20% pass roll returns `PASS`.
-- **Online:** online play and cloud save are not built. Supabase email-code sign-in and session storage are in place. The app is connected to the hosted Supabase project (`ykzkjvlipalrccrhbvks`). Sign-in is labelled "Sign in or sign up" and uses a 6-digit email code. The live email send and verify path was not tested from this VM; the UI flow was checked in the web preview up to the code step, and earlier against a temporary mock endpoint.
+- **Online:** online play and cloud save are not built in the app yet. Phase 1 database tables, access rules, create/join/start functions and invite-code rate limits exist in `supabase/migrations/20261231070000_create_online_play.sql` and pass local tests. The move server (phase 2) is not built. Supabase email-code sign-in and session storage are in place. The app is connected to the hosted Supabase project (`ykzkjvlipalrccrhbvks`). Sign-in is labelled "Sign in or sign up" and uses a 6-digit email code. The live email send and verify path was not tested from this VM; the UI flow was checked in the web preview up to the code step, and earlier against a temporary mock endpoint.
 
 ## UI redesign check — "Zambezi & Msasa" (2026-12-31)
 
