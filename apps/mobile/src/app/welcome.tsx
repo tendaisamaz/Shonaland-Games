@@ -52,7 +52,7 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.actions}>
-        <Button label="Sign In" icon="☁" variant="amber" size="lg" onPress={() => router.push('/sign-in')} />
+        <Button label="Sign in or sign up" icon="☁" variant="amber" size="lg" onPress={() => router.push('/sign-in')} />
         <Button label="Play as Guest" variant="secondary" size="lg" onPress={() => void playAsGuest()} />
         <Text style={styles.note}>Guest play needs no account. Your games stay on this device.</Text>
       </View>

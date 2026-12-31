@@ -110,7 +110,7 @@ export default function SignInScreen() {
 
   if (loading) {
     return (
-      <AppScreen title="Sign In" subtitle="Your account">
+      <AppScreen title="Sign in or sign up" subtitle="Your account">
         <Card>
           <Text style={[typography.heading, styles.title]}>Checking your account…</Text>
           <Text style={typography.bodySoft}>This takes a moment.</Text>
@@ -124,7 +124,7 @@ export default function SignInScreen() {
 
   if (!configured) {
     return (
-      <AppScreen title="Sign In" subtitle="Your account">
+      <AppScreen title="Sign in or sign up" subtitle="Your account">
         <Card>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>Setup needed</Text>
@@ -148,7 +148,7 @@ export default function SignInScreen() {
   if (session) {
     const signedInEmail = session.user.email ?? 'your account';
     return (
-      <AppScreen title="Sign In" subtitle="Your account">
+      <AppScreen title="Sign in or sign up" subtitle="Your account">
         <Card>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>Signed in</Text>
@@ -174,13 +174,13 @@ export default function SignInScreen() {
   }
 
   return (
-    <AppScreen title="Sign In" subtitle="Your account">
+    <AppScreen title="Sign in or sign up" subtitle="Your account">
       <Card>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>Email code</Text>
         </View>
         <Text style={[typography.heading, styles.title]}>
-          {step === 'email' ? 'Sign in with email' : 'Enter your code'}
+          {step === 'email' ? 'Sign in or sign up with email' : 'Enter your code'}
         </Text>
 
         {step === 'email' ? (

@@ -83,7 +83,7 @@ export default function SettingsScreen() {
         <ListRow
           icon="☁"
           title="Your account"
-          detail={session ? `Signed in as ${session.user.email ?? 'your account'}` : 'Sign in with email, or play as guest'}
+          detail={session ? `Signed in as ${session.user.email ?? 'your account'}` : 'Sign in or sign up with email, or play as guest'}
           onPress={() => router.push('/sign-in')}
         />
         <ListRow

@@ -4,7 +4,7 @@ name: Supabase keepalive
 # Real database reads count as activity and keep a Free project from pausing.
 #
 # Setup:
-#   1. Run supabase/keepalive.sql once in the Supabase SQL Editor.
+#   1. Apply the migrations in supabase/migrations/ (they include the keepalive table).
 #   2. Add repository secrets SUPABASE_URL and SUPABASE_ANON_KEY
 #      (GitHub: Settings -> Secrets and variables -> Actions -> New repository secret).
 #      Use the project URL and the public anon key. Never use the service role key.
@@ -38,6 +38,6 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_ANON_KEY")
           echo "HTTP $status"
           if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
-            echo "::error::Keepalive read failed with HTTP $status. Check the secrets and supabase/keepalive.sql."
+            echo "::error::Keepalive read failed with HTTP $status. Check the secrets and the keepalive migration."
             exit 1
           fi
