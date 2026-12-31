@@ -12,7 +12,7 @@ import {
   updateVocabularyEntry,
   type VocabularyEntry,
 } from '@/lib/vocabulary';
-import { colors, radii, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, spacing, type as typography } from '@/theme/theme';
 
 function safeWord(raw: string | undefined): string {
   if (!raw) return '';
@@ -110,7 +110,7 @@ export default function WordDetailScreen() {
 
   return (
     <AppScreen title="Word detail" subtitle="From your vocabulary">
-      <Card style={styles.wordCard}>
+      <Card style={styles.wordCard} elevated={false}>
         <Text style={styles.word} accessibilityRole="header">
           {word}
         </Text>
@@ -121,49 +121,49 @@ export default function WordDetailScreen() {
                 key={`${unit}-${index}`}
                 unit={unit}
                 points={TILESET.points[unit] ?? 0}
-                size={40}
+                size={46}
                 accessibilityLabel={`${unit} tile, ${TILESET.points[unit] ?? 0} points`}
               />
             ))}
           </View>
         ) : null}
 
-        <Text style={[typography.label, styles.label]}>English meaning</Text>
-        {definition ? (
-          <Text style={typography.bodySoft}>{definition}</Text>
-        ) : (
-          <Text style={[typography.bodySoft, styles.missing]}>
-            No English meaning in this draft word list yet.
-          </Text>
-        )}
+        <View style={styles.field}>
+          <Text style={styles.label}>English meaning</Text>
+          {definition ? (
+            <Text style={styles.value}>{definition}</Text>
+          ) : (
+            <Text style={[styles.value, styles.missing]}>No English meaning in this draft word list yet.</Text>
+          )}
+        </View>
 
         {partOfSpeech ? (
-          <>
-            <Text style={[typography.label, styles.label]}>Part of speech</Text>
-            <Text style={typography.bodySoft}>{partOfSpeech}</Text>
-          </>
+          <View style={styles.field}>
+            <Text style={styles.label}>Part of speech</Text>
+            <Text style={styles.value}>{partOfSpeech}</Text>
+          </View>
         ) : null}
 
         {exampleSentence ? (
-          <>
-            <Text style={[typography.label, styles.label]}>Example</Text>
-            <Text style={typography.bodySoft}>{exampleSentence}</Text>
-          </>
+          <View style={styles.field}>
+            <Text style={styles.label}>Example</Text>
+            <Text style={styles.value}>{exampleSentence}</Text>
+          </View>
         ) : null}
 
         {audioRef ? (
-          <>
-            <Text style={[typography.label, styles.label]}>Audio</Text>
+          <View style={styles.field}>
+            <Text style={styles.label}>Audio</Text>
             <Text style={typography.small}>
               Audio reference: {audioRef}. Audio clips are not bundled in this build yet.
             </Text>
-          </>
+          </View>
         ) : null}
       </Card>
 
       {loaded && entry ? (
-        <Card>
-          <Text style={[typography.label, styles.label]}>Your progress</Text>
+        <Card style={styles.softCard} elevated={false}>
+          <Text style={styles.sectionHeading}>Your progress</Text>
           <View style={styles.toggleRow}>
             <View style={styles.toggleText}>
               <Text style={styles.toggleTitle}>Mastered</Text>
@@ -173,7 +173,7 @@ export default function WordDetailScreen() {
               value={entry.mastered}
               onValueChange={(value) => void toggle('mastered', value)}
               disabled={saving}
-              trackColor={{ false: '#A9C4B8', true: colors.accent }}
+              trackColor={{ false: '#BFAE94', true: colors.zambezi }}
               thumbColor={colors.surface}
               accessibilityLabel="Mastered"
             />
@@ -187,7 +187,7 @@ export default function WordDetailScreen() {
               value={entry.favourite}
               onValueChange={(value) => void toggle('favourite', value)}
               disabled={saving}
-              trackColor={{ false: '#A9C4B8', true: colors.accent }}
+              trackColor={{ false: '#BFAE94', true: colors.zambezi }}
               thumbColor={colors.surface}
               accessibilityLabel="Favourite"
             />
@@ -199,18 +199,18 @@ export default function WordDetailScreen() {
           </Text>
         </Card>
       ) : loaded ? (
-        <Card style={styles.notSavedCard}>
-          <Text style={[typography.body, styles.notSavedTitle]}>This word is not in your vocabulary yet.</Text>
-          <Text style={[typography.small, styles.notSavedText]}>
+        <Card style={styles.softCard} elevated={false}>
+          <Text style={styles.notSavedTitle}>This word is not in your vocabulary yet.</Text>
+          <Text style={styles.notSavedText}>
             Add it to keep track of it, mark it as mastered, or make it a favourite.
           </Text>
           <Button label="Add to vocabulary" onPress={() => void addToVocabulary()} disabled={saving} />
         </Card>
       ) : null}
 
-      <Card style={styles.reviewCard}>
-        <Text style={[typography.label, styles.label]}>Help improve the word list</Text>
-        <Text style={[typography.small, styles.reviewText]}>
+      <Card style={styles.reviewCard} elevated={false}>
+        <Text style={styles.sectionHeading}>Help improve the word list</Text>
+        <Text style={styles.reviewText}>
           Missing meaning or a better example? Send a note to the curator review list.
         </Text>
         <Button
@@ -226,26 +226,50 @@ export default function WordDetailScreen() {
 const styles = StyleSheet.create({
   wordCard: {
     paddingVertical: spacing.xl,
+    gap: spacing.md,
   },
   word: {
+    fontFamily: fonts.display,
     fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '900',
-    color: colors.ink,
-    marginBottom: spacing.md,
+    lineHeight: 38,
+    color: colors.zambezi,
   },
   tokenRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: spacing.md,
+    gap: spacing.xs + 2,
+  },
+  field: {
+    gap: 2,
   },
   label: {
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: colors.inkSoft,
+  },
+  value: {
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.ink,
   },
   missing: {
     fontStyle: 'italic',
+  },
+  sectionHeading: {
+    fontFamily: fonts.display,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.zambezi,
+  },
+  softCard: {
+    backgroundColor: colors.surfaceLow,
+    gap: spacing.sm,
   },
   toggleRow: {
     flexDirection: 'row',
@@ -253,10 +277,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    minHeight: 54,
+    minHeight: 56,
   },
   lastToggle: {
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   toggleText: {
     flex: 1,
@@ -264,26 +288,30 @@ const styles = StyleSheet.create({
   },
   toggleTitle: {
     color: colors.ink,
+    fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: '800',
-  },
-  notSavedCard: {
-    backgroundColor: colors.accentSoft,
-    borderColor: 'rgba(29,106,75,0.16)',
-    gap: spacing.xs,
   },
   notSavedTitle: {
-    fontWeight: '800',
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
   },
   notSavedText: {
-    marginBottom: spacing.sm,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.inkSoft,
+    marginBottom: spacing.xs,
   },
   reviewCard: {
-    backgroundColor: colors.surfaceAlt,
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   reviewText: {
-    marginBottom: spacing.sm,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.inkSoft,
   },
 });

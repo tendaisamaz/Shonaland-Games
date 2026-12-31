@@ -1,10 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BrandMark } from '@/components/BrandMark';
-import { FeltBackground } from '@/components/FeltBackground';
-import { Avatar, Button, Card } from '@/components/ui';
-import { colors, radii, shadows, spacing } from '@/theme/theme';
+import { Button, Card, Tile } from '@/components/ui';
+import { colors, fonts, spacing } from '@/theme/theme';
 
 interface HandoffOverlayProps {
   name: string;
@@ -12,6 +10,13 @@ interface HandoffOverlayProps {
   turnNumber: number;
   reduceMotion?: boolean;
   onReady: () => void;
+}
+
+function initialsFor(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 /** S-12 Handoff overlay. It covers the board and rack until the next player is ready. */
@@ -33,21 +38,31 @@ export function HandoffOverlay({ name, playerNumber, turnNumber, reduceMotion = 
 
   return (
     <Animated.View style={[styles.overlay, { opacity }]} accessibilityViewIsModal>
-      <FeltBackground />
       <View
         style={[
           styles.inner,
-          { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.xl },
+          { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl },
         ]}
       >
-        <View style={styles.brandRow}>
-          <BrandMark size={44} onDark />
+        <View style={styles.brandRow} accessible accessibilityLabel="Shona Word Wars">
+          <View style={styles.brandTiles}>
+            <View style={styles.brandTileLeft}>
+              <Tile unit="S" size={38} />
+            </View>
+            <View style={styles.brandTileRight}>
+              <Tile unit="W" size={38} />
+            </View>
+          </View>
+          <View>
+            <Text style={styles.brandName}>Shona</Text>
+            <Text style={styles.brandSub}>WORD WARS</Text>
+          </View>
         </View>
         <View style={styles.center}>
           <Text style={styles.eyebrow}>PASS THE DEVICE TO</Text>
           <Card style={styles.card}>
             <View style={styles.avatarRing}>
-              <Avatar name={name} size={82} active />
+              <Text style={styles.avatarInitials}>{initialsFor(name)}</Text>
             </View>
             <Text style={styles.name} numberOfLines={2}>
               {name}
@@ -63,7 +78,6 @@ export function HandoffOverlay({ name, playerNumber, turnNumber, reduceMotion = 
         <Button
           label={`I'm ${name}, ready`}
           accessibilityLabel={`I am ${name}, ready`}
-          variant="amber"
           size="lg"
           onPress={onReady}
           style={styles.cta}
@@ -81,25 +95,53 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 120,
-    backgroundColor: colors.felt,
+    backgroundColor: colors.zambezi,
   },
   inner: {
     flex: 1,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
     justifyContent: 'space-between',
   },
   brandRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  brandTiles: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandTileLeft: {
+    transform: [{ rotate: '-6deg' }],
+  },
+  brandTileRight: {
+    marginLeft: -4,
+    transform: [{ rotate: '6deg' }],
+  },
+  brandName: {
+    fontFamily: fonts.display,
+    color: colors.onZambezi,
+    fontSize: 20,
+    lineHeight: 22,
+  },
+  brandSub: {
+    fontFamily: fonts.body,
+    color: colors.marigoldSoft,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 2.2,
   },
   center: {
     alignItems: 'center',
   },
   eyebrow: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: '900',
-    letterSpacing: 1.8,
+    fontFamily: fonts.body,
+    color: colors.zambeziSoft,
+    fontSize: 13,
+    lineHeight: 17,
+    letterSpacing: 2.2,
+    textTransform: 'uppercase',
     marginBottom: spacing.lg,
     textAlign: 'center',
   },
@@ -109,46 +151,54 @@ const styles = StyleSheet.create({
     maxWidth: 360,
     paddingVertical: spacing.xxl,
     paddingHorizontal: spacing.xl,
-    borderRadius: radii.card,
+    borderRadius: 28,
   },
   avatarRing: {
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.matobo,
+    borderWidth: 4,
+    borderColor: colors.zambeziSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.raised,
+  },
+  avatarInitials: {
+    fontFamily: fonts.display,
+    color: colors.onMatobo,
+    fontSize: 36,
+    lineHeight: 40,
   },
   name: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    fontSize: 40,
+    lineHeight: 44,
     color: colors.ink,
     marginTop: spacing.md,
     textAlign: 'center',
   },
   hint: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
     fontSize: 13,
     lineHeight: 19,
-    fontWeight: '600',
     textAlign: 'center',
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
   },
   turnPill: {
     marginTop: spacing.md,
-    backgroundColor: colors.accentSoft,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.md,
+    backgroundColor: colors.zambeziSoft,
+    borderRadius: 999,
+    paddingHorizontal: spacing.lg,
     paddingVertical: 6,
   },
   turnText: {
-    color: colors.accentDark,
+    fontFamily: fonts.body,
+    color: colors.zambeziDeep,
     fontSize: 12,
-    fontWeight: '900',
+    lineHeight: 16,
   },
   cta: {
-    borderRadius: radii.pill,
+    marginBottom: spacing.sm,
   },
 });

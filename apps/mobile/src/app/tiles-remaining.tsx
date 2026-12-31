@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Sheet } from '@/components/ui';
 import { OverlayBackground } from '@/components/OverlayBackground';
-import { colors, radii, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, spacing } from '@/theme/theme';
 
 const UNSEEN = [
   ['a', 8], ['e', 7], ['i', 6], ['o', 6], ['u', 4], ['ch', 3],
@@ -21,7 +21,7 @@ export default function TilesRemainingScreen() {
         subtitle="Bag: 62 tiles · Units you cannot see yet"
         footer={<Button label="Close" variant="secondary" onPress={() => router.back()} />}
       >
-        <View style={styles.grid}>
+        <View style={styles.grid} accessibilityLabel="Remaining tile counts">
           {UNSEEN.map(([unit, count]) => (
             <View key={unit} style={styles.cell}>
               <Text style={styles.unit}>{unit}</Text>
@@ -29,7 +29,7 @@ export default function TilesRemainingScreen() {
             </View>
           ))}
         </View>
-        <Text style={[typography.caption, styles.note]}>
+        <Text style={styles.note}>
           Counts exclude tiles on the board and tiles in the current player's rack. Sample values for the shell.
         </Text>
       </Sheet>
@@ -46,27 +46,35 @@ const styles = StyleSheet.create({
   cell: {
     width: '22%',
     flexGrow: 1,
-    minHeight: 50,
-    borderRadius: radii.tiny + 3,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    minHeight: 56,
+    borderRadius: 8,
+    backgroundColor: colors.tileFace,
+    borderWidth: 2,
+    borderColor: colors.tileBorder,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.tileLip,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing.sm,
   },
   unit: {
-    color: colors.ink,
-    fontWeight: '900',
-    fontSize: 16,
+    fontFamily: fonts.display,
+    color: colors.tileInk,
+    fontSize: 20,
+    lineHeight: 24,
   },
   count: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: '700',
-    marginTop: 1,
+    fontFamily: fonts.mono,
+    color: colors.inkSoft,
+    fontSize: 12,
+    lineHeight: 14,
+    marginTop: 2,
   },
   note: {
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: spacing.md,
   },
 });

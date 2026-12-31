@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Premium } from '@/theme/board';
-import { colors } from '@/theme/theme';
+import { colors, fonts } from '@/theme/theme';
 
 export interface PremiumSquareProps {
   type: Premium;
@@ -50,14 +50,16 @@ function markFor(type: Premium): string {
 }
 
 function inkFor(type: Premium): string {
-  if (type === 'DL') return colors.premiumCoolInk;
   if (type === 'NONE') return 'transparent';
+  if (type === 'DW' || type === 'CENTER') return colors.onMarigold;
   return colors.premiumInk;
 }
 
+/** Board square: white empty cell or a coloured premium square (TW terracotta, DW marigold, TL indigo, DL teal). */
 export function PremiumSquare({ type, size, alt = false, style }: PremiumSquareProps) {
   const mark = markFor(type);
-  const fontSize = type === 'CENTER' ? size * 0.56 : Math.max(6, Math.round(size * 0.31));
+  const premium = type !== 'NONE';
+  const fontSize = type === 'CENTER' ? size * 0.58 : Math.max(6, Math.round(size * 0.33));
   return (
     <View
       accessible
@@ -67,9 +69,10 @@ export function PremiumSquare({ type, size, alt = false, style }: PremiumSquareP
         {
           width: size,
           height: size,
-          borderRadius: Math.max(3, Math.round(size * 0.15)),
+          borderRadius: Math.max(2, Math.round(size * 0.14)),
           backgroundColor: backgroundFor(type, alt),
         },
+        !premium && styles.emptyCell,
         style,
       ]}
     >
@@ -98,10 +101,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  emptyCell: {
+    borderWidth: 1,
+    borderColor: 'rgba(212, 198, 178, 0.55)',
+  },
   mark: {
-    fontWeight: '900',
+    fontFamily: fonts.body,
     textAlign: 'center',
     includeFontPadding: false,
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
 });

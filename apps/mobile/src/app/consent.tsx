@@ -3,7 +3,7 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
 import { Button, Card } from '@/components/ui';
-import { colors, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, spacing, type as typography } from '@/theme/theme';
 
 /** S-36 Ad Consent shell. Google UMP wiring arrives with ads in Phase 10. */
 export default function ConsentScreen() {
@@ -11,16 +11,22 @@ export default function ConsentScreen() {
   const [personalised, setPersonalised] = useState(false);
   const [diagnostics, setDiagnostics] = useState(false);
 
-  const row = (title: string, detail: string, value: boolean, onChange: (next: boolean) => void) => (
-    <View style={styles.row}>
+  const row = (
+    title: string,
+    detail: string,
+    value: boolean,
+    onChange: (next: boolean) => void,
+    divided = false,
+  ) => (
+    <View style={[styles.row, divided && styles.rowDivided]}>
       <View style={styles.textWrap}>
-        <Text style={[typography.body, styles.rowTitle]}>{title}</Text>
-        <Text style={typography.small}>{detail}</Text>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={typography.bodyMd}>{detail}</Text>
       </View>
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: '#A9C4B8', true: colors.accent }}
+        trackColor={{ false: colors.surfaceHighest, true: colors.zambezi }}
         thumbColor={colors.surface}
         accessibilityLabel={title}
       />
@@ -30,7 +36,7 @@ export default function ConsentScreen() {
   return (
     <AppScreen title="Ad privacy" subtitle="Your choices before any video ad">
       <Card>
-        <Text style={typography.bodySoft}>
+        <Text style={typography.bodyLg}>
           Shona Word Wars shows optional rewarded videos only when you choose a boost that offers one. You can always
           use tokens instead. No videos play in local play unless you ask for one.
         </Text>
@@ -48,11 +54,12 @@ export default function ConsentScreen() {
           'Help improve the app with anonymous crash and usage data.',
           diagnostics,
           setDiagnostics,
+          true,
         )}
       </Card>
 
       <Button label="Save choices" onPress={() => router.back()} />
-      <Text style={[typography.caption, styles.note]}>
+      <Text style={styles.note}>
         This screen is a shell. Full consent settings and the Google UMP flow arrive with ads in Phase 10.
       </Text>
     </AppScreen>
@@ -63,19 +70,31 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
     minHeight: 56,
+  },
+  rowDivided: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.md,
   },
   textWrap: {
     flex: 1,
-    paddingRight: spacing.md,
   },
   rowTitle: {
-    fontWeight: '700',
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
+    marginBottom: 2,
   },
   note: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.inkSoft,
     textAlign: 'center',
-    color: 'rgba(255,255,255,0.84)',
-    fontWeight: '600',
+    paddingHorizontal: spacing.md,
   },
 });

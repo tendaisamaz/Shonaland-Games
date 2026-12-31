@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Sheet } from '@/components/ui';
 import { OverlayBackground } from '@/components/OverlayBackground';
-import { colors, spacing } from '@/theme/theme';
+import { colors, fonts, spacing, type as typography } from '@/theme/theme';
 
 /** S-18 Boost Offer shell. Real ads and token spending arrive in Phase 10. */
 export default function BoostOfferScreen() {
@@ -15,7 +15,7 @@ export default function BoostOfferScreen() {
           <Text style={styles.text}>Use it to see one good word you can build, with its English meaning.</Text>
         </View>
         <View style={styles.actions}>
-          <Button label="Use free Hint" variant="secondary" size="lg" onPress={() => router.push('/hint-spy')} />
+          <Button label="Use free Hint" size="lg" onPress={() => router.push('/hint-spy')} />
           <Button label="Use 1 token" variant="secondary" size="lg" onPress={() => router.push('/hint-spy')} />
           <Button label="Watch a video" variant="secondary" size="lg" disabled onPress={() => {}} />
           <Text style={styles.videoNote}>
@@ -31,33 +31,31 @@ export default function BoostOfferScreen() {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: spacing.md + 2,
+    borderRadius: 24,
+    padding: spacing.lg,
     marginBottom: spacing.md,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.9)',
+    borderWidth: 2,
+    borderColor: colors.border,
   },
   title: {
-    color: colors.ink,
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    fontSize: 22,
+    lineHeight: 26,
     marginBottom: spacing.xs,
   },
   text: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
     fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
+    lineHeight: 19,
   },
   actions: {
     gap: spacing.sm + 2,
   },
   videoNote: {
-    color: 'rgba(23,61,46,0.72)',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
+    ...typography.caption,
+    color: colors.inkSoft,
     marginTop: -2,
     marginBottom: spacing.xs,
   },

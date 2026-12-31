@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Platform, Share, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Platform, Share, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
-import { Avatar, Button, Card } from '@/components/ui';
+import { Avatar, Button, Card, Icon } from '@/components/ui';
 import { loadLastResult, saveActiveGame, type SavedGame } from '@/engine/game-storage';
 import { BOT_DIFFICULTY_LABELS, preloadBotTrie } from '@/engine/bot-runtime';
 import { CURRENT_VERSIONS, TILESET } from '@/engine/lexicon';
 import { createGame } from '../../../../packages/engine/src/index.ts';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
-import { colors, radii, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, radii, spacing, type as typography } from '@/theme/theme';
 
-function CountUp({ value, style }: { value: number; style?: StyleProp<TextStyle> }) {
+function CountUp({ value, style }: { value: number; style?: TextStyle }) {
   const reduceMotion = useReduceMotion();
   const [display, setDisplay] = useState(reduceMotion ? value : 0);
   useEffect(() => {
@@ -69,14 +69,14 @@ export default function ResultsScreen() {
   if (!saved || saved.state.status !== 'FINISHED') {
     return (
       <AppScreen title="Game over" showBack={false}>
-        <Card>
-          <Text style={[typography.heading, styles.emptyTitle]}>No finished game yet</Text>
-          <Text style={[typography.small, styles.emptyText]}>
+        <Card style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>No finished game yet</Text>
+          <Text style={styles.emptyText}>
             Start a Pass &amp; Play game or practice with Muku and finish it to see final scores here.
           </Text>
         </Card>
         <View style={styles.actions}>
-          <Button label="Play" variant="amber" onPress={() => router.replace('/play')} />
+          <Button label="Play" onPress={() => router.replace('/play')} />
           <Button label="Home" variant="secondary" onPress={() => router.replace('/home')} />
         </View>
       </AppScreen>
@@ -175,16 +175,16 @@ export default function ResultsScreen() {
     <AppScreen title="Game over" showBack={false}>
       <Card style={styles.winnerCard}>
         <View style={styles.laurel}>
-          <Text style={styles.laurelGlyph}>★</Text>
+          <Icon name="emoji_events" size={28} color={colors.onMarigold} filled />
         </View>
-        <Text style={[typography.heading, styles.winnerName]}>{winnerTitle}</Text>
-        <Text style={typography.small}>
+        <Text style={styles.winnerName}>{winnerTitle}</Text>
+        <Text style={styles.winnerDetail}>
           Final score <CountUp value={topScore} /> · {modeLabel} · {reasonText}
         </Text>
       </Card>
 
       <Card>
-        <Text style={[typography.label, styles.sectionLabel]}>Final scores</Text>
+        <Text style={styles.sectionLabel}>Final scores</Text>
         {breakdown.map((entry, index) => {
           const baseDetail =
             entry.rackBonus > 0
@@ -196,19 +196,19 @@ export default function ResultsScreen() {
           const active = endgame?.winnerIds.includes(entry.playerId) ?? entry.finalScore === topScore;
           return (
             <View key={entry.playerId} style={[styles.scoreRow, index === breakdown.length - 1 && styles.lastRow]}>
-              <Avatar name={entry.name} size={38} active={active} />
+              <Avatar name={entry.name} size={40} active={active} />
               <View style={styles.scoreText}>
-                <Text style={[typography.body, styles.playerName]}>{entry.name}</Text>
+                <Text style={styles.playerName}>{entry.name}</Text>
                 <Text style={typography.caption}>{detail}</Text>
               </View>
-              <CountUp value={entry.finalScore} style={styles.finalScore as TextStyle} />
+              <CountUp value={entry.finalScore} style={styles.finalScore} />
             </View>
           );
         })}
       </Card>
 
       <Card style={styles.wordsCard}>
-        <Text style={[typography.label, styles.sectionLabel]}>Words played</Text>
+        <Text style={styles.sectionLabel}>Words played</Text>
         {words.length > 0 ? (
           <View style={styles.wordChips}>
             {words.map((word) => (
@@ -220,14 +220,12 @@ export default function ResultsScreen() {
         ) : (
           <Text style={typography.small}>No words were played in this game.</Text>
         )}
-        <Text style={[typography.caption, styles.demoNote]}>
-          Final scores include endgame rack penalties and bonuses.
-        </Text>
+        <Text style={styles.demoNote}>Final scores include endgame rack penalties and bonuses.</Text>
       </Card>
 
       {shareNote ? (
         <Card style={styles.shareCard}>
-          <Text style={[typography.caption, styles.shareNote]} selectable>
+          <Text style={styles.shareNote} selectable>
             {shareNote}
           </Text>
         </Card>
@@ -235,12 +233,7 @@ export default function ResultsScreen() {
 
       <View style={styles.actions}>
         <Button label="Share result" variant="secondary" onPress={() => void handleShare()} />
-        <Button
-          label="Play Again"
-          variant="amber"
-          disabled={rematching}
-          onPress={() => void handleRematch()}
-        />
+        <Button label="Play Again" disabled={rematching} onPress={() => void handleRematch()} />
         <Button label="Home" variant="secondary" onPress={() => router.replace('/home')} />
       </View>
     </AppScreen>
@@ -248,44 +241,61 @@ export default function ResultsScreen() {
 }
 
 const styles = StyleSheet.create({
-  shareCard: {
-    backgroundColor: colors.surfaceAlt,
-    paddingVertical: spacing.sm,
+  emptyCard: {
+    borderRadius: 28,
+    padding: spacing.xxl,
+    gap: spacing.sm,
   },
-  shareNote: {
-    color: colors.inkSoft,
-    fontWeight: '600',
+  emptyTitle: {
+    fontFamily: fonts.display,
+    fontSize: 24,
+    lineHeight: 28,
+    letterSpacing: 0.2,
+    color: colors.ink,
+  },
+  emptyText: {
+    ...typography.bodyMd,
+  },
+  actions: {
+    gap: spacing.md,
   },
   winnerCard: {
     alignItems: 'center',
-    backgroundColor: colors.accentSoft,
-    borderColor: 'rgba(29,106,75,0.16)',
+    borderRadius: 28,
+    paddingVertical: spacing.xxl,
+    gap: spacing.sm,
   },
   laurel: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: colors.accent,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.marigold,
+    borderWidth: 2,
+    borderColor: colors.marigoldDeep,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
-  laurelGlyph: {
-    color: colors.gold,
-    fontSize: 28,
-    fontWeight: '900',
+    marginBottom: spacing.xs,
   },
   winnerName: {
-    fontSize: 23,
+    fontFamily: fonts.display,
+    fontSize: 28,
+    lineHeight: 32,
+    color: colors.zambezi,
+    textAlign: 'center',
+  },
+  winnerDetail: {
+    ...typography.bodyMd,
     textAlign: 'center',
   },
   sectionLabel: {
+    ...typography.label,
+    color: colors.zambezi,
     marginBottom: spacing.sm,
   },
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -297,15 +307,19 @@ const styles = StyleSheet.create({
     marginLeft: spacing.md,
   },
   playerName: {
-    fontWeight: '800',
-  },
-  finalScore: {
-    fontSize: 24,
-    fontWeight: '900',
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 22,
     color: colors.ink,
   },
+  finalScore: {
+    fontFamily: fonts.mono,
+    fontSize: 24,
+    lineHeight: 28,
+    color: colors.zambezi,
+  },
   wordsCard: {
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.lg,
   },
   wordChips: {
     flexDirection: 'row',
@@ -316,25 +330,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 7,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.marigoldSoft,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.tileBorder,
   },
   wordChipText: {
-    color: colors.ink,
-    fontWeight: '700',
+    fontFamily: fonts.body,
+    color: colors.onMarigold,
     fontSize: 13,
+    lineHeight: 18,
   },
   demoNote: {
+    ...typography.caption,
     marginTop: spacing.md,
   },
-  emptyTitle: {
-    marginBottom: spacing.xs,
+  shareCard: {
+    backgroundColor: colors.surfaceLow,
+    paddingVertical: spacing.md,
   },
-  emptyText: {
-    marginBottom: spacing.sm,
-  },
-  actions: {
-    gap: spacing.sm,
+  shareNote: {
+    ...typography.caption,
+    color: colors.inkSoft,
   },
 });

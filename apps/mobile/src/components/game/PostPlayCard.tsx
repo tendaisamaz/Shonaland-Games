@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Button, Sheet, Tile } from '@/components/ui';
 import { getGloss, tokeniseWord, TILESET } from '@/engine/lexicon';
 import { addVocabularyWord } from '@/lib/vocabulary';
-import { colors, radii, shadows, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, radii, shadows, spacing, type as typography } from '@/theme/theme';
 
 export interface PostPlayWord {
   text: string;
@@ -93,28 +93,38 @@ export function PostPlayCard({ play, nextLabel, onNext, onAddWord }: PostPlayCar
       }
     >
       {tokens.length > 0 ? (
-        <View style={styles.wordRow}>
+        <View style={styles.wordRow} accessibilityLabel={`Played word ${mainWord}`}>
           {tokens.map((unit, index) => (
             <Tile
               key={`${unit}-${index}`}
               unit={unit}
               points={TILESET.points[unit] ?? 0}
-              size={38}
+              size={44}
               blank={play.words[0]?.text.toLowerCase().includes(unit) === false}
             />
           ))}
         </View>
       ) : null}
+
       <View style={styles.wordHeader}>
-        <Text style={styles.word}>{mainWord || 'Word'}</Text>
+        <View style={styles.wordText}>
+          <Text style={styles.word}>{mainWord || 'Word'}</Text>
+          <Text style={styles.gloss}>
+            {gloss?.definitionEnglish ?? 'No English meaning in this draft word list yet.'}
+          </Text>
+          {gloss?.partOfSpeech ? <Text style={styles.pos}>{gloss.partOfSpeech}</Text> : null}
+        </View>
         <View style={styles.points}>
           <Text style={styles.pointsText}>+{play.score}</Text>
         </View>
       </View>
-      <Text style={[typography.body, styles.gloss]}>
-        {gloss?.definitionEnglish ?? 'No English meaning in this draft word list yet.'}
-      </Text>
-      {gloss?.partOfSpeech ? <Text style={[typography.caption, styles.pos]}>{gloss.partOfSpeech}</Text> : null}
+
+      {play.bingo ? (
+        <View style={styles.savedRow}>
+          <Text style={styles.savedBadge}>Bingo +50</Text>
+        </View>
+      ) : null}
+
       {mainWord ? (
         <Pressable
           onPress={() => router.push(`/word/${encodeURIComponent(mainWord)}`)}
@@ -128,7 +138,7 @@ export function PostPlayCard({ play, nextLabel, onNext, onAddWord }: PostPlayCar
 
       {crossWords.length > 0 ? (
         <>
-          <Text style={[typography.label, styles.chipsLabel]}>Other words formed</Text>
+          <Text style={styles.chipsLabel}>Other words formed</Text>
           <View style={styles.chips}>
             {crossWords.map((word, index) => {
               const chipGloss = getGloss(word.text);
@@ -150,9 +160,12 @@ export function PostPlayCard({ play, nextLabel, onNext, onAddWord }: PostPlayCar
           </View>
         </>
       ) : null}
-      <Text style={[typography.caption, styles.note]}>
-        This card stays until you tap {nextLabel}. It folds to a mini bar after 6 seconds.
-      </Text>
+
+      <View style={styles.noteCard}>
+        <Text style={styles.note}>
+          This card stays until you tap {nextLabel}. It folds to a mini bar after 6 seconds.
+        </Text>
+      </View>
     </Sheet>
   );
 }
@@ -161,42 +174,70 @@ const styles = StyleSheet.create({
   wordRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 5,
-    marginBottom: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    marginBottom: spacing.lg,
   },
   wordHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  wordText: {
+    flex: 1,
+    minWidth: 0,
   },
   word: {
-    flex: 1,
+    fontFamily: fonts.display,
     fontSize: 30,
-    lineHeight: 36,
-    fontWeight: '900',
-    color: colors.ink,
-    paddingRight: spacing.sm,
-  },
-  points: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-    borderWidth: 1.5,
-    borderColor: 'rgba(29,106,75,0.24)',
-  },
-  pointsText: {
-    color: colors.accent,
-    fontWeight: '900',
-    fontSize: 15,
+    lineHeight: 34,
+    color: colors.zambezi,
   },
   gloss: {
-    fontWeight: '700',
-    marginTop: spacing.xs,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
+    marginTop: 2,
   },
   pos: {
-    marginTop: 2,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.muted,
     fontStyle: 'italic',
+    marginTop: 2,
+  },
+  points: {
+    backgroundColor: colors.marigoldSoft,
+    borderRadius: 999,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: colors.tileBorder,
+  },
+  pointsText: {
+    fontFamily: fonts.mono,
+    color: colors.onMarigold,
+    fontSize: 20,
+    lineHeight: 24,
+  },
+  savedRow: {
+    flexDirection: 'row',
+    marginTop: spacing.sm,
+  },
+  savedBadge: {
+    fontFamily: fonts.body,
+    color: colors.zambeziDeep,
+    backgroundColor: colors.zambeziSoft,
+    borderRadius: 999,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    fontSize: 12,
+    lineHeight: 14,
+    overflow: 'hidden',
   },
   detailLink: {
     alignSelf: 'flex-start',
@@ -204,11 +245,14 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   detailLinkText: {
-    color: colors.accentDark,
-    fontWeight: '800',
+    fontFamily: fonts.body,
+    color: colors.zambezi,
     fontSize: 13,
+    lineHeight: 18,
   },
   chipsLabel: {
+    ...typography.label,
+    color: colors.muted,
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },
@@ -218,23 +262,34 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.pill,
+    backgroundColor: colors.marigoldSoft,
+    borderRadius: 999,
     paddingHorizontal: spacing.md,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderWidth: 1,
-    borderColor: '#BEDCCE',
+    borderColor: colors.tileBorder,
   },
   chipText: {
-    color: colors.inkSoft,
+    fontFamily: fonts.body,
+    color: colors.onMarigold,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+  },
+  noteCard: {
+    marginTop: spacing.md,
+    backgroundColor: colors.surfaceLow,
+    borderRadius: radii.card,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   note: {
-    marginTop: spacing.md,
+    ...typography.caption,
+    color: colors.inkSoft,
   },
   footer: {
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   miniBar: {
     position: 'absolute',
@@ -245,9 +300,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: radii.button,
+    borderRadius: radii.card,
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.9)',
+    borderColor: colors.border,
+    borderBottomWidth: 4,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
   },
@@ -257,25 +313,26 @@ const styles = StyleSheet.create({
     paddingRight: spacing.sm,
   },
   miniWord: {
-    color: colors.ink,
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    fontSize: 20,
+    lineHeight: 24,
   },
   miniDetail: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
-    fontSize: 11,
-    lineHeight: 15,
-    fontWeight: '700',
+    fontSize: 12,
+    lineHeight: 16,
   },
   miniLink: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 6,
   },
   miniLinkText: {
-    color: colors.accentDark,
+    fontFamily: fonts.body,
+    color: colors.zambezi,
     fontSize: 12,
-    fontWeight: '900',
+    lineHeight: 16,
   },
   miniNext: {
     paddingHorizontal: spacing.md,

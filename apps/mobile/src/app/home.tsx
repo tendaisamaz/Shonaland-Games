@@ -3,8 +3,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomTabs } from '@/components/BottomTabs';
+import { ChevronRibbon } from '@/components/ChevronRibbon';
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { Button, OptionButton, Sheet, Tile } from '@/components/ui';
+import { Button, Icon, OptionButton, Sheet, Tile } from '@/components/ui';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
 import { CURRENT_VERSIONS } from '@/engine/lexicon';
 import { preloadBotTrie } from '@/engine/bot-runtime';
@@ -14,7 +15,7 @@ import { useAuthSession } from '@/lib/auth';
 import { loadFlags, markFirstRunDone } from '@/lib/flags';
 import { timeAgo } from '@/lib/sound';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { colors, radii, shadows, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, radii, shadows, spacing, type as typography } from '@/theme/theme';
 
 function savedGameSummary(saved: SavedGame): string {
   return `${saved.state.players.map((player) => `${player.name} ${player.score}`).join(' · ')} · Turn ${saved.state.turnNumber} · Saved ${timeAgo(saved.savedAt)}`;
@@ -23,27 +24,27 @@ function savedGameSummary(saved: SavedGame): string {
 function SplitCard({
   glyph,
   tone,
+  glyphLight = false,
   title,
   detail,
   action,
   onPress,
   warning,
-  muted = false,
 }: {
   glyph: string;
   tone: string;
+  glyphLight?: boolean;
   title: string;
   detail: string;
   action?: [string, string];
   onPress?: () => void;
   warning?: string | null;
-  muted?: boolean;
 }) {
   const content = (
     <>
       <View style={styles.cardLeft}>
-        <View style={[styles.cardAvatar, { backgroundColor: tone }, muted && styles.cardAvatarMuted]}>
-          <Text style={styles.cardAvatarGlyph}>{glyph}</Text>
+        <View style={[styles.cardAvatar, { backgroundColor: tone }]}>
+          <Text style={[styles.cardAvatarGlyph, glyphLight && styles.cardAvatarGlyphLight]}>{glyph}</Text>
           <View style={styles.cardAvatarTile}>
             <Text style={styles.cardAvatarTileText}>{glyph}</Text>
           </View>
@@ -65,7 +66,7 @@ function SplitCard({
       {action ? (
         <View style={styles.cardAction}>
           <View style={styles.cardChevronCircle}>
-            <Text style={styles.cardChevron}>›</Text>
+            <Icon name="chevron_right" size={18} color={colors.onMarigold} />
           </View>
           <Text style={styles.cardActionText}>{action[0]}</Text>
           {action[1] ? <Text style={styles.cardActionText}>{action[1]}</Text> : null}
@@ -75,7 +76,7 @@ function SplitCard({
   );
 
   if (!onPress) {
-    return <View style={[styles.splitCard, muted && styles.splitCardMuted]}>{content}</View>;
+    return <View style={[styles.splitCard, shadows.card]}>{content}</View>;
   }
   return (
     <Pressable
@@ -93,11 +94,12 @@ function SectionBand({ label }: { label: string }) {
   return (
     <View style={styles.band}>
       <Text style={styles.bandText}>{label}</Text>
+      <ChevronRibbon style={styles.bandRibbon} height={9} opacity={0.34} />
     </View>
   );
 }
 
-/** S-04 Home: reference-style light home with New Game, Your Turn, Not Your Turn and invitations. */
+/** S-04 Home: Zambezi header, soapstone hero card, tour card and turn sections. */
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -170,9 +172,9 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
+      <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
         <View style={styles.profile}>
-          <View style={[styles.profileAvatar, session && styles.profileAvatarSignedIn]}>
+          <View style={styles.profileAvatar}>
             <Text style={styles.profileAvatarText}>{profileInitial}</Text>
           </View>
           <View style={styles.profileText}>
@@ -189,8 +191,9 @@ export default function HomeScreen() {
           hitSlop={8}
           style={({ pressed }) => [styles.gear, pressed && styles.pressed]}
         >
-          <Text style={styles.gearGlyph}>⚙</Text>
+          <Icon name="settings" size={20} color={colors.onZambezi} />
         </Pressable>
+        <ChevronRibbon style={styles.topRibbon} height={10} opacity={0.34} />
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -201,15 +204,17 @@ export default function HomeScreen() {
         ) : null}
 
         <View style={styles.hero}>
-          <Text allowFontScaling={false} style={styles.logoKicker}>
-            SHONA
-          </Text>
+          <View style={styles.logoPill}>
+            <Text allowFontScaling={false} style={styles.logoKicker}>
+              SHONA
+            </Text>
+          </View>
           <View style={styles.logoTiles}>
-            <View style={[styles.logoTileBack, { transform: [{ rotate: '7deg' }] }]}>
-              <Tile unit="W" points={SAMPLE_TILESET_POINTS.w} size={64} />
-            </View>
-            <View style={[styles.logoTileFront, { transform: [{ rotate: '-8deg' }] }]}>
+            <View style={styles.logoTileFront}>
               <Tile unit="S" points={SAMPLE_TILESET_POINTS.s} size={64} />
+            </View>
+            <View style={styles.logoTileBack}>
+              <Tile unit="W" points={SAMPLE_TILESET_POINTS.w} size={64} />
             </View>
           </View>
           <Text allowFontScaling={false} style={styles.logoTitle}>
@@ -217,8 +222,7 @@ export default function HomeScreen() {
           </Text>
           <Button
             label="NEW GAME"
-            icon="▶"
-            variant="amber"
+            iconName="play_arrow"
             size="lg"
             onPress={() => router.push('/play')}
             style={styles.newGameButton}
@@ -227,35 +231,33 @@ export default function HomeScreen() {
         </View>
 
         {!tourSeen && !tourDismissed ? (
-          <View style={styles.paddedBlock}>
-            <View style={[styles.tourCard, shadows.card]}>
-              <View style={styles.tourTop}>
-                <View style={styles.tourIcon}>
-                  <Text style={styles.tourIconText}>?</Text>
-                </View>
-                <View style={styles.tourTextWrap}>
-                  <Text style={styles.tourTitle}>New to Shona tiles?</Text>
-                  <Text style={styles.tourText}>Take the 1-minute tour. Skip it any time.</Text>
-                </View>
-                <Pressable
-                  onPress={() => setTourDismissed(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Dismiss tour card"
-                  hitSlop={10}
-                  style={styles.closeCircle}
-                >
-                  <Text style={styles.closeCircleText}>✕</Text>
-                </Pressable>
+          <View style={styles.tourCard}>
+            <View style={styles.tourTop}>
+              <View style={styles.tourIcon}>
+                <Text style={styles.tourIconText}>?</Text>
               </View>
-              <Button
-                label="Take the tour"
-                variant="amber"
-                size="sm"
-                fullWidth={false}
-                onPress={() => router.push('/how-to-play')}
-                style={styles.tourButton}
-              />
+              <View style={styles.tourTextWrap}>
+                <Text style={styles.tourTitle}>New to Shona tiles?</Text>
+                <Text style={styles.tourText}>Take the 1-minute tour. Skip it any time.</Text>
+              </View>
+              <Pressable
+                onPress={() => setTourDismissed(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss tour card"
+                hitSlop={8}
+                style={styles.closeCircle}
+              >
+                <Icon name="close" size={18} color={colors.inkSoft} />
+              </Pressable>
             </View>
+            <Button
+              label="Take the tour"
+              variant="danger"
+              size="sm"
+              fullWidth={false}
+              onPress={() => router.push('/how-to-play')}
+              style={styles.tourButton}
+            />
           </View>
         ) : null}
 
@@ -264,7 +266,7 @@ export default function HomeScreen() {
           {isYourTurn && savedGame ? (
             <SplitCard
               glyph={currentPlayer?.name.slice(0, 1).toUpperCase() ?? 'Y'}
-              tone="#2D9FB8"
+              tone={colors.zambezi}
               title={savedTitle}
               detail={`${savedGameSummary(savedGame)} · ${savedModeLabel}`}
               action={['Your', 'Turn']}
@@ -278,7 +280,7 @@ export default function HomeScreen() {
           ) : savedGame && !canResume ? (
             <SplitCard
               glyph="!"
-              tone="#D64B3F"
+              tone={colors.terracotta}
               title={savedTitle}
               detail={savedGameSummary(savedGame)}
               action={['Manage', '']}
@@ -288,12 +290,12 @@ export default function HomeScreen() {
           ) : (
             <SplitCard
               glyph="+"
-              tone="#9FB6D6"
+              tone={colors.zambeziSoft}
+              glyphLight
               title="No games where it is your turn"
               detail="Start a local match against Muku or a friend."
               action={['New', 'Game']}
               onPress={() => router.push('/play')}
-              muted
             />
           )}
         </View>
@@ -303,7 +305,7 @@ export default function HomeScreen() {
           {isNotYourTurn && savedGame ? (
             <SplitCard
               glyph={currentPlayer?.name.slice(0, 1).toUpperCase() ?? 'M'}
-              tone="#7B5AB8"
+              tone={colors.matobo}
               title={savedTitle}
               detail={`${savedGameSummary(savedGame)} · ${currentPlayer?.name ?? 'Bot'} to play`}
               action={['Waiting', '']}
@@ -312,10 +314,10 @@ export default function HomeScreen() {
           ) : (
             <SplitCard
               glyph="…"
-              tone="#9FB6D6"
+              tone={colors.zambeziSoft}
+              glyphLight
               title="No games waiting"
               detail="Turns for Muku or other players show here."
-              muted
             />
           )}
         </View>
@@ -324,10 +326,9 @@ export default function HomeScreen() {
         <View style={styles.sectionBody}>
           <SplitCard
             glyph="✉"
-            tone="#7B5AB8"
+            tone={colors.matobo}
             title="No invitations yet"
             detail="Invitations appear here when online play arrives."
-            muted
           />
         </View>
 
@@ -335,7 +336,7 @@ export default function HomeScreen() {
         <View style={styles.sectionBody}>
           <SplitCard
             glyph="?"
-            tone="#F7941D"
+            tone={colors.terracotta}
             title="How to Play"
             detail="One-minute tour of Shona tiles."
             action={['View', '']}
@@ -343,7 +344,7 @@ export default function HomeScreen() {
           />
           <SplitCard
             glyph="✦"
-            tone="#3E9B6C"
+            tone={colors.zambezi}
             title="Learn more Shona"
             detail="Words, culture and more from Shonaland."
             action={['View', '']}
@@ -432,11 +433,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.feltDark,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: colors.zambezi,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg + 4,
+    position: 'relative',
+  },
+  topRibbon: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   profile: {
     flex: 1,
@@ -445,24 +451,22 @@ const styles = StyleSheet.create({
     minWidth: 0,
     marginRight: spacing.sm,
   },
-  profileAvatarSignedIn: {
-    backgroundColor: colors.accent,
-  },
   profileAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: colors.orange,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.marigold,
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.9)',
+    borderColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.sm,
+    marginRight: spacing.md,
   },
   profileAvatarText: {
-    color: colors.white,
-    fontSize: 19,
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    color: colors.onMarigold,
+    fontSize: 20,
+    lineHeight: 24,
   },
   profileText: {
     flexShrink: 1,
@@ -470,31 +474,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   profileName: {
-    color: colors.white,
-    fontSize: 15,
-    lineHeight: 19,
-    fontWeight: '900',
+    fontFamily: fonts.body,
+    color: colors.onZambezi,
+    fontSize: 16,
+    lineHeight: 21,
   },
   profileDetail: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '600',
+    fontFamily: fonts.body,
+    color: colors.zambeziSoft,
+    fontSize: 12,
+    lineHeight: 16,
   },
   gear: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.32)',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.zambeziDeep,
+    borderWidth: 2,
+    borderColor: colors.inversePrimary,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  gearGlyph: {
-    fontSize: 19,
-    color: colors.white,
-    lineHeight: 22,
   },
   scroll: {
     flex: 1,
@@ -504,108 +503,174 @@ const styles = StyleSheet.create({
   },
   offlineWrap: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.md,
   },
   hero: {
     alignItems: 'center',
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: colors.border,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    gap: spacing.md,
+  },
+  logoPill: {
+    backgroundColor: colors.marigoldSoft,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
   },
   logoKicker: {
-    color: colors.pageInk,
-    fontSize: 15,
-    lineHeight: 18,
-    fontWeight: '900',
-    letterSpacing: 8,
-    marginLeft: 8,
-    marginBottom: 8,
+    fontFamily: fonts.body,
+    color: colors.onMarigold,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 3,
   },
   logoTiles: {
-    width: 156,
-    height: 84,
+    width: 146,
+    height: 76,
     alignSelf: 'center',
-  },
-  logoTileBack: {
-    position: 'absolute',
-    left: 80,
-    top: 12,
   },
   logoTileFront: {
     position: 'absolute',
-    left: 28,
-    top: 6,
+    left: 18,
+    top: 4,
+    transform: [{ rotate: '-6deg' }],
+    zIndex: 2,
+  },
+  logoTileBack: {
+    position: 'absolute',
+    left: 72,
+    top: 8,
+    transform: [{ rotate: '6deg' }],
   },
   logoTitle: {
-    color: colors.pageInk,
-    fontSize: 30,
-    lineHeight: 35,
-    fontWeight: '900',
-    letterSpacing: 2.4,
-    marginTop: 4,
-    marginBottom: spacing.md,
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: 1,
   },
   newGameButton: {
-    minHeight: 58,
-    width: '100%',
-    maxWidth: 270,
-    borderRadius: radii.pill,
+    alignSelf: 'stretch',
   },
   playHint: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '700',
+    fontSize: 13,
+    lineHeight: 19,
     textAlign: 'center',
-    marginTop: spacing.sm,
   },
-  paddedBlock: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
+  tourCard: {
+    backgroundColor: colors.surfaceLow,
+    borderRadius: radii.card,
+    borderWidth: 2,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+  },
+  tourTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  tourIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.terracotta,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  tourIconText: {
+    fontFamily: fonts.display,
+    color: colors.onTerracotta,
+    fontSize: 22,
+    lineHeight: 26,
+  },
+  tourTextWrap: {
+    flex: 1,
+    paddingRight: spacing.xs,
+  },
+  tourTitle: {
+    fontFamily: fonts.body,
+    color: colors.ink,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  tourText: {
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 2,
+  },
+  closeCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.xs,
+  },
+  tourButton: {
+    marginTop: spacing.md,
+    alignSelf: 'flex-start',
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.xl,
   },
   band: {
-    backgroundColor: colors.band,
-    paddingVertical: 8,
-    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.zambezi,
+    paddingVertical: spacing.sm,
+    paddingBottom: spacing.sm + 4,
     alignItems: 'center',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  bandRibbon: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   bandText: {
-    color: colors.white,
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '900',
-    letterSpacing: 0.7,
+    fontFamily: fonts.display,
+    color: colors.onZambezi,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    textShadowColor: 'rgba(9, 47, 34, 0.25)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 1,
   },
   sectionBody: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.xs,
   },
   splitCard: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    backgroundColor: '#F8FAFF',
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#DCE4F2',
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderBottomWidth: 4,
     overflow: 'hidden',
-    minHeight: 82,
-  },
-  splitCardMuted: {
-    backgroundColor: 'rgba(248,250,255,0.82)',
+    minHeight: 86,
+    marginBottom: spacing.xs,
   },
   cardLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     paddingLeft: spacing.md,
     paddingRight: spacing.xs,
     minWidth: 0,
@@ -614,163 +679,92 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    borderWidth: 3,
-    borderColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
-    ...shadows.card,
-  },
-  cardAvatarMuted: {
-    opacity: 0.65,
   },
   cardAvatarGlyph: {
+    fontFamily: fonts.display,
     color: colors.white,
-    fontSize: 20,
-    lineHeight: 24,
-    fontWeight: '900',
+    fontSize: 22,
+    lineHeight: 26,
+  },
+  cardAvatarGlyphLight: {
+    color: colors.zambezi,
   },
   cardAvatarTile: {
     position: 'absolute',
     right: -6,
     bottom: -5,
-    width: 21,
-    height: 23,
+    width: 20,
+    height: 22,
     borderRadius: 5,
     backgroundColor: colors.tileFace,
     borderWidth: 1,
-    borderColor: colors.tileEdge,
+    borderColor: colors.tileBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardAvatarTileText: {
+    fontFamily: fonts.display,
     color: colors.tileInk,
-    fontSize: 11,
-    fontWeight: '900',
+    fontSize: 12,
+    lineHeight: 14,
   },
   cardText: {
     flex: 1,
     minWidth: 0,
   },
   cardTitle: {
-    color: colors.pageInk,
+    fontFamily: fonts.body,
+    color: colors.ink,
     fontSize: 16,
     lineHeight: 21,
-    fontWeight: '900',
   },
   cardDetail: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
-    fontSize: 11,
-    lineHeight: 15,
-    fontWeight: '600',
+    fontSize: 13,
+    lineHeight: 18,
     marginTop: 2,
   },
   cardWarning: {
-    color: '#8A5A00',
-    fontSize: 10,
-    lineHeight: 14,
-    fontWeight: '700',
-    marginTop: 2,
+    fontFamily: fonts.body,
+    color: colors.marigoldDeep,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 3,
   },
   cardAction: {
     width: 84,
-    backgroundColor: colors.tabCream,
-    borderLeftWidth: 1,
-    borderLeftColor: '#EBE2C4',
+    backgroundColor: colors.marigoldSoft,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
   cardChevronCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(36,60,107,0.1)',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.marigold,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 3,
-  },
-  cardChevron: {
-    color: colors.pageInk,
-    fontSize: 18,
-    lineHeight: 20,
-    fontWeight: '900',
-    marginTop: -1,
+    marginBottom: 4,
   },
   cardActionText: {
-    color: colors.pageInk,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '900',
-    letterSpacing: 0.4,
+    fontFamily: fonts.body,
+    color: colors.onMarigold,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 0.3,
     textTransform: 'uppercase',
     textAlign: 'center',
   },
-  tourCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    borderWidth: 1.5,
-    borderColor: '#DCE4F2',
-    padding: spacing.md,
-  },
-  tourTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  tourIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.orangeSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  tourIconText: {
-    color: colors.orange,
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  tourTextWrap: {
-    flex: 1,
-  },
-  tourTitle: {
-    color: colors.pageInk,
-    fontSize: 16,
-    lineHeight: 21,
-    fontWeight: '900',
-    marginBottom: 1,
-  },
-  tourText: {
-    color: colors.inkSoft,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
-  },
-  closeCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#6C7F77',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: spacing.xs,
-  },
-  closeCircleText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '900',
-    lineHeight: 15,
-  },
-  tourButton: {
-    marginTop: spacing.md,
-    alignSelf: 'flex-start',
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.lg,
-  },
   pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.9,
+    transform: [{ translateY: 1 }],
   },
   resumeText: {
     marginBottom: spacing.xs,

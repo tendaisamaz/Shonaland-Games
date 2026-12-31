@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, Sheet } from '@/components/ui';
 import { OverlayBackground } from '@/components/OverlayBackground';
-import { colors, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, spacing, type as typography } from '@/theme/theme';
 
 /** S-30 Resume Prompt shell. Saved game restore arrives in Phase 7. */
 export default function ResumePromptScreen() {
@@ -20,9 +20,9 @@ export default function ResumePromptScreen() {
         }
       >
         <Card style={styles.card}>
-          <Text style={[typography.heading, styles.title]}>Pass & Play</Text>
-          <Text style={[typography.bodySoft, styles.detail]}>Turn 14 · 2 players · 2 hours ago</Text>
-          <Text style={[typography.small, styles.detail]}>
+          <Text style={styles.title}>Pass &amp; Play</Text>
+          <Text style={styles.detail}>Turn 14 · 2 players · 2 hours ago</Text>
+          <Text style={[typography.bodyMd, styles.text]}>
             Your provisional tiles are saved. Resume restores the board and rack exactly.
           </Text>
         </Card>
@@ -33,16 +33,27 @@ export default function ResumePromptScreen() {
 
 const styles = StyleSheet.create({
   card: {
+    borderRadius: 24,
     backgroundColor: colors.surface,
-    borderColor: 'rgba(255,255,255,0.9)',
+    gap: spacing.xs,
   },
   title: {
-    marginBottom: spacing.xs,
+    fontFamily: fonts.display,
+    color: colors.ink,
+    fontSize: 24,
+    lineHeight: 28,
   },
   detail: {
-    marginTop: 2,
+    fontFamily: fonts.body,
+    color: colors.zambezi,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  text: {
+    marginTop: spacing.xs,
   },
   actions: {
-    gap: spacing.xs,
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
   },
 });

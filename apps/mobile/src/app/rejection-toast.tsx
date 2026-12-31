@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
 import { Card, Toast } from '@/components/ui';
-import { colors, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, spacing, type as typography } from '@/theme/theme';
 
 const EXAMPLES = [
   "'zzz' isn't in our word list",
@@ -23,7 +23,6 @@ export default function RejectionToastScreen() {
       title="Rejection Toast"
       subtitle="S-33 state example"
       scroll={false}
-      contentStyle={styles.content}
       footer={
         visible ? (
           <Toast
@@ -43,20 +42,22 @@ export default function RejectionToastScreen() {
       }
     >
       <View style={styles.body}>
-        <Card>
-          <Text style={[typography.body, styles.title]}>Short, clear, never blocking</Text>
-          <Text style={typography.small}>
+        <Card style={styles.behaviourCard}>
+          <Text style={styles.title}>Short, clear, never blocking</Text>
+          <Text style={styles.copy}>
             The toast sits above the action bar. It names the problem and closes after a few seconds or when tapped.
             Invalid tiles stay on the board and no turn is lost.
           </Text>
         </Card>
         <Card style={styles.listCard}>
-          <Text style={[typography.label, styles.label]}>Copy strings (WF-7)</Text>
-          {EXAMPLES.map((example, index) => (
-            <Text key={example} style={[typography.small, styles.example, index === EXAMPLES.length - 1 && styles.last]}>
-              • {example}
-            </Text>
-          ))}
+          <Text style={styles.label}>Copy strings (WF-7)</Text>
+          <View style={styles.list}>
+            {EXAMPLES.map((example, index) => (
+              <Text key={example} style={[styles.example, index === EXAMPLES.length - 1 && styles.last]}>
+                • {example}
+              </Text>
+            ))}
+          </View>
         </Card>
       </View>
     </AppScreen>
@@ -64,25 +65,45 @@ export default function RejectionToastScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: 0,
-  },
   body: {
-    paddingHorizontal: spacing.xl,
     gap: spacing.lg,
   },
+  behaviourCard: {
+    paddingVertical: spacing.lg,
+  },
   title: {
-    fontWeight: '800',
+    fontFamily: fonts.display,
+    color: colors.ink,
+    fontSize: 24,
+    lineHeight: 28,
     marginBottom: spacing.xs,
+  },
+  copy: {
+    ...typography.bodyMd,
+    color: colors.inkSoft,
   },
   listCard: {
-    paddingBottom: spacing.md,
+    paddingVertical: spacing.lg,
   },
   label: {
-    marginBottom: spacing.xs,
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: spacing.sm,
+  },
+  list: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   example: {
-    paddingVertical: 5,
+    fontFamily: fonts.body,
+    color: colors.ink,
+    fontSize: 13,
+    lineHeight: 19,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -93,15 +114,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   hiddenText: {
-    color: 'rgba(255,255,255,0.86)',
+    flex: 1,
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
     fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
+    lineHeight: 17,
   },
   showLink: {
-    color: '#FFD27A',
-    fontWeight: '900',
+    fontFamily: fonts.body,
+    color: colors.zambezi,
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

@@ -6,7 +6,7 @@ import { BottomTabs } from '@/components/BottomTabs';
 import { Card } from '@/components/ui';
 import { loadStats, type AppStats } from '@/lib/stats';
 import { loadVocabulary } from '@/lib/vocabulary';
-import { colors, radii, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, spacing, type as typography } from '@/theme/theme';
 
 /** S-25 Stats: real local numbers from finished games and the vocabulary list. */
 export default function StatsScreen() {
@@ -34,18 +34,20 @@ export default function StatsScreen() {
   const games = stats?.gamesFinished ?? 0;
   const winRate = games > 0 ? `${Math.round(((stats?.firstPlayerWins ?? 0) / games) * 100)}%` : '—';
   const cards = [
-    { label: 'Games', value: String(games), detail: 'Finished local games' },
+    { label: 'Games', value: String(games), detail: 'Finished local games', tone: colors.zambezi },
     {
       label: 'Win rate',
       value: winRate,
       detail: 'Player 1 wins in local Pass & Play',
+      tone: colors.terracotta,
     },
     {
       label: 'Best play',
       value: stats && stats.bestPlay > 0 ? String(stats.bestPlay) : '—',
       detail: stats?.bestWord ? `Word: ${stats.bestWord}` : 'One move score',
+      tone: colors.marigoldDeep,
     },
-    { label: 'Words learned', value: String(wordsLearned), detail: 'In your vocabulary' },
+    { label: 'Words learned', value: String(wordsLearned), detail: 'In your vocabulary', tone: colors.matobo },
   ];
 
   return (
@@ -53,20 +55,20 @@ export default function StatsScreen() {
       <View style={styles.grid}>
         {cards.map((stat) => (
           <Card key={stat.label} style={styles.statCard}>
-            <Text style={styles.statValue}>{stat.value}</Text>
+            <Text style={[styles.statValue, { color: stat.tone }]}>{stat.value}</Text>
             <Text style={styles.statLabel}>{stat.label}</Text>
-            <Text style={[typography.caption, styles.statDetail]}>{stat.detail}</Text>
+            <Text style={styles.statDetail}>{stat.detail}</Text>
           </Card>
         ))}
       </View>
 
       <Card style={styles.moreCard}>
-        <View style={styles.row}>
-          <Text style={typography.bodySoft}>Words played in finished games</Text>
+        <View style={[styles.row, styles.rowDivider]}>
+          <Text style={styles.rowLabel}>Words played in finished games</Text>
           <Text style={styles.rowValue}>{stats?.wordsPlayed ?? 0}</Text>
         </View>
-        <View style={[styles.row, styles.lastRow]}>
-          <Text style={typography.bodySoft}>Player 1 wins (Pass &amp; Play only)</Text>
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>Player 1 wins (Pass &amp; Play only)</Text>
           <Text style={styles.rowValue}>
             {stats?.firstPlayerWins ?? 0} of {games}
           </Text>
@@ -74,18 +76,18 @@ export default function StatsScreen() {
       </Card>
 
       {stats && games === 0 ? (
-        <Card style={styles.note}>
-          <Text style={[typography.body, styles.noteTitle]}>No finished games yet</Text>
-          <Text style={typography.small}>
+        <View style={styles.notice}>
+          <Text style={styles.noticeTitle}>No finished games yet</Text>
+          <Text style={styles.noticeText}>
             Start a game and finish it. Final scores, your best play and words learned will show here.
           </Text>
-        </Card>
+        </View>
       ) : (
-        <Text style={[typography.caption, styles.noteText]}>
-          Win rate tracks Player 1 in local Pass &amp; Play games only. Games against a bot count toward Games, Best play and Words learned, but not the win rate. Online stats will arrive with online play.
+        <Text style={styles.noteText}>
+          Win rate tracks Player 1 in local Pass &amp; Play games only. Games against a bot count toward Games, Best
+          play and Words learned, but not the win rate. Online stats will arrive with online play.
         </Text>
       )}
-
     </AppScreen>
   );
 }
@@ -94,30 +96,31 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'stretch',
     gap: spacing.md,
   },
   statCard: {
     width: '47%',
     flexGrow: 1,
-    borderRadius: radii.card,
-    paddingVertical: spacing.xl,
+    borderRadius: 20,
+    paddingVertical: spacing.lg,
     alignItems: 'flex-start',
+    gap: spacing.xs,
   },
   statValue: {
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: '900',
-    color: colors.ink,
-    marginBottom: 2,
+    fontFamily: fonts.display,
+    fontSize: 32,
+    lineHeight: 36,
+    letterSpacing: 0.25,
   },
   statLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '800',
-    color: colors.inkSoft,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
   },
   statDetail: {
-    marginTop: 2,
+    ...typography.bodyMd,
   },
   moreCard: {
     paddingVertical: spacing.sm,
@@ -126,29 +129,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingVertical: spacing.sm,
     gap: spacing.sm,
   },
-  lastRow: {
-    borderBottomWidth: 0,
+  rowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  rowLabel: {
+    ...typography.bodyMd,
+    flex: 1,
+    paddingRight: spacing.sm,
   },
   rowValue: {
+    fontFamily: fonts.mono,
+    fontSize: 20,
+    lineHeight: 24,
     color: colors.ink,
-    fontSize: 15,
-    fontWeight: '900',
   },
-  note: {
-    backgroundColor: colors.surfaceAlt,
+  notice: {
+    backgroundColor: colors.surfaceLow,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.xs,
   },
-  noteTitle: {
-    fontWeight: '800',
-    marginBottom: spacing.xs,
+  noticeTitle: {
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
+  },
+  noticeText: {
+    ...typography.bodyMd,
   },
   noteText: {
-    color: 'rgba(255,255,255,0.86)',
+    ...typography.caption,
+    color: colors.inkSoft,
     textAlign: 'center',
-    fontWeight: '600',
   },
 });

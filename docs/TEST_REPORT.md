@@ -1,6 +1,6 @@
 # Test Pass Report — Phase 11 (spec §20)
 
-Date: 2026-12-31 (updated)
+Date: 2026-12-31 (updated after the Zambezi & Msasa redesign)
 Branch: `freebuff/0025cf14b71e68406fc8cf55`
 
 This report records what was checked in the cloud VM and what stays blocked. It is honest about gaps. No phone or native build was available.
@@ -24,12 +24,29 @@ This report records what was checked in the cloud VM and what stays blocked. It 
 - **Integration:** seeded bot-vs-bot simulation terminates; save/resume tests in the engine pass. Bot test checks every generated move through `validatePlacement`. Bot action test now checks Easy's 20% pass roll returns `PASS`.
 - **Online:** online play and cloud save are not built. Supabase email-code sign-in and session storage are in place. The app is connected to the hosted Supabase project (`ykzkjvlipalrccrhbvks`). Sign-in is labelled "Sign in or sign up" and uses a 6-digit email code. The live email send and verify path was not tested from this VM; the UI flow was checked in the web preview up to the code step, and earlier against a temporary mock endpoint.
 
+## UI redesign check — "Zambezi & Msasa" (2026-12-31)
+
+- The app UI was restyled to the "Zambezi & Msasa" design system (see `docs/UI_DIRECTION.md`): Zambezi teal `#0F5C5E`, marigold `#FFB703`, Msasa terracotta `#C84B31`, Matobo indigo `#4338CA`, soapstone cream `#FAF6F0`, white cards and carved cream tiles.
+- Fonts are bundled in `apps/mobile/assets/fonts/`: Boogaloo (display), Capriola (body), Spline Sans Mono SemiBold (numbers and labels) and Material Symbols / Material Symbols Filled (icons), with `LICENSES.txt`. No new npm packages were added. On web the app loads them with `fetch` + `FontFace` in `src/theme/use-app-fonts.ts`; native uses `useFonts` in `_layout.tsx` (not phone-tested).
+- All screens and game overlays were restyled: welcome, home, sign-in, play, setup, settings, learn, stats, about, how-to-play, suggest, wallet, active-games, consent, offline, version-warning, results, word detail, game board, pause, exchange, blank picker, boosts, boost offer, hint/spy, tiles remaining, handoff, resume, post-play card and rejection toast.
+- `cd apps/mobile && npx tsc --noEmit` passes (exit 0) after the redesign.
+- All 31 screenshot routes were opened in the web preview at 390×844 with no console errors and no horizontal overflow.
+- A full turn was played live in the web preview on the saved Pass & Play game "You vs Tendai" (Turn 1) using the new bundle:
+  - Placed one tile at the centre square and tapped `Submit word`: the dark rejection toast showed "Words need at least 2 tiles" with a dismiss X.
+  - Recalled the tile and placed `s`, `u`, `g`, `a` across row 8 through the centre (row 8, columns 7–10). An earlier attempt with `s h u g a` was rejected as not in the word list: `sh` is one tile unit in this tile set, so separate `s` and `h` tiles do not spell the word-list entry `shuga`. `suga` was accepted.
+  - Submit opened the Post-Play Card: "NICE PLAY!", "You · +14 points", tiles `s u g a`, word "suga", "No English meaning in this draft word list yet.", `+14`, "Open word detail ›", the note that the card stays until `Pass to Tendai` and folds to a mini bar after 6 seconds, `Add to vocabulary`, `Pass to Tendai` and `Hide to mini bar`.
+  - Tapped `Pass to Tendai`: the handoff overlay covered the board and rack with "PASS THE DEVICE TO", "Tendai", "Player 2 · Turn 2" and `I'm Tendai, ready`.
+  - Tapped `I'm Tendai, ready`: the overlay closed. The header showed "Tendai's turn", scores read You 14 · Tendai 0, the board kept `suga` and the rack refilled to `i zh pf k f o e`.
+- `screenshots/` was updated with new captures of the same 31 screens (390×844 each, except the four live-turn screens `11-game`, `23-post-play`, `24-handoff` and `26-rejection-toast` at 384×659). `screenshots/31-sign-in-code.png` was captured with a mocked `/auth/v1/otp` response to reach the code step; no email was sent and no code was verified.
+
 ## Web preview checks (Expo web, Chromium)
+
+> Unless marked, the checks in this section were done before the redesign. They cover flows, input and logic; the redesign changed look and shared parts. On the new bundle, the 31-route smoke check and the live Pass & Play turn in the section above were run.
 
 Checked in the browser preview on the final bundle:
 
 - Splash → Welcome screen → Sign In → Play as Guest → Home; the saved guest choice skips Welcome on later launches.
-- Home: Guest top bar, orange NEW GAME, Your Turn, Not Your Turn, Game Invitations, Others, and bottom tabs (Home, Learn, Stats, Settings).
+- Home: Guest top bar, marigold NEW GAME, Your Turn, Not Your Turn, Game Invitations, Others, and bottom tabs (Home, Learn, Stats, Settings).
 - Home launch resume prompt (S-30): shows saved game summary with Resume game, Discard saved game and Later.
 - New Game: search filter, Practice with Muku, Pass & Play, and Others rows; online placeholders removed.
 - Player Selection: selected player circles with remove buttons and Add Player, Muku difficulty card, player search, Select buttons, and Start Match. Practice with Muku starts You vs Muku; Pass & Play starts You, Tendai and Rudo.
@@ -55,7 +72,7 @@ Checked in the browser preview on the final bundle:
 ## Not verified or not built
 
 - **Supabase sign-in:** the hosted project is set up. The remote auth config was checked through the Supabase Management API: code length is 6 digits, code expiry is 3600 seconds, and custom SMTP is live (Hostinger, sender `admin@shonaland.com`, rate limit 30 emails per hour). The two email templates are saved in `supabase/templates/` and declared in `supabase/config.jsonc` (Magic link or OTP and Confirm sign up). Both use `{{ .Token }}` and match the remote templates byte for byte. Live email delivery to a real inbox was not tested from this VM; test it in the app. Session storage on web uses localStorage. Native SecureStore chunking was not tested on a phone.
-- **No phone or native build:** iOS/Android layout, touch drag, pinch, long-press, haptics, performance, store build and a small-phone usability test (3–5 people) were not done. These stay blocked. Pinch, double-tap, placement and refill animation were checked in the web preview with mouse and synthetic touch only.
+- **No phone or native build:** iOS/Android layout, touch drag, pinch, long-press, haptics, performance, store build and a small-phone usability test (3–5 people) were not done. These stay blocked. Pinch, double-tap, placement and refill animation were checked in the web preview with mouse and synthetic touch only. Native font loading (`useFonts` with the bundled Boogaloo, Capriola, Spline Sans Mono and Material Symbols files) was not tested on a device; on web the fonts were checked visually in the preview.
 - **Native sound and offline detection:** sound tones work on web only; the Offline banner uses browser online/offline events. Native is treated as online and silent. Native audio assets and a connectivity library are still needed.
 - **Tileset tuning:** the vowel target was raised from 40% to 45% and tile set `0.2.0-draft` was rebuilt (12 a, 8 e, 10 i, 7 o, 8 u). The 100-game Hard simulation now shows 8.06% scoreless turns, inside the 5–15% target (3,708 turns, avg 65 ms, max 477 ms). The tileset stays draft until the lexicon review, Shona reviewer and licence decisions are done.
 - **Bot cross-check sets:** the generator filters candidates through `validatePlacement` instead of explicit prefix cross-check sets. Moves are legal, but crowded boards may hit the 500 ms budget sooner.

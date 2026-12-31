@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FeltBackground } from '@/components/FeltBackground';
 import { Tile } from '@/components/ui';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
 import { getCurrentSession } from '@/lib/auth';
@@ -34,8 +33,6 @@ export default function SplashScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl }]}>
-      <FeltBackground />
-
       <View style={styles.center}>
         <View style={styles.logoWrap}>
           <Text allowFontScaling={false} style={styles.kicker}>
@@ -72,7 +69,7 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.felt,
+    backgroundColor: colors.zambezi,
     justifyContent: 'space-between',
     paddingHorizontal: spacing.xxl,
     overflow: 'hidden',
@@ -86,10 +83,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   kicker: {
-    color: 'rgba(255,255,255,0.92)',
+    color: colors.zambeziSoft,
     fontSize: 18,
     lineHeight: 22,
-    fontWeight: '900',
     letterSpacing: 10,
     marginLeft: 10,
     marginBottom: 2,
@@ -116,9 +112,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 3,
     marginTop: 4,
-    textShadowColor: 'rgba(9, 47, 34, 0.4)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
   },
   tagline: {
     color: 'rgba(255,255,255,0.9)',
@@ -143,11 +136,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.22)',
   },
   segmentOn: {
-    backgroundColor: '#F3FFE9',
-    boxShadow: '0 0 8px rgba(243, 255, 233, 0.55)',
+    backgroundColor: colors.marigold,
   },
   footerText: {
-    color: 'rgba(255,255,255,0.86)',
+    color: colors.zambeziSoft,
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '700',

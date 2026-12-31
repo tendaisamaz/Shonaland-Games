@@ -11,11 +11,13 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ChevronRibbon } from '@/components/ChevronRibbon';
 import { FeltBackground } from '@/components/FeltBackground';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import {
   Board,
   Button,
+  Icon,
   OptionButton,
   ScoreChip,
   Sheet,
@@ -58,7 +60,7 @@ import { useSettings } from '@/lib/settings';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { hapticTap, playSound, type SoundEvent } from '@/lib/sound';
-import { colors, layout, radii, shadows, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, layout, radii, shadows, spacing, type as typography } from '@/theme/theme';
 
 type SheetName =
   | 'pause'
@@ -174,6 +176,12 @@ function engineErrorCopy(error?: string): string {
   }
 }
 
+const BAR_ICONS: Record<string, string> = {
+  '↺': 'replay',
+  '⇄': 'swap_horiz',
+  '⤨': 'open_in_full',
+};
+
 function BarIcon({
   glyph,
   count,
@@ -187,6 +195,7 @@ function BarIcon({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const iconName = BAR_ICONS[glyph];
   return (
     <Pressable
       onPress={onPress}
@@ -194,9 +203,20 @@ function BarIcon({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.barButton, pressed && styles.pressed, disabled && styles.barButtonDisabled]}
+      style={({ pressed }) => [
+        styles.barButton,
+        count !== undefined && styles.barButtonCount,
+        pressed && styles.pressed,
+        disabled && styles.barButtonDisabled,
+      ]}
     >
-      {count !== undefined ? <Text style={styles.barCount}>{count}</Text> : <Text style={styles.barGlyph}>{glyph}</Text>}
+      {count !== undefined ? (
+        <Text style={styles.barCount}>{count}</Text>
+      ) : iconName ? (
+        <Icon name={iconName} size={20} color={colors.ink} />
+      ) : (
+        <Text style={styles.barGlyph}>{glyph}</Text>
+      )}
     </Pressable>
   );
 }
@@ -1408,73 +1428,76 @@ export default function GameScreen() {
     <View style={styles.root}>
       <FeltBackground />
 
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
-        <Pressable
-          onPress={() => setSheet('pause')}
-          accessibilityRole="button"
-          accessibilityLabel="Open game menu"
-          hitSlop={8}
-          style={({ pressed }) => [styles.topCircle, pressed && styles.pressed]}
-        >
-          <Text style={styles.backGlyph}>‹</Text>
-        </Pressable>
-        <View style={styles.turnPill}>
-          <Text style={styles.turnText} numberOfLines={1}>
-            {player.isBot ? `${player.name} is thinking…` : turnLabel(player.name)}
-          </Text>
+      <View style={[styles.matchHeader, { paddingTop: insets.top + spacing.sm }]}>
+        <View style={styles.topBar}>
+          <Pressable
+            onPress={() => setSheet('pause')}
+            accessibilityRole="button"
+            accessibilityLabel="Open game menu"
+            hitSlop={8}
+            style={({ pressed }) => [styles.topCircle, pressed && styles.pressed]}
+          >
+            <Icon name="arrow_back_ios_new" size={17} color={colors.onZambezi} />
+          </Pressable>
+          <View style={styles.turnPill}>
+            <Text style={styles.turnText} numberOfLines={1}>
+              {player.isBot ? `${player.name} is thinking…` : turnLabel(player.name)}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setSheet('pause')}
+            accessibilityRole="button"
+            accessibilityLabel="Pause menu"
+            hitSlop={8}
+            style={({ pressed }) => [styles.topCircle, pressed && styles.pressed]}
+          >
+            <Icon name="pause" size={20} color={colors.onZambezi} />
+          </Pressable>
         </View>
-        <Pressable
-          onPress={() => setSheet('pause')}
-          accessibilityRole="button"
-          accessibilityLabel="Pause menu"
-          hitSlop={8}
-          style={({ pressed }) => [styles.topCircle, pressed && styles.pressed]}
-        >
-          <Text style={styles.pauseGlyph}>⏸</Text>
-        </Pressable>
+
+        {game.players.length <= 2 ? (
+          <View style={styles.scoreRow}>
+            {game.players.map((item, index) => (
+              <ScoreChip
+                key={item.id}
+                name={item.isBot ? `${item.name} (Bot)` : item.name}
+                score={item.score}
+                active={index === game.currentPlayerIndex}
+                onPress={() => setSheet('tiles')}
+                style={styles.scoreChip}
+              />
+            ))}
+          </View>
+        ) : (
+          <View style={styles.compactScoreRow}>
+            {game.players.map((item, index) => {
+              const active = index === game.currentPlayerIndex;
+              return (
+                <Pressable
+                  key={item.id}
+                  testID={`score-${item.id}`}
+                  onPress={() => setSheet('tiles')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.name}, ${item.score} points${active ? ', current player' : ''}`}
+                  style={({ pressed }) => [
+                    styles.compactChip,
+                    active && styles.compactChipActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text numberOfLines={1} style={[styles.compactName, active && styles.compactNameActive]}>
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.compactScore, active && styles.compactScoreActive]}>{item.score}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+        <ChevronRibbon style={styles.headerRibbon} height={10} opacity={0.34} />
       </View>
 
       {!online ? <OfflineBanner style={styles.offlineWrap} /> : null}
-
-      {game.players.length <= 2 ? (
-        <View style={styles.scoreRow}>
-          {game.players.map((item, index) => (
-            <ScoreChip
-              key={item.id}
-              name={item.isBot ? `${item.name} (Bot)` : item.name}
-              score={item.score}
-              active={index === game.currentPlayerIndex}
-              onPress={() => setSheet('tiles')}
-              style={styles.scoreChip}
-            />
-          ))}
-        </View>
-      ) : (
-        <View style={styles.compactScoreRow}>
-          {game.players.map((item, index) => {
-            const active = index === game.currentPlayerIndex;
-            return (
-              <Pressable
-                key={item.id}
-                testID={`score-${item.id}`}
-                onPress={() => setSheet('tiles')}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.name}, ${item.score} points${active ? ', current player' : ''}`}
-                style={({ pressed }) => [
-                  styles.compactChip,
-                  active && styles.compactChipActive,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text numberOfLines={1} style={[styles.compactName, active && styles.compactNameActive]}>
-                  {item.name}
-                </Text>
-                <Text style={[styles.compactScore, active && styles.compactScoreActive]}>{item.score}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
 
       <View style={styles.boardZone}>
         <View ref={boardWrapRef} style={styles.boardWrap} collapsable={false}>
@@ -1526,7 +1549,7 @@ export default function GameScreen() {
         <View style={styles.passWrap}>
           <Button
             label={submitLabel}
-            variant={pendingCount > 0 ? 'primary' : 'secondary'}
+            variant="primary"
             size="md"
             accessibilityLabel={
               pendingCount > 0
@@ -1933,6 +1956,7 @@ export default function GameScreen() {
             >
               <Text style={styles.fitText}>Fit</Text>
             </Pressable>
+            <ChevronRibbon style={styles.zoomRibbon} height={10} opacity={0.34} />
           </View>
           <View
             style={styles.zoomViewport}
@@ -2064,23 +2088,35 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   loadingText: {
-    color: colors.white,
-    fontSize: 16,
-    fontWeight: '800',
+    color: colors.ink,
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  matchHeader: {
+    backgroundColor: colors.zambezi,
+    paddingBottom: spacing.xs,
+    position: 'relative',
+  },
+  headerRibbon: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.xs,
+    paddingBottom: spacing.sm,
   },
   topCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.32)',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.zambeziDeep,
+    borderWidth: 2,
+    borderColor: colors.inversePrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2099,29 +2135,30 @@ const styles = StyleSheet.create({
   turnPill: {
     flex: 1,
     marginHorizontal: spacing.md,
-    height: 34,
+    minHeight: 34,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(17, 76, 53, 0.62)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: colors.zambeziDeep,
+    borderWidth: 1.5,
+    borderColor: colors.marigold,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: spacing.xs,
     maxWidth: 240,
     alignSelf: 'center',
   },
   turnText: {
-    color: colors.white,
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '900',
-    letterSpacing: 0.2,
+    color: colors.marigold,
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 22,
+    letterSpacing: 0.4,
     paddingHorizontal: spacing.sm,
   },
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.md,
     gap: spacing.sm,
   },
   scoreChip: {
@@ -2131,7 +2168,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.md,
     gap: 6,
   },
   compactChip: {
@@ -2140,53 +2177,49 @@ const styles = StyleSheet.create({
     minHeight: 50,
     borderRadius: radii.button,
     borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.3)',
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderColor: colors.inversePrimary,
+    backgroundColor: colors.zambeziDeep,
     paddingVertical: 5,
     paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   compactChipActive: {
-    backgroundColor: '#FFF3DE',
-    borderColor: '#FFFFFF',
-    boxShadow: '0 4px 10px rgba(9, 47, 34, 0.22)',
+    backgroundColor: colors.marigoldSoft,
+    borderColor: colors.marigold,
+    borderWidth: 2,
   },
   compactName: {
     maxWidth: '100%',
-    color: 'rgba(255,255,255,0.9)',
+    color: colors.zambeziSoft,
+    fontFamily: fonts.body,
     fontSize: 11,
     lineHeight: 14,
-    fontWeight: '800',
   },
   compactNameActive: {
-    color: colors.inkSoft,
+    color: colors.onMarigold,
   },
   compactScore: {
-    color: colors.white,
-    fontSize: 22,
-    lineHeight: 25,
-    fontWeight: '900',
+    color: colors.onZambezi,
+    fontFamily: fonts.mono,
+    fontSize: 20,
+    lineHeight: 24,
   },
   compactScoreActive: {
-    color: colors.ink,
+    color: colors.onMarigold,
   },
   boardZone: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.boardZone,
-    borderRadius: 22,
+    backgroundColor: colors.page,
     marginHorizontal: spacing.sm,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.7)',
-    boxShadow: '0 4px 12px rgba(9, 47, 34, 0.16)',
     overflow: 'hidden',
   },
   rackArea: {
-    paddingHorizontal: 10,
+    paddingHorizontal: spacing.sm,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs,
   },
@@ -2198,34 +2231,35 @@ const styles = StyleSheet.create({
   },
   rackHint: {
     flex: 1,
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 11,
-    lineHeight: 15,
-    fontWeight: '700',
+    color: colors.inkSoft,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 16,
   },
   zoomLink: {
     marginLeft: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
     minHeight: 44,
     justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.border,
   },
   zoomLinkText: {
-    color: colors.white,
-    fontSize: 11,
-    fontWeight: '900',
+    color: colors.ink,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 16,
   },
   rackTray: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E9F7EF',
-    borderRadius: 16,
+    backgroundColor: colors.surfaceHigh,
+    borderRadius: radii.card,
     padding: 9,
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.85)',
+    borderColor: colors.border,
     ...shadows.card,
   },
   rackSlot: {
@@ -2236,44 +2270,48 @@ const styles = StyleSheet.create({
   emptySlot: {
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#B7D4C5',
-    backgroundColor: 'rgba(255,255,255,0.45)',
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceLow,
   },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.feltDark,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: colors.zambezi,
+    borderTopWidth: 2,
+    borderTopColor: colors.zambeziDeep,
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.sm,
-    boxShadow: '0 -4px 12px rgba(9, 47, 34, 0.2)',
   },
   barButton: {
     width: 44,
     height: 44,
-    borderRadius: 21,
-    backgroundColor: '#F7FCF9',
+    borderRadius: 22,
+    backgroundColor: colors.surface,
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.9)',
+    borderColor: colors.border,
+    borderBottomWidth: 4,
+    borderBottomColor: '#BFAE94',
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.buttonWhite,
+  },
+  barButtonCount: {
+    backgroundColor: colors.zambeziDeep,
+    borderColor: colors.inversePrimary,
+    borderBottomWidth: 2,
   },
   barButtonDisabled: {
     opacity: 0.4,
   },
   barGlyph: {
-    color: colors.accentDark,
-    fontSize: 21,
-    lineHeight: 25,
-    fontWeight: '900',
+    color: colors.ink,
+    fontSize: 20,
+    lineHeight: 24,
   },
   barCount: {
-    color: colors.accentDark,
-    fontSize: 12,
-    lineHeight: 15,
-    fontWeight: '900',
+    color: colors.marigold,
+    fontFamily: fonts.mono,
+    fontSize: 13,
+    lineHeight: 16,
   },
   passWrap: {
     flex: 1,
@@ -2323,20 +2361,20 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#86B7A3',
+    borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   checkActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    backgroundColor: colors.zambezi,
+    borderColor: colors.zambezi,
   },
   checkTick: {
     color: colors.white,
+    fontFamily: fonts.body,
     fontSize: 12,
-    fontWeight: '900',
     lineHeight: 15,
   },
   tilesGrid: {
@@ -2347,24 +2385,28 @@ const styles = StyleSheet.create({
   tileCountCell: {
     width: '22%',
     flexGrow: 1,
-    minHeight: 50,
-    borderRadius: radii.tiny + 3,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    minHeight: 56,
+    borderRadius: radii.tile,
+    backgroundColor: colors.tileFace,
+    borderWidth: 2,
+    borderColor: colors.tileBorder,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.tileLip,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing.sm,
   },
   tileCountUnit: {
-    color: colors.ink,
-    fontWeight: '900',
-    fontSize: 16,
+    color: colors.tileInk,
+    fontFamily: fonts.display,
+    fontSize: 20,
+    lineHeight: 24,
   },
   tileCountValue: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: '700',
+    color: colors.inkSoft,
+    fontFamily: fonts.mono,
+    fontSize: 12,
+    lineHeight: 14,
     marginTop: 1,
   },
   blankPreview: {
@@ -2379,8 +2421,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   blankGroupLabel: {
-    color: colors.accentDark,
+    color: colors.zambezi,
     marginBottom: spacing.xs,
+    letterSpacing: 0.6,
   },
   blankUnits: {
     flexDirection: 'row',
@@ -2388,24 +2431,25 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   blankChip: {
-    minWidth: 42,
-    height: 38,
+    minWidth: 44,
+    height: 40,
     paddingHorizontal: 8,
-    borderRadius: radii.tiny + 3,
-    borderWidth: 1,
+    borderRadius: radii.tile,
+    borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   blankChipActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    backgroundColor: colors.zambezi,
+    borderColor: colors.zambezi,
   },
   blankChipText: {
     color: colors.ink,
-    fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 20,
   },
   blankChipTextActive: {
     color: colors.white,
@@ -2417,13 +2461,21 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 60,
-    backgroundColor: colors.felt,
+    backgroundColor: colors.page,
   },
   zoomHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: colors.zambezi,
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.lg + 4,
+    position: 'relative',
+  },
+  zoomRibbon: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   zoomHeaderText: {
     flex: 1,
@@ -2431,33 +2483,34 @@ const styles = StyleSheet.create({
     paddingRight: spacing.sm,
   },
   zoomTitle: {
-    color: colors.white,
-    fontSize: 18,
-    fontWeight: '900',
-    lineHeight: 22,
+    color: colors.onZambezi,
+    fontFamily: fonts.display,
+    fontSize: 24,
+    lineHeight: 28,
   },
   zoomSubtitle: {
-    color: 'rgba(255,255,255,0.86)',
-    fontSize: 11,
-    fontWeight: '700',
+    color: colors.zambeziSoft,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 16,
     marginTop: 2,
   },
   fitButton: {
     flexShrink: 0,
-    height: 38,
+    height: 40,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderWidth: 2,
-    borderColor: '#D2E8DC',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.buttonWhite,
   },
   fitText: {
-    color: colors.accentDark,
-    fontSize: 13,
-    fontWeight: '900',
+    color: colors.zambezi,
+    fontFamily: fonts.display,
+    fontSize: 16,
+    lineHeight: 20,
   },
   zoomViewport: {
     flex: 1,
@@ -2479,9 +2532,9 @@ const styles = StyleSheet.create({
   zoomRack: {
     paddingHorizontal: 10,
     paddingTop: spacing.xs,
-    backgroundColor: 'rgba(17, 76, 53, 0.42)',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: colors.page,
+    borderTopWidth: 2,
+    borderTopColor: colors.border,
   },
   zoomRackHintRow: {
     paddingHorizontal: spacing.xs,
@@ -2520,10 +2573,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   glossWord: {
-    color: colors.ink,
+    color: colors.zambezi,
+    fontFamily: fonts.display,
     fontSize: 30,
-    lineHeight: 36,
-    fontWeight: '900',
+    lineHeight: 34,
     marginBottom: 2,
   },
   glossPos: {
@@ -2535,16 +2588,17 @@ const styles = StyleSheet.create({
   },
   placePreview: {
     borderRadius: radii.card,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
     borderColor: colors.border,
     padding: spacing.md,
     marginBottom: spacing.sm,
   },
   placePreviewText: {
-    color: colors.ink,
-    fontSize: 18,
-    fontWeight: '900',
+    color: colors.zambezi,
+    fontFamily: fonts.display,
+    fontSize: 20,
+    lineHeight: 24,
   },
   placeAtNote: {
     marginTop: 2,
@@ -2557,8 +2611,9 @@ const styles = StyleSheet.create({
   },
   stepperLabel: {
     color: colors.ink,
+    fontFamily: fonts.body,
     fontSize: 15,
-    fontWeight: '800',
+    lineHeight: 22,
   },
   stepper: {
     flexDirection: 'row',
@@ -2571,21 +2626,22 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentSoft,
-    borderWidth: 1.5,
+    backgroundColor: colors.zambeziSoft,
+    borderWidth: 2,
     borderColor: colors.border,
   },
   stepperButtonText: {
-    color: colors.accentDark,
+    color: colors.zambeziDeep,
+    fontFamily: fonts.display,
     fontSize: 22,
     lineHeight: 26,
-    fontWeight: '900',
   },
   stepperValue: {
     minWidth: 34,
     textAlign: 'center',
     color: colors.ink,
-    fontSize: 19,
-    fontWeight: '900',
+    fontFamily: fonts.mono,
+    fontSize: 18,
+    lineHeight: 22,
   },
 });

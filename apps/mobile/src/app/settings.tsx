@@ -1,4 +1,4 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
 import { BottomTabs } from '@/components/BottomTabs';
@@ -7,35 +7,54 @@ import { LexiconUpdateCard } from '@/components/LexiconUpdateCard';
 import { Card } from '@/components/ui';
 import { useAuthSession } from '@/lib/auth';
 import { updateSettings, useSettings } from '@/lib/settings';
-import { colors, spacing } from '@/theme/theme';
+import { colors, fonts, spacing } from '@/theme/theme';
+
+function Toggle({
+  value,
+  onValueChange,
+  label,
+  hint,
+}: {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <Pressable
+      onPress={() => onValueChange(!value)}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: value }}
+      hitSlop={6}
+      style={[styles.track, value ? styles.trackOn : styles.trackOff]}
+    >
+      <View style={[styles.thumb, value ? styles.thumbOn : styles.thumbOff]} />
+    </Pressable>
+  );
+}
 
 function SwitchRow({
   title,
   detail,
   value,
   onValueChange,
+  first = false,
 }: {
   title: string;
   detail?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
+  first?: boolean;
 }) {
   return (
-    <View style={styles.switchRow}>
+    <View style={[styles.switchRow, !first && styles.switchRowDivider]}>
       <View style={styles.switchText}>
         <Text style={styles.switchTitle}>{title}</Text>
         {detail ? <Text style={styles.switchDetail}>{detail}</Text> : null}
       </View>
-      <View style={styles.switchTouch}>
-        <Switch
-          value={value}
-          onValueChange={onValueChange}
-          trackColor={{ false: '#A9C4B8', true: colors.accent }}
-          thumbColor={colors.surface}
-          accessibilityLabel={title}
-          accessibilityHint={detail}
-        />
-      </View>
+      <Toggle value={value} onValueChange={onValueChange} label={title} hint={detail} />
     </View>
   );
 }
@@ -55,6 +74,7 @@ export default function SettingsScreen() {
           detail="Short tones for place, submit and errors (web preview in this build)"
           value={settings.soundEffects}
           onValueChange={(value) => void updateSettings({ soundEffects: value })}
+          first
         />
         <SwitchRow
           title="Haptics"
@@ -79,15 +99,15 @@ export default function SettingsScreen() {
       <LexiconUpdateCard />
 
       <Card style={styles.linksCard}>
-        <ListRow icon="?" title="How to Play" detail="One-minute tour" onPress={() => router.push('/how-to-play')} />
+        <ListRow iconName="help" title="How to Play" detail="One-minute tour" onPress={() => router.push('/how-to-play')} />
         <ListRow
-          icon="☁"
+          iconName="cloud"
           title="Your account"
           detail={session ? `Signed in as ${session.user.email ?? 'your account'}` : 'Sign in or sign up with email, or play as guest'}
           onPress={() => router.push('/sign-in')}
         />
         <ListRow
-          icon="i"
+          iconName="info"
           title="About / Licences"
           detail="Versions, attribution and Shonaland"
           onPress={() => router.push('/about')}
@@ -100,11 +120,11 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   sectionLabel: {
-    color: colors.accentDark,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '900',
-    letterSpacing: 0.9,
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
     marginBottom: spacing.xs,
   },
@@ -114,28 +134,59 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 54,
   },
+  switchRowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.md,
+    marginTop: 2,
+  },
   switchText: {
     flex: 1,
     paddingRight: spacing.md,
   },
-  switchTouch: {
-    minWidth: 56,
-    minHeight: 44,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
   switchTitle: {
+    fontFamily: fonts.body,
     color: colors.ink,
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 22,
   },
   switchDetail: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
+    fontSize: 13,
+    lineHeight: 18,
     marginTop: 2,
+  },
+  track: {
+    width: 56,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    paddingHorizontal: 3,
+    justifyContent: 'center',
+  },
+  trackOn: {
+    backgroundColor: colors.zambezi,
+    borderColor: colors.zambeziDeep,
+    alignItems: 'flex-end',
+  },
+  trackOff: {
+    backgroundColor: colors.surfaceHigh,
+    borderColor: colors.border,
+    alignItems: 'flex-start',
+  },
+  thumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+  },
+  thumbOn: {
+    backgroundColor: colors.marigold,
+  },
+  thumbOff: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   linksCard: {
     paddingVertical: spacing.xs,

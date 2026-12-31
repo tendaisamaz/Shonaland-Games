@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
-import { Button, Card, Tile } from '@/components/ui';
+import { Button, Tile } from '@/components/ui';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
 import { markTourSeen } from '@/lib/flags';
-import { colors, radii, shadows, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, radii, spacing, type as typography } from '@/theme/theme';
 
 const STEPS = [
   {
@@ -79,21 +79,21 @@ export default function HowToPlayScreen() {
             <View key={item.title} style={[styles.dot, index === step && styles.dotActive]} />
           ))}
         </View>
-        <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Skip tour" hitSlop={10} style={styles.skip}>
+        <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Skip tour" hitSlop={8} style={styles.skip}>
           <Text style={styles.skipText}>Skip</Text>
         </Pressable>
       </View>
 
-      <Card style={[styles.stepCard, shadows.card]}>
+      <View style={styles.stepCard}>
         <View style={styles.stepNumber}>
           <Text style={styles.stepNumberText}>{step + 1}</Text>
         </View>
         <Text style={styles.stepTitle}>{current.title}</Text>
-        <Text style={[typography.body, styles.stepText]}>{current.text}</Text>
+        <Text style={styles.stepText}>{current.text}</Text>
 
         {step === 0 ? (
           <View style={styles.example}>
-            <View style={styles.wordRow}>
+            <View style={styles.wordRow} accessibilityLabel="Example word chikoro">
               {['ch', 'i', 'k', 'o', 'r', 'o'].map((unit, index) => (
                 <Tile key={`${unit}-${index}`} unit={unit} points={SAMPLE_TILESET_POINTS[unit]} size={40} />
               ))}
@@ -133,7 +133,7 @@ export default function HowToPlayScreen() {
             <Text style={styles.tipText}>Open Learn from the Home bottom bar to review words you played.</Text>
           </View>
         ) : null}
-      </Card>
+      </View>
 
       <View style={styles.bottomHint}>
         <Text style={styles.bottomHintText}>Tap Start playing to pick a game. You can open this tour again from Settings.</Text>
@@ -147,72 +147,78 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.sm,
   },
   dots: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: spacing.xs,
   },
   dot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: 'rgba(255,255,255,0.4)',
+    backgroundColor: colors.surfaceHighest,
   },
   dotActive: {
-    width: 22,
-    backgroundColor: colors.white,
+    width: 28,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.zambezi,
   },
   skip: {
-    paddingHorizontal: spacing.md,
-    minHeight: 44,
+    minHeight: 40,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
     justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.4)',
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.border,
   },
   skipText: {
-    color: colors.white,
-    fontSize: 13,
-    fontWeight: '900',
+    fontFamily: fonts.body,
+    color: colors.ink,
+    fontSize: 12,
+    lineHeight: 16,
   },
   stepCard: {
-    borderRadius: radii.card,
     backgroundColor: colors.surface,
-    paddingVertical: spacing.xl,
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: colors.border,
+    padding: spacing.lg,
     alignItems: 'center',
     minHeight: 360,
   },
   stepNumber: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: colors.accent,
-    borderWidth: 2,
-    borderColor: '#8BD6AA',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.zambezi,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.md,
   },
   stepNumberText: {
-    color: colors.white,
-    fontWeight: '900',
-    fontSize: 18,
+    fontFamily: fonts.display,
+    color: colors.onZambezi,
+    fontSize: 24,
+    lineHeight: 28,
   },
   stepTitle: {
+    fontFamily: fonts.display,
     color: colors.ink,
     fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '900',
+    lineHeight: 28,
     textAlign: 'center',
     marginBottom: spacing.sm,
   },
   stepText: {
-    textAlign: 'center',
-    fontWeight: '600',
+    fontFamily: fonts.body,
     color: colors.inkSoft,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
   },
   example: {
     alignItems: 'center',
@@ -222,65 +228,68 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 5,
+    gap: spacing.xs,
     marginBottom: spacing.md,
   },
   exampleWord: {
-    color: colors.ink,
+    fontFamily: fonts.display,
+    color: colors.zambezi,
     fontSize: 26,
-    lineHeight: 31,
-    fontWeight: '900',
+    lineHeight: 30,
     marginBottom: 2,
   },
   exampleGloss: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '600',
     textAlign: 'center',
   },
   examplePill: {
     marginTop: spacing.sm,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.marigoldSoft,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
   examplePillText: {
-    color: colors.accentDark,
+    fontFamily: fonts.body,
+    color: colors.onMarigold,
     fontSize: 12,
-    fontWeight: '900',
+    lineHeight: 16,
   },
   tipBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.zambeziSoft,
     borderRadius: radii.button,
     padding: spacing.md,
     marginTop: spacing.lg,
+    alignSelf: 'stretch',
   },
   tipGlyph: {
-    color: colors.accentDark,
-    fontSize: 18,
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    color: colors.zambeziDeep,
+    fontSize: 20,
+    lineHeight: 24,
     marginRight: spacing.sm,
   },
   tipText: {
     flex: 1,
-    color: colors.accentDark,
+    fontFamily: fonts.body,
+    color: colors.zambeziDeep,
     fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '700',
+    lineHeight: 19,
   },
   bottomHint: {
     alignItems: 'center',
     paddingVertical: spacing.sm,
   },
   bottomHintText: {
-    color: 'rgba(255,255,255,0.86)',
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
     fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
+    lineHeight: 17,
     textAlign: 'center',
   },
   footer: {

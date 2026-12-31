@@ -1,18 +1,19 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, spacing } from '@/theme/theme';
+import { Icon } from './ui/Icon';
+import { colors, fonts, spacing } from '@/theme/theme';
 
 export type TabKey = 'home' | 'learn' | 'stats' | 'settings';
 
-const TABS: Array<{ key: TabKey; label: string; glyph: string; href: Href }> = [
-  { key: 'home', label: 'Home', glyph: '⌂', href: '/home' },
+const TABS: Array<{ key: TabKey; label: string; icon?: string; glyph?: string; href: Href }> = [
+  { key: 'home', label: 'Home', icon: 'home', href: '/home' },
   { key: 'learn', label: 'Learn', glyph: 'Aa', href: '/learn' },
-  { key: 'stats', label: 'Stats', glyph: '▤', href: '/stats' },
-  { key: 'settings', label: 'Settings', glyph: '⚙', href: '/settings' },
+  { key: 'stats', label: 'Stats', icon: 'bar_chart', href: '/stats' },
+  { key: 'settings', label: 'Settings', icon: 'settings', href: '/settings' },
 ];
 
-/** Bottom page tabs shared by Home, Learn, Stats and Settings. */
+/** Teal bottom page tabs shared by Home, Learn, Stats and Settings. Active tab gets a marigold circle. */
 export function BottomTabs({ active }: { active: TabKey }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -33,7 +34,11 @@ export function BottomTabs({ active }: { active: TabKey }) {
             style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
           >
             <View style={[styles.circle, selected && styles.circleActive]}>
-              <Text style={[styles.glyph, selected && styles.glyphActive]}>{tab.glyph}</Text>
+              {tab.icon ? (
+                <Icon name={tab.icon} size={21} color={selected ? colors.onMarigold : colors.onZambezi} filled={selected} />
+              ) : (
+                <Text style={[styles.glyph, selected && styles.glyphActive]}>{tab.glyph}</Text>
+              )}
             </View>
             <Text style={[styles.label, selected && styles.labelActive]}>{tab.label}</Text>
           </Pressable>
@@ -47,12 +52,11 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: colors.feltDark,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: colors.zambezi,
+    borderTopWidth: 2,
+    borderTopColor: colors.zambeziDeep,
     paddingTop: spacing.sm,
     paddingHorizontal: spacing.sm,
-    boxShadow: '0 -5px 14px rgba(9, 47, 34, 0.22)',
   },
   tab: {
     flex: 1,
@@ -61,39 +65,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.8,
   },
   circle: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: colors.zambeziDeep,
     borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.28)',
+    borderColor: 'rgba(140, 211, 212, 0.6)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   circleActive: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.marigold,
     borderColor: colors.surface,
+    borderWidth: 2,
   },
   glyph: {
-    color: colors.white,
-    fontSize: 18,
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    color: colors.onZambezi,
+    fontSize: 19,
+    lineHeight: 22,
   },
   glyphActive: {
-    color: colors.accentDark,
+    color: colors.onMarigold,
   },
   label: {
-    color: 'rgba(255,255,255,0.8)',
+    fontFamily: fonts.body,
+    color: colors.zambeziSoft,
     fontSize: 12,
     lineHeight: 15,
-    fontWeight: '800',
   },
   labelActive: {
-    color: colors.white,
-    fontWeight: '900',
+    color: colors.onZambezi,
   },
 });

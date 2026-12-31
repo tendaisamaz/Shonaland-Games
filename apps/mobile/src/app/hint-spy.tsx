@@ -3,32 +3,30 @@ import { useRouter } from 'expo-router';
 import { Button, Sheet, Tile } from '@/components/ui';
 import { OverlayBackground } from '@/components/OverlayBackground';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
-import { colors, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, spacing, type as typography } from '@/theme/theme';
 
 /** S-19 Hint & Spy Reveal shell. */
 export default function HintSpyScreen() {
   const router = useRouter();
   return (
     <OverlayBackground>
-      <Sheet
-        onClose={() => router.back()}
-        title="Hint"
-        subtitle="A word you can build from your rack"
-        footer={<Button label="Close" onPress={() => router.back()} />}
-      >
+      <Sheet onClose={() => router.back()} title="Hint" subtitle="A word you can build from your rack">
         <View style={styles.tiles}>
           {['ch', 'i', 'k', 'o', 'r', 'o'].map((unit, index) => (
-            <Tile key={`${unit}-${index}`} unit={unit} points={SAMPLE_TILESET_POINTS[unit]} size={40} />
+            <Tile key={`${unit}-${index}`} unit={unit} points={SAMPLE_TILESET_POINTS[unit]} size={46} />
           ))}
         </View>
         <View style={styles.wordRow}>
           <Text style={styles.word}>chikoro</Text>
           <Text style={styles.gloss}>school</Text>
         </View>
-        <Text style={[typography.small, styles.location]}>
-          Fits across row 8 near the centre star. Use "Show where" to highlight the anchor square.
+        <Text style={styles.location}>
+          Fits across row 8 near the centre star. Use &quot;Show where&quot; to highlight the anchor square.
         </Text>
-        <Button label="Show where" variant="secondary" onPress={() => {}} style={styles.showWhere} />
+        <View style={styles.actions}>
+          <Button label="Show where" variant="secondary" onPress={() => {}} />
+          <Button label="Close" onPress={() => router.back()} />
+        </View>
       </Sheet>
     </OverlayBackground>
   );
@@ -37,28 +35,34 @@ export default function HintSpyScreen() {
 const styles = StyleSheet.create({
   tiles: {
     flexDirection: 'row',
+    justifyContent: 'center',
     gap: 5,
+    paddingVertical: spacing.xs,
     marginBottom: spacing.md,
   },
   wordRow: {
     marginBottom: spacing.sm,
   },
   word: {
-    fontSize: 28,
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    fontSize: 30,
     lineHeight: 34,
-    fontWeight: '900',
-    color: colors.ink,
   },
   gloss: {
+    fontFamily: fonts.body,
+    color: colors.ink,
     fontSize: 16,
-    color: colors.inkSoft,
-    fontWeight: '600',
+    lineHeight: 22,
     marginTop: 2,
   },
   location: {
+    ...typography.bodyMd,
+    color: colors.inkSoft,
     marginBottom: spacing.sm,
   },
-  showWhere: {
-    marginTop: spacing.xs,
+  actions: {
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
   },
 });

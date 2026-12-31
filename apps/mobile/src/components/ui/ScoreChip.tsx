@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, radii, spacing } from '@/theme/theme';
+import { colors, fonts, radii, spacing } from '@/theme/theme';
 import { Avatar } from './Avatar';
 
 export interface ScoreChipProps {
@@ -10,7 +10,7 @@ export interface ScoreChipProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Player score card for the green score panel. Active card is warm cream. */
+/** Player score card: active card is marigold cream, idle card is deep teal. */
 export function ScoreChip({ name, score, active = false, onPress, style }: ScoreChipProps) {
   return (
     <Pressable
@@ -25,7 +25,7 @@ export function ScoreChip({ name, score, active = false, onPress, style }: Score
         style,
       ]}
     >
-      <Avatar name={name} size={42} active={active} />
+      <Avatar name={name} size={40} active={active} />
       <View style={styles.textWrap}>
         <Text style={[styles.name, active ? styles.nameActive : styles.nameIdle]} numberOfLines={1}>
           {name}
@@ -44,17 +44,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radii.button,
-    borderWidth: 1.5,
+    borderWidth: 2,
     minHeight: 66,
   },
   activeChip: {
-    backgroundColor: '#FFF3DE',
-    borderColor: '#FFFFFF',
-    boxShadow: '0 4px 10px rgba(9, 47, 34, 0.22)',
+    backgroundColor: colors.marigoldSoft,
+    borderColor: colors.marigold,
   },
   idleChip: {
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: colors.zambeziDeep,
+    borderColor: colors.inversePrimary,
   },
   textWrap: {
     marginLeft: spacing.sm,
@@ -62,26 +61,26 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   name: {
+    fontFamily: fonts.body,
     fontSize: 12,
-    lineHeight: 15,
-    fontWeight: '800',
+    lineHeight: 16,
   },
   nameActive: {
-    color: colors.inkSoft,
+    color: colors.onMarigold,
   },
   nameIdle: {
-    color: 'rgba(255,255,255,0.88)',
+    color: colors.zambeziSoft,
   },
   score: {
-    fontSize: 30,
-    lineHeight: 33,
-    fontWeight: '900',
-    letterSpacing: -0.5,
+    fontFamily: fonts.mono,
+    fontSize: 22,
+    lineHeight: 26,
+    letterSpacing: -0.4,
   },
   scoreActive: {
-    color: colors.ink,
+    color: colors.onMarigold,
   },
   scoreIdle: {
-    color: colors.white,
+    color: colors.onZambezi,
   },
 });

@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors, layout } from '@/theme/theme';
+import { useAppFonts } from '@/theme/use-app-fonts';
 
 const MODAL_ROUTES = [
   'handoff',
@@ -20,6 +21,10 @@ const MODAL_ROUTES = [
 ];
 
 export default function RootLayout() {
+  const fontsLoaded = useAppFonts();
+
+  if (!fontsLoaded) return null;
+
   return (
     <SafeAreaProvider>
       <View style={styles.outer}>
@@ -28,7 +33,7 @@ export default function RootLayout() {
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: colors.bg },
+              contentStyle: { backgroundColor: colors.page },
               animation: 'fade',
             }}
           >
@@ -59,6 +64,6 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: layout.maxAppWidth,
     alignSelf: 'center',
-    backgroundColor: colors.bg,
+    backgroundColor: colors.page,
   },
 });

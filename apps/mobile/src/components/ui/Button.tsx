@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, radii, shadows, spacing, type as typography } from '@/theme/theme';
+import { colors, radii, spacing, type as typography } from '@/theme/theme';
+import { Icon } from './Icon';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'amber';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -9,7 +10,10 @@ export interface ButtonProps {
   onPress?: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** Text glyph shown before the label (kept for older screens). */
   icon?: string;
+  /** Material Symbols icon name shown before the label, for example "play_arrow". */
+  iconName?: string;
   disabled?: boolean;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -17,69 +21,68 @@ export interface ButtonProps {
   testID?: string;
 }
 
-const HEIGHTS: Record<ButtonSize, number> = { sm: 42, md: 52, lg: 62 };
+const HEIGHTS: Record<ButtonSize, number> = { sm: 42, md: 50, lg: 56 };
 
-function palette(variant: ButtonVariant) {
+interface Tone {
+  background: string;
+  pressed: string;
+  border: string;
+  lip: string;
+  text: string;
+  outlined: boolean;
+}
+
+function palette(variant: ButtonVariant): Tone {
   switch (variant) {
     case 'secondary':
       return {
-        background: '#FFFFFF',
-        pressed: '#EAF6F0',
-        border: '#D2E8DC',
-        text: colors.accentDark,
-        borderWidth: 2,
-        gloss: 0,
-        shadow: shadows.buttonWhite,
+        background: colors.surface,
+        pressed: colors.surfaceLow,
+        border: colors.border,
+        lip: '#BFAE94',
+        text: colors.zambezi,
+        outlined: true,
       };
     case 'ghost':
       return {
         background: 'transparent',
-        pressed: 'rgba(29,106,75,0.08)',
+        pressed: 'rgba(15, 92, 94, 0.08)',
         border: 'transparent',
-        text: colors.accentDark,
-        borderWidth: 0,
-        gloss: 0,
-        shadow: null,
+        lip: 'transparent',
+        text: colors.zambezi,
+        outlined: false,
       };
     case 'danger':
       return {
-        background: colors.danger,
-        pressed: colors.dangerPressed,
-        border: '#F08A80',
+        background: colors.terracotta,
+        pressed: '#B23F27',
+        border: colors.terracottaDeep,
+        lip: colors.terracottaDeep,
         text: colors.white,
-        borderWidth: 2,
-        gloss: 0.12,
-        shadow: shadows.buttonOrange,
+        outlined: true,
       };
     case 'amber':
-      return {
-        background: colors.orange,
-        pressed: colors.orangePressed,
-        border: '#FFD08A',
-        text: colors.white,
-        borderWidth: 2,
-        gloss: 0.2,
-        shadow: shadows.buttonOrange,
-      };
+    case 'primary':
     default:
       return {
-        background: colors.accent,
-        pressed: colors.accentPressed,
-        border: '#79CFA0',
-        text: colors.white,
-        borderWidth: 2,
-        gloss: 0.13,
-        shadow: shadows.buttonGreen,
+        background: colors.marigold,
+        pressed: '#F0AC00',
+        border: colors.marigoldDeep,
+        lip: colors.marigoldDeep,
+        text: colors.onMarigold,
+        outlined: true,
       };
   }
 }
 
+/** Chunky 3D pill button with a solid bottom lip and a short press depression. */
 export function Button({
   label,
   onPress,
   variant = 'primary',
   size = 'md',
   icon,
+  iconName,
   disabled = false,
   fullWidth = true,
   style,
@@ -99,36 +102,24 @@ export function Button({
       testID={testID}
       style={({ pressed }) => [
         styles.button,
-        tone.shadow,
         {
           minHeight: height,
           backgroundColor: pressed ? tone.pressed : tone.background,
           borderColor: tone.border,
-          borderWidth: tone.borderWidth,
-          opacity: disabled ? 0.6 : 1,
+          borderWidth: tone.outlined ? 2 : 0,
+          borderBottomWidth: tone.outlined ? (pressed ? 2 : 4) : 0,
+          borderBottomColor: tone.lip,
+          opacity: disabled ? 0.55 : 1,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
         },
         pressed && !disabled ? styles.pressed : null,
         style,
       ]}
     >
-      {tone.gloss > 0 && !disabled ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.gloss,
-            {
-              top: 4,
-              left: 12,
-              right: 12,
-              height: Math.round(height * 0.29),
-              backgroundColor: `rgba(255,255,255,${tone.gloss})`,
-            },
-          ]}
-        />
-      ) : null}
       <View style={styles.row}>
-        {icon ? (
+        {iconName ? (
+          <Icon name={iconName} size={size === 'lg' ? 22 : 19} color={tone.text} filled style={styles.icon} />
+        ) : icon ? (
           <Text allowFontScaling={false} style={[textStyle, { color: tone.text, marginRight: spacing.sm }]}>
             {icon}
           </Text>
@@ -145,21 +136,19 @@ const styles = StyleSheet.create({
   button: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.button,
+    borderRadius: radii.pill,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
-    overflow: 'hidden',
-  },
-  gloss: {
-    position: 'absolute',
-    borderRadius: radii.pill,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  icon: {
+    marginRight: spacing.sm,
+  },
   pressed: {
-    transform: [{ scale: 0.975 }, { translateY: 1 }],
+    transform: [{ translateY: 2 }],
   },
 });

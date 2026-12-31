@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Sheet, Tile } from '@/components/ui';
+import { Button, Icon, Sheet, Tile } from '@/components/ui';
 import { OverlayBackground } from '@/components/OverlayBackground';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
-import { colors, radii, spacing } from '@/theme/theme';
+import { colors, fonts, radii, spacing } from '@/theme/theme';
 
 const TILES = ['a', 'ch', 'i', 'k', 'o', 'r', "n'"];
 
@@ -34,7 +34,7 @@ export default function ExchangeScreen() {
           </View>
         }
       >
-        <View style={styles.grid}>
+        <View style={styles.grid} accessibilityLabel="Rack tiles">
           {TILES.map((unit) => {
             const isSelected = selected.includes(unit);
             return (
@@ -47,16 +47,18 @@ export default function ExchangeScreen() {
                 style={styles.slot}
               >
                 <View style={[styles.check, isSelected && styles.checkActive]}>
-                  {isSelected ? <Text style={styles.checkTick}>✓</Text> : null}
+                  {isSelected ? <Icon name="check" size={15} color={colors.onMarigold} filled /> : null}
                 </View>
-                <Tile unit={unit} points={SAMPLE_TILESET_POINTS[unit]} size={52} selected={isSelected} />
+                <Tile unit={unit} points={SAMPLE_TILESET_POINTS[unit]} size={56} selected={isSelected} />
               </Pressable>
             );
           })}
         </View>
-        <Text style={styles.note}>
-          New tiles are drawn from the bag first, so exchanged tiles cannot come straight back.
-        </Text>
+        <View style={styles.noteCard}>
+          <Text style={styles.note}>
+            New tiles are drawn from the bag first, so exchanged tiles cannot come straight back.
+          </Text>
+        </View>
       </Sheet>
     </OverlayBackground>
   );
@@ -68,43 +70,39 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.md,
     paddingTop: spacing.xs,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.lg,
   },
   slot: {
-    width: 62,
+    width: 66,
     alignItems: 'center',
   },
   check: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    borderColor: '#86B7A3',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
+    marginBottom: spacing.sm,
   },
   checkActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    backgroundColor: colors.marigold,
+    borderColor: colors.marigoldDeep,
   },
-  checkTick: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '900',
-    lineHeight: 14,
+  noteCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    padding: spacing.md,
   },
   note: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '600',
-    marginTop: spacing.sm,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    borderRadius: radii.tiny + 4,
-    overflow: 'hidden',
+    fontSize: 13,
+    lineHeight: 19,
   },
   footer: {
     gap: spacing.xs,

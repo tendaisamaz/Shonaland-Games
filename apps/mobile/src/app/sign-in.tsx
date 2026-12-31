@@ -12,7 +12,7 @@ import {
   verifyEmailCode,
 } from '@/lib/auth';
 import { markWelcomeDone } from '@/lib/flags';
-import { colors, radii, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, radii, spacing, type as typography } from '@/theme/theme';
 
 type Step = 'email' | 'code';
 type Message = { kind: 'error' | 'success'; text: string };
@@ -111,12 +111,15 @@ export default function SignInScreen() {
   if (loading) {
     return (
       <AppScreen title="Sign in or sign up" subtitle="Your account">
-        <Card>
-          <Text style={[typography.heading, styles.title]}>Checking your account…</Text>
-          <Text style={typography.bodySoft}>This takes a moment.</Text>
+        <Card style={styles.card}>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>Email code</Text>
+          </View>
+          <Text style={styles.title}>Checking your account…</Text>
+          <Text style={styles.text}>This takes a moment.</Text>
         </Card>
         <View style={styles.actions}>
-          <Button label="Play as Guest" variant="secondary" onPress={() => void playAsGuest()} />
+          <Button label="Play as Guest" variant="secondary" size="lg" onPress={() => void playAsGuest()} />
         </View>
       </AppScreen>
     );
@@ -125,21 +128,21 @@ export default function SignInScreen() {
   if (!configured) {
     return (
       <AppScreen title="Sign in or sign up" subtitle="Your account">
-        <Card>
+        <Card style={styles.card}>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>Setup needed</Text>
           </View>
-          <Text style={[typography.heading, styles.title]}>Connect Supabase to turn on sign-in</Text>
-          <Text style={[typography.bodySoft, styles.text]}>
+          <Text style={styles.title}>Connect Supabase to turn on sign-in</Text>
+          <Text style={styles.text}>
             Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to apps/mobile/.env. Then restart the app.
           </Text>
-          <Text style={[typography.small, styles.text]}>
+          <Text style={styles.textSmall}>
             Until then, Play as Guest works as before. Local games, settings and learned words stay on this device.
           </Text>
         </Card>
         <View style={styles.actions}>
-          <Button label="Play as Guest" variant="amber" onPress={() => void playAsGuest()} />
-          <Button label="Back" variant="secondary" onPress={() => router.back()} />
+          <Button label="Play as Guest" size="lg" onPress={() => void playAsGuest()} />
+          <Button label="Back" variant="secondary" size="lg" onPress={() => router.back()} />
         </View>
       </AppScreen>
     );
@@ -149,22 +152,23 @@ export default function SignInScreen() {
     const signedInEmail = session.user.email ?? 'your account';
     return (
       <AppScreen title="Sign in or sign up" subtitle="Your account">
-        <Card>
+        <Card style={styles.card}>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>Signed in</Text>
           </View>
-          <Text style={[typography.heading, styles.title]}>You are signed in</Text>
-          <Text style={[typography.bodySoft, styles.text]}>{signedInEmail}</Text>
-          <Text style={[typography.small, styles.text]}>
+          <Text style={styles.title}>You are signed in</Text>
+          <Text style={styles.emailText}>{signedInEmail}</Text>
+          <Text style={styles.text}>
             Online games and cloud saving arrive later. Local games stay on this device. You can sign out and play as a
             guest at any time.
           </Text>
         </Card>
         <View style={styles.actions}>
-          <Button label="Go to Home" variant="amber" onPress={() => router.replace('/home')} />
+          <Button label="Go to Home" size="lg" onPress={() => router.replace('/home')} />
           <Button
             label={busy ? 'Signing out…' : 'Sign out'}
             variant="secondary"
+            size="lg"
             disabled={busy}
             onPress={() => void handleSignOut()}
           />
@@ -175,17 +179,15 @@ export default function SignInScreen() {
 
   return (
     <AppScreen title="Sign in or sign up" subtitle="Your account">
-      <Card>
+      <Card style={styles.card}>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>Email code</Text>
         </View>
-        <Text style={[typography.heading, styles.title]}>
-          {step === 'email' ? 'Sign in or sign up with email' : 'Enter your code'}
-        </Text>
+        <Text style={styles.title}>{step === 'email' ? 'Sign in or sign up with email' : 'Enter your code'}</Text>
 
         {step === 'email' ? (
           <>
-            <Text style={[typography.bodySoft, styles.text]}>
+            <Text style={styles.text}>
               Enter your email. We send a 6-digit code. No password needed. New emails make a new account.
             </Text>
             <Text style={styles.label}>Email</Text>
@@ -193,7 +195,7 @@ export default function SignInScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="you@example.com"
-              placeholderTextColor={colors.muted}
+              placeholderTextColor={colors.inkSoft}
               style={styles.input}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -211,7 +213,7 @@ export default function SignInScreen() {
           <>
             <View style={styles.sentRow}>
               <View style={styles.sentTextWrap}>
-                <Text style={typography.bodySoft}>Code sent to</Text>
+                <Text style={styles.sentLabel}>Code sent to</Text>
                 <Text style={styles.sentEmail} numberOfLines={1}>
                   {email}
                 </Text>
@@ -223,14 +225,15 @@ export default function SignInScreen() {
                 fullWidth={false}
                 disabled={busy}
                 onPress={useDifferentEmail}
+                style={styles.changeButton}
               />
             </View>
             <Text style={styles.label}>6-digit code</Text>
             <TextInput
               value={code}
               onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
-              placeholder="123456"
-              placeholderTextColor={colors.muted}
+              placeholder="1 2 3 4 5 6"
+              placeholderTextColor={colors.inkSoft}
               style={[styles.input, styles.codeInput]}
               keyboardType="number-pad"
               autoComplete="one-time-code"
@@ -242,7 +245,7 @@ export default function SignInScreen() {
               onSubmitEditing={() => void checkCode()}
               accessibilityLabel="6-digit email code"
             />
-            <Text style={[typography.small, styles.text]}>
+            <Text style={styles.textSmall}>
               Check your inbox and spam folder. The code works once and expires soon.
             </Text>
           </>
@@ -262,7 +265,7 @@ export default function SignInScreen() {
         {step === 'email' ? (
           <Button
             label={busy ? 'Sending code…' : 'Send code'}
-            variant="amber"
+            size="lg"
             disabled={busy || email.trim().length === 0}
             onPress={() => void sendCode()}
             style={styles.primaryButton}
@@ -271,7 +274,7 @@ export default function SignInScreen() {
           <>
             <Button
               label={busy ? 'Checking code…' : 'Verify code'}
-              variant="amber"
+              size="lg"
               disabled={busy || code.length !== 6}
               onPress={() => void checkCode()}
               style={styles.primaryButton}
@@ -279,6 +282,7 @@ export default function SignInScreen() {
             <Button
               label={cooldown > 0 ? `Send a new code in ${cooldown}s` : 'Send a new code'}
               variant="secondary"
+              size="lg"
               disabled={busy || cooldown > 0}
               onPress={() => void sendCode(true)}
               style={styles.secondaryButton}
@@ -288,7 +292,7 @@ export default function SignInScreen() {
       </Card>
 
       <View style={styles.actions}>
-        <Button label="Play as Guest" variant="secondary" disabled={busy} onPress={() => void playAsGuest()} />
+        <Button label="Play as Guest" variant="secondary" size="lg" disabled={busy} onPress={() => void playAsGuest()} />
         <Text style={styles.note}>Guest play needs no account. Local games stay on this device.</Text>
         <Button label="Back" variant="ghost" disabled={busy} onPress={() => router.back()} />
       </View>
@@ -297,101 +301,128 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
+  card: {
+    borderRadius: 28,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
   badge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.zambeziSoft,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-    marginBottom: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   badgeText: {
-    color: colors.accentDark,
+    fontFamily: fonts.body,
+    color: colors.zambeziDeep,
     fontSize: 12,
-    fontWeight: '900',
+    lineHeight: 14,
+    letterSpacing: 0.2,
   },
   title: {
-    marginBottom: spacing.sm,
+    ...typography.headlineMd,
+    color: colors.ink,
   },
   text: {
-    marginBottom: spacing.sm,
+    ...typography.bodyMd,
+    color: colors.inkSoft,
+  },
+  textSmall: {
+    ...typography.bodyMd,
+    color: colors.inkSoft,
+  },
+  emailText: {
+    ...typography.titleMd,
+    color: colors.ink,
   },
   label: {
-    ...typography.label,
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
     marginBottom: spacing.xs,
   },
   input: {
     minHeight: 52,
-    borderRadius: radii.button,
-    borderWidth: 1.5,
+    borderRadius: radii.pill,
+    borderWidth: 2,
     borderColor: colors.border,
-    backgroundColor: colors.surfaceAlt,
-    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surfaceLow,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     color: colors.ink,
-    fontSize: 17,
+    fontFamily: fonts.body,
+    fontSize: 15,
     lineHeight: 22,
-    fontWeight: '700',
   },
   codeInput: {
-    fontSize: 24,
-    letterSpacing: 5,
-    fontWeight: '900',
+    fontFamily: fonts.mono,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 6,
+    textAlign: 'center',
   },
   sentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.md,
-    gap: spacing.xs,
+    justifyContent: 'space-between',
+    gap: spacing.md,
   },
   sentTextWrap: {
     flex: 1,
     minWidth: 0,
   },
+  sentLabel: {
+    ...typography.bodyMd,
+    color: colors.inkSoft,
+  },
   sentEmail: {
+    ...typography.titleMd,
     color: colors.ink,
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: '900',
+    marginTop: 2,
+  },
+  changeButton: {
+    paddingHorizontal: spacing.sm,
   },
   message: {
-    borderRadius: radii.button,
+    borderRadius: radii.card,
     borderWidth: 1.5,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    marginTop: spacing.sm,
   },
   messageError: {
     backgroundColor: colors.dangerSoft,
-    borderColor: '#F3B8B0',
+    borderColor: '#EFB6AE',
   },
   messageSuccess: {
-    backgroundColor: colors.accentSoft,
-    borderColor: '#B7E0CA',
+    backgroundColor: colors.zambeziSoft,
+    borderColor: colors.border,
   },
   messageText: {
-    color: colors.ink,
+    fontFamily: fonts.body,
+    color: colors.zambeziDeep,
     fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '700',
+    lineHeight: 19,
   },
   messageTextError: {
     color: colors.dangerPressed,
   },
   primaryButton: {
-    marginTop: spacing.md,
+    marginTop: spacing.xs,
   },
   secondaryButton: {
-    marginTop: spacing.sm,
+    marginTop: 0,
   },
   actions: {
-    gap: spacing.sm,
+    gap: spacing.md,
+    alignItems: 'stretch',
   },
   note: {
+    ...typography.bodyMd,
     color: colors.inkSoft,
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '600',
     textAlign: 'center',
   },
 });

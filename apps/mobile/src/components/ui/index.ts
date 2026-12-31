@@ -6,6 +6,8 @@ export { Button } from './Button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 export { Card } from './Card';
 export type { CardProps } from './Card';
+export { Icon } from './Icon';
+export type { IconProps } from './Icon';
 export { OptionButton } from './OptionButton';
 export type { OptionButtonProps } from './OptionButton';
 export { PopIn } from './PopIn';

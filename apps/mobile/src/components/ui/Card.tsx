@@ -9,6 +9,7 @@ export interface CardProps {
   elevated?: boolean;
 }
 
+/** White soapstone card with a 2px sandstone border and a soft shadow. */
 export function Card({ children, style, padded = true, elevated = true }: CardProps) {
   return (
     <View style={[styles.card, padded && styles.padded, elevated && shadows.card, style]}>
@@ -21,8 +22,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.card,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.65)',
+    borderWidth: 2,
+    borderColor: colors.border,
   },
   padded: {
     padding: spacing.lg,

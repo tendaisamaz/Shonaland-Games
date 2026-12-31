@@ -2,7 +2,7 @@ import { StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { OptionButton, Sheet } from '@/components/ui';
 import { OverlayBackground } from '@/components/OverlayBackground';
-import { spacing } from '@/theme/theme';
+import { colors, fonts, spacing } from '@/theme/theme';
 
 /** S-14 Pause Menu shell with large white option rows. */
 export default function PauseScreen() {
@@ -42,10 +42,10 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   note: {
-    color: 'rgba(23,61,46,0.72)',
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
     fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
+    lineHeight: 17,
     textAlign: 'center',
     paddingTop: spacing.xs,
   },

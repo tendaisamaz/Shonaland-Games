@@ -1,9 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { AppScreen } from '@/components/AppScreen';
-import { Button, Card } from '@/components/ui';
-import { INITIAL_TOKENS } from '@/constants/lexicon';
-import { colors, radii, spacing, type as typography } from '@/theme/theme';
 import { useRouter } from 'expo-router';
+import { AppScreen } from '@/components/AppScreen';
+import { Button, Card, Icon } from '@/components/ui';
+import { INITIAL_TOKENS } from '@/constants/lexicon';
+import { colors, fonts, radii, spacing, type as typography } from '@/theme/theme';
 
 const EARN_RULES = [
   { title: 'Welcome gift', detail: '3 tokens when you start' },
@@ -16,96 +16,126 @@ export default function WalletScreen() {
   const router = useRouter();
   return (
     <AppScreen title="Wallet" subtitle="Tokens for helpful boosts">
-      <Card style={styles.balanceCard}>
-        <Text style={styles.balanceStar}>✦</Text>
+      <View style={styles.balanceCard}>
+        <View style={styles.balanceIcon}>
+          <Icon name="star" size={24} color={colors.marigoldDeep} filled />
+        </View>
         <Text style={styles.balance}>{INITIAL_TOKENS}</Text>
-        <Text style={[typography.bodySoft, styles.balanceLabel]}>tokens</Text>
-      </Card>
+        <Text style={styles.balanceLabel}>tokens</Text>
+      </View>
 
       <Card>
-        <Text style={[typography.label, styles.sectionLabel]}>Ways to earn</Text>
+        <Text style={styles.sectionLabel}>Ways to earn</Text>
         {EARN_RULES.map((rule, index) => (
-          <View key={rule.title} style={[styles.ruleRow, index === EARN_RULES.length - 1 && styles.lastRow]}>
+          <View key={rule.title} style={styles.ruleRow}>
             <View style={styles.ruleDot} />
-            <View style={styles.ruleText}>
-              <Text style={[typography.body, styles.ruleTitle]}>{rule.title}</Text>
-              <Text style={typography.small}>{rule.detail}</Text>
+            <View style={[styles.ruleText, index < EARN_RULES.length - 1 && styles.ruleDivider]}>
+              <Text style={styles.ruleTitle}>{rule.title}</Text>
+              <Text style={typography.bodyMd}>{rule.detail}</Text>
             </View>
           </View>
         ))}
       </Card>
 
-      <Card style={styles.buyCard}>
-        <Text style={[typography.body, styles.buyTitle]}>Buy tokens</Text>
-        <Text style={typography.small}>
+      <View style={styles.buyCard}>
+        <Text style={styles.buyTitle}>Buy tokens</Text>
+        <Text style={typography.bodyMd}>
           Token packs arrive in v1.1. For now, all tokens are earned by playing and learning.
         </Text>
         <Button
           label="Back to Home"
           variant="secondary"
-          size="sm"
           onPress={() => router.replace('/home')}
           style={styles.button}
         />
-      </Card>
+      </View>
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   balanceCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.accentSoft,
-    borderColor: 'rgba(29,106,75,0.14)',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: colors.border,
     paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
   },
-  balanceStar: {
-    fontSize: 30,
-    color: colors.gold,
-    marginBottom: spacing.xs,
+  balanceIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.marigoldSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   balance: {
+    fontFamily: fonts.display,
     fontSize: 42,
-    lineHeight: 47,
-    fontWeight: '900',
-    color: colors.accent,
+    lineHeight: 46,
+    color: colors.zambezi,
   },
   balanceLabel: {
-    marginTop: 2,
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.inkSoft,
   },
   sectionLabel: {
+    fontFamily: fonts.display,
+    fontSize: 20,
+    lineHeight: 24,
+    color: colors.zambezi,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
     marginBottom: spacing.sm,
   },
   ruleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  lastRow: {
-    borderBottomWidth: 0,
+    gap: spacing.md,
   },
   ruleDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.gold,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.marigold,
     marginTop: 6,
-    marginRight: spacing.md,
   },
   ruleText: {
     flex: 1,
+    paddingBottom: spacing.md,
+    marginBottom: spacing.md,
+  },
+  ruleDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   ruleTitle: {
-    fontWeight: '700',
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
+    marginBottom: 2,
   },
   buyCard: {
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surfaceLow,
+    borderRadius: radii.card,
+    borderWidth: 2,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.xs,
   },
   buyTitle: {
-    fontWeight: '800',
-    marginBottom: spacing.xs,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
   },
   button: {
     marginTop: spacing.md,

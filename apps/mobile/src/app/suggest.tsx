@@ -9,7 +9,7 @@ import {
   uploadPendingSuggestions,
   type WordSuggestion,
 } from '@/lib/suggestions';
-import { colors, radii, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, radii, spacing, type as typography } from '@/theme/theme';
 
 function initialWord(raw: string | undefined): string {
   if (!raw) return '';
@@ -66,45 +66,49 @@ export default function SuggestScreen() {
 
   return (
     <AppScreen title="Suggest a Word" subtitle="Help the word list grow">
-      <Card>
-        <Text style={[typography.label, styles.label]}>Word</Text>
-        <TextInput
-          value={word}
-          onChangeText={setWord}
-          placeholder="e.g. chikoro"
-          placeholderTextColor={colors.muted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.input}
-          accessibilityLabel="Word to suggest"
-        />
+      <Card style={styles.formCard} elevated={false}>
+        <View style={styles.field}>
+          <Text style={styles.label}>Word</Text>
+          <TextInput
+            value={word}
+            onChangeText={setWord}
+            placeholder="e.g. chikoro"
+            placeholderTextColor={colors.inkSoft}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.input}
+            accessibilityLabel="Word to suggest"
+          />
+        </View>
 
-        <Text style={[typography.label, styles.label]}>Meaning note (optional)</Text>
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          placeholder="What does it mean?"
-          placeholderTextColor={colors.muted}
-          multiline
-          textAlignVertical="top"
-          style={[styles.input, styles.noteInput]}
-          accessibilityLabel="Meaning note"
-        />
+        <View style={styles.field}>
+          <Text style={styles.label}>Meaning note (optional)</Text>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder="What does it mean?"
+            placeholderTextColor={colors.inkSoft}
+            multiline
+            textAlignVertical="top"
+            style={[styles.input, styles.noteInput]}
+            accessibilityLabel="Meaning note"
+          />
+        </View>
 
         <Button
           label={saving ? 'Saving…' : 'Send suggestion'}
+          size="lg"
           onPress={() => void handleSend()}
           disabled={word.trim().length === 0 || saving}
-          style={styles.send}
         />
-        <Text style={[typography.caption, styles.hint]}>
+        <Text style={styles.hint}>
           A suggestion never joins the live word list by itself. A curator reviews every word.
         </Text>
       </Card>
 
-      <Card style={styles.pendingCard}>
-        <Text style={[typography.label, styles.label]}>Saved on this device</Text>
-        <Text style={typography.bodySoft}>
+      <Card style={styles.pendingCard} elevated={false}>
+        <Text style={styles.sectionHeading}>Saved on this device</Text>
+        <Text style={typography.bodyMd}>
           {pending === 0
             ? 'No suggestions saved yet.'
             : `${pending} suggestion${pending === 1 ? '' : 's'} waiting to upload. The curator endpoint is not connected in this build, so nothing has been sent yet.`}
@@ -130,35 +134,56 @@ export default function SuggestScreen() {
 }
 
 const styles = StyleSheet.create({
+  formCard: {
+    gap: spacing.md,
+  },
+  field: {
+    gap: spacing.xs,
+  },
   label: {
-    marginBottom: spacing.xs,
-    marginTop: spacing.sm,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: colors.inkSoft,
   },
   input: {
     minHeight: 48,
-    borderRadius: radii.button,
-    borderWidth: 1,
+    borderRadius: radii.card - 4,
+    borderWidth: 2,
     borderColor: colors.border,
-    backgroundColor: colors.surfaceAlt,
-    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surfaceLow,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    fontSize: 16,
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 22,
     color: colors.ink,
   },
   noteInput: {
     minHeight: 96,
   },
-  send: {
-    marginTop: spacing.lg,
-  },
   hint: {
-    marginTop: spacing.sm,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.inkSoft,
   },
   pendingCard: {
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surfaceLow,
+    gap: spacing.xs,
+  },
+  sectionHeading: {
+    fontFamily: fonts.display,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.zambezi,
   },
   recentList: {
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     gap: spacing.xs,
   },
   recentRow: {
@@ -172,8 +197,9 @@ const styles = StyleSheet.create({
   },
   recentWord: {
     color: colors.ink,
-    fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.display,
+    fontSize: 17,
+    lineHeight: 21,
   },
   recentStatus: {
     flex: 1,

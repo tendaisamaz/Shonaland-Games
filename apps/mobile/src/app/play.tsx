@@ -1,33 +1,50 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppScreen } from '@/components/AppScreen';
+import { ChevronRibbon } from '@/components/ChevronRibbon';
+import { Icon } from '@/components/ui';
 import { loadFlags } from '@/lib/flags';
-import { colors, radii, shadows, spacing } from '@/theme/theme';
+import { colors, fonts, radii, shadows, spacing } from '@/theme/theme';
 
 interface GameRowProps {
-  glyph: string;
+  glyph?: string;
+  icon?: string;
   tone: string;
+  glyphColor?: string;
+  tile: string;
   title: string;
   detail: string;
   action: [string, string];
   onPress: () => void;
-  featured?: boolean;
 }
 
-function GameRow({ glyph, tone, title, detail, action, onPress, featured = false }: GameRowProps) {
+function SectionBand({ label, tone }: { label: string; tone: string }) {
+  return (
+    <View style={[styles.band, { backgroundColor: tone }]}>
+      <Text style={styles.bandText}>{label}</Text>
+      <ChevronRibbon style={styles.bandRibbon} height={9} opacity={0.34} />
+    </View>
+  );
+}
+
+function GameRow({ glyph, icon, tone, glyphColor = colors.white, tile, title, detail, action, onPress }: GameRowProps) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${detail}. ${action.filter(Boolean).join(' ')}`}
-      style={({ pressed }) => [styles.row, shadows.card, featured && styles.rowFeatured, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, shadows.card, pressed && styles.pressed]}
     >
       <View style={styles.rowLeft}>
         <View style={[styles.avatar, { backgroundColor: tone }]}>
-          <Text style={styles.avatarGlyph}>{glyph}</Text>
+          {icon ? (
+            <Icon name={icon} size={22} color={glyphColor} filled />
+          ) : (
+            <Text style={[styles.avatarGlyph, { color: glyphColor }]}>{glyph}</Text>
+          )}
           <View style={styles.avatarTile}>
-            <Text style={styles.avatarTileText}>{glyph.slice(0, 1)}</Text>
+            <Text style={styles.avatarTileText}>{tile}</Text>
           </View>
         </View>
         <View style={styles.rowText}>
@@ -37,7 +54,7 @@ function GameRow({ glyph, tone, title, detail, action, onPress, featured = false
       </View>
       <View style={styles.rowAction}>
         <View style={styles.rowChevronCircle}>
-          <Text style={styles.rowChevron}>›</Text>
+          <Icon name="chevron_right" size={18} color={colors.onMarigold} />
         </View>
         <Text style={styles.rowActionText}>{action[0]}</Text>
         {action[1] ? <Text style={styles.rowActionText}>{action[1]}</Text> : null}
@@ -46,10 +63,9 @@ function GameRow({ glyph, tone, title, detail, action, onPress, featured = false
   );
 }
 
-/** S-05 New Game: local game hub styled after the reference New Game screen. */
+/** S-05 New Game: local game hub styled with Zambezi & Msasa bands and cards. */
 export default function PlayScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [opening, setOpening] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -79,7 +95,10 @@ export default function PlayScreen() {
       search: 'practice with muku bot computer easy medium hard',
       href: '/setup?mode=bot' as const,
       glyph: 'M',
-      tone: '#2D9FB8',
+      icon: undefined as string | undefined,
+      tone: colors.zambezi,
+      glyphColor: colors.white,
+      tile: 'M',
       section: 'Play vs the Computer',
       action: ['PLAY', 'NOW'] as [string, string],
     },
@@ -89,8 +108,11 @@ export default function PlayScreen() {
       detail: '2–4 players on one device.',
       search: 'pass and play player local friends device multiplayer',
       href: '/setup' as const,
-      glyph: '♟',
-      tone: '#F7941D',
+      glyph: undefined as string | undefined,
+      icon: 'person' as string | undefined,
+      tone: colors.terracotta,
+      glyphColor: colors.white,
+      tile: '2+',
       section: 'Play vs Player',
       action: ['PLAY', 'NOW'] as [string, string],
     },
@@ -104,383 +126,306 @@ export default function PlayScreen() {
   );
 
   return (
-    <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
-          onPress={() => {
-            if ((router as { canGoBack?: () => boolean }).canGoBack?.()) router.back();
-            else router.replace('/home');
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={10}
-          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.backGlyph}>‹</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>New Game</Text>
+    <AppScreen
+      title="New Game"
+      contentStyle={styles.content}
+      right={
         <Pressable
           onPress={() => void openLocalMode('/setup')}
           accessibilityRole="button"
           accessibilityLabel="Open Player Selection"
-          hitSlop={10}
+          hitSlop={8}
           style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
         >
-          <Text style={styles.peopleGlyph}>👥</Text>
+          <Icon name="group" size={20} color={colors.onZambezi} />
         </Pressable>
-      </View>
-
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.searchWrap}>
-          <Text style={styles.searchGlyph}>⌕</Text>
+      }
+    >
+      <View style={styles.searchWrap}>
+        <View style={styles.searchField}>
+          <Icon name="search" size={19} color={colors.inkSoft} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search game modes"
-            placeholderTextColor={colors.muted}
+            placeholderTextColor={colors.inkSoft}
             style={styles.searchInput}
             accessibilityLabel="Search game modes"
             autoCorrect={false}
             autoCapitalize="none"
           />
         </View>
+      </View>
 
-        {visible.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <Text style={styles.emptyText}>No game modes match your search.</Text>
-          </View>
-        ) : (
-          ['Play vs the Computer', 'Play vs Player'].map((section) => {
-            const rows = visible.filter((mode) => mode.section === section);
-            if (rows.length === 0) return null;
-            return (
-              <View key={section}>
-                <View style={styles.band}>
-                  <Text style={styles.bandText}>{section}</Text>
-                </View>
-                <View style={styles.sectionBody}>
-                  {rows.map((mode, index) => (
-                    <GameRow
-                      key={mode.key}
-                      glyph={mode.glyph}
-                      tone={mode.tone}
-                      title={mode.title}
-                      detail={mode.detail}
-                      action={mode.action}
-                      featured={index === 0 && section === 'Play vs the Computer'}
-                      onPress={() => void openLocalMode(mode.href)}
-                    />
-                  ))}
-                </View>
+      {visible.length === 0 ? (
+        <View style={styles.emptyWrap}>
+          <Text style={styles.emptyText}>No game modes match your search.</Text>
+        </View>
+      ) : (
+        ['Play vs the Computer', 'Play vs Player'].map((section) => {
+          const rows = visible.filter((mode) => mode.section === section);
+          if (rows.length === 0) return null;
+          return (
+            <View key={section} style={styles.section}>
+              <SectionBand label={section} tone={section === 'Play vs the Computer' ? colors.zambezi : colors.terracotta} />
+              <View style={styles.sectionBody}>
+                {rows.map((mode) => (
+                  <GameRow
+                    key={mode.key}
+                    glyph={mode.glyph}
+                    icon={mode.icon}
+                    tone={mode.tone}
+                    glyphColor={mode.glyphColor}
+                    tile={mode.tile}
+                    title={mode.title}
+                    detail={mode.detail}
+                    action={mode.action}
+                    onPress={() => void openLocalMode(mode.href)}
+                  />
+                ))}
               </View>
-            );
-          })
-        )}
+            </View>
+          );
+        })
+      )}
 
-        <View style={styles.band}>
-          <Text style={styles.bandText}>Others</Text>
+      <View style={styles.section}>
+        <SectionBand label="Others" tone={colors.matobo} />
+        <View style={styles.othersRow}>
+          <Pressable
+            onPress={() => void openLocalMode('/setup')}
+            accessibilityRole="button"
+            accessibilityLabel="Multiplayer. Pick local players."
+            style={({ pressed }) => [styles.otherButton, shadows.card, pressed && styles.pressed]}
+          >
+            <View style={[styles.otherIcon, { backgroundColor: colors.matoboSoft }]}>
+              <Icon name="group" size={20} color={colors.matobo} filled />
+            </View>
+            <View style={styles.otherText}>
+              <Text style={styles.otherTitle}>Multiplayer</Text>
+              <Text style={styles.otherDetail}>Pick local players</Text>
+            </View>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/stats')}
+            accessibilityRole="button"
+            accessibilityLabel="My Stats. See your games and words."
+            style={({ pressed }) => [styles.otherButton, shadows.card, pressed && styles.pressed]}
+          >
+            <View style={[styles.otherIcon, { backgroundColor: colors.marigoldSoft }]}>
+              <Icon name="star" size={20} color={colors.onMarigold} filled />
+            </View>
+            <View style={styles.otherText}>
+              <Text style={styles.otherTitle}>My Stats</Text>
+              <Text style={styles.otherDetail}>Games and words</Text>
+            </View>
+          </Pressable>
         </View>
-        <View style={styles.sectionBody}>
-          <View style={styles.othersRow}>
-            <Pressable
-              onPress={() => void openLocalMode('/setup')}
-              accessibilityRole="button"
-              accessibilityLabel="Multiplayer. Pick local players."
-              style={({ pressed }) => [styles.otherButton, shadows.card, pressed && styles.pressed]}
-            >
-              <View style={styles.otherIcon}>
-                <Text style={styles.otherIconText}>👥</Text>
-              </View>
-              <View style={styles.otherText}>
-                <Text style={styles.otherTitle}>Multiplayer</Text>
-                <Text style={styles.otherDetail}>Pick local players</Text>
-              </View>
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/stats')}
-              accessibilityRole="button"
-              accessibilityLabel="My Stats. See your games and words."
-              style={({ pressed }) => [styles.otherButton, shadows.card, pressed && styles.pressed]}
-            >
-              <View style={[styles.otherIcon, styles.otherIconAlt]}>
-                <Text style={styles.otherIconText}>★</Text>
-              </View>
-              <View style={styles.otherText}>
-                <Text style={styles.otherTitle}>My Stats</Text>
-                <Text style={styles.otherDetail}>Games and words</Text>
-              </View>
-            </Pressable>
-          </View>
-        </View>
-      </ScrollView>
-    </View>
+      </View>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.page,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-    backgroundColor: colors.feltDark,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.18)',
+  content: {
+    paddingHorizontal: 0,
+    paddingBottom: spacing.xxl,
   },
   headerButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.zambeziDeep,
+    borderWidth: 2,
+    borderColor: colors.inversePrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backGlyph: {
-    color: colors.white,
-    fontSize: 29,
-    lineHeight: 31,
-    fontWeight: '700',
-    marginTop: -2,
-  },
-  peopleGlyph: {
-    fontSize: 18,
-    lineHeight: 22,
-  },
-  headerTitle: {
-    flex: 1,
-    color: colors.white,
-    fontSize: 22,
-    lineHeight: 26,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-  },
-  scroll: {
-    flex: 1,
-  },
-  content: {
-    paddingTop: spacing.md,
-  },
   searchWrap: {
+    paddingHorizontal: spacing.lg,
+  },
+  searchField: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
     backgroundColor: colors.surface,
-    borderRadius: radii.button,
-    borderWidth: 1,
-    borderColor: '#C9D6EA',
-    marginHorizontal: spacing.lg,
-    paddingHorizontal: spacing.md,
-    height: 48,
-    marginBottom: spacing.md,
-    ...shadows.card,
-  },
-  searchGlyph: {
-    color: colors.pageInk,
-    fontSize: 22,
-    fontWeight: '700',
-    marginRight: spacing.sm,
+    borderRadius: radii.pill,
+    borderWidth: 2,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    minHeight: 48,
   },
   searchInput: {
     flex: 1,
     color: colors.ink,
+    fontFamily: fonts.body,
     fontSize: 15,
-    fontWeight: '600',
-    height: '100%',
+    lineHeight: 20,
+    minHeight: 44,
+  },
+  section: {
+    gap: spacing.md,
   },
   band: {
-    backgroundColor: colors.band,
-    paddingVertical: 8,
-    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    paddingBottom: spacing.sm + 4,
     alignItems: 'center',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  bandRibbon: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   bandText: {
-    color: colors.white,
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '900',
-    letterSpacing: 0.7,
+    fontFamily: fonts.display,
+    color: colors.onZambezi,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    textShadowColor: 'rgba(9, 47, 34, 0.25)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 1,
   },
   sectionBody: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    backgroundColor: '#F8FAFF',
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#DCE4F2',
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderBottomWidth: 4,
     overflow: 'hidden',
-    marginBottom: spacing.md,
-    minHeight: 86,
-  },
-  rowFeatured: {
-    backgroundColor: '#FFF9E8',
-    borderColor: '#F3D9A4',
+    minHeight: 88,
   },
   rowLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.xs,
+    padding: spacing.lg,
+    gap: spacing.md,
     minWidth: 0,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 3,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
     borderColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.md,
-    ...shadows.card,
   },
   avatarGlyph: {
-    color: colors.white,
-    fontSize: 22,
-    lineHeight: 26,
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    fontSize: 24,
+    lineHeight: 28,
   },
   avatarTile: {
     position: 'absolute',
-    right: -6,
+    right: -5,
     bottom: -5,
-    width: 22,
-    height: 24,
+    width: 20,
+    height: 20,
     borderRadius: 5,
     backgroundColor: colors.tileFace,
     borderWidth: 1,
-    borderColor: colors.tileEdge,
+    borderColor: colors.tileBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarTileText: {
+    fontFamily: fonts.display,
     color: colors.tileInk,
     fontSize: 12,
-    fontWeight: '900',
+    lineHeight: 14,
   },
   rowText: {
     flex: 1,
     minWidth: 0,
   },
   rowTitle: {
-    color: colors.pageInk,
-    fontSize: 18,
-    lineHeight: 23,
-    fontWeight: '900',
+    fontFamily: fonts.body,
+    color: colors.ink,
+    fontSize: 16,
+    lineHeight: 21,
   },
   rowDetail: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
+    fontSize: 13,
+    lineHeight: 18,
     marginTop: 2,
   },
   rowAction: {
-    width: 84,
-    backgroundColor: colors.tabCream,
-    borderLeftWidth: 1,
-    borderLeftColor: '#EBE2C4',
+    width: 86,
+    backgroundColor: colors.marigoldSoft,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: spacing.xs,
+    gap: 4,
   },
   rowChevronCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(36,60,107,0.1)',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.marigold,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 3,
-  },
-  rowChevron: {
-    color: colors.pageInk,
-    fontSize: 18,
-    lineHeight: 20,
-    fontWeight: '900',
-    marginTop: -1,
   },
   rowActionText: {
-    color: colors.pageInk,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '900',
-    letterSpacing: 0.4,
+    fontFamily: fonts.body,
+    color: colors.onMarigold,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 0.3,
     textTransform: 'uppercase',
     textAlign: 'center',
   },
   othersRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   otherButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFF',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#DCE4F2',
-    padding: spacing.sm,
-    minHeight: 64,
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderBottomWidth: 4,
+    padding: spacing.md,
+    minHeight: 70,
   },
   otherIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#E4EEFF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.sm,
-  },
-  otherIconAlt: {
-    backgroundColor: colors.orangeSoft,
-  },
-  otherIconText: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: colors.pageInk,
   },
   otherText: {
     flex: 1,
     minWidth: 0,
   },
   otherTitle: {
-    color: colors.pageInk,
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '900',
+    fontFamily: fonts.body,
+    color: colors.ink,
+    fontSize: 14,
+    lineHeight: 19,
   },
   otherDetail: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
-    fontSize: 10,
-    lineHeight: 13,
-    fontWeight: '600',
+    fontSize: 12,
+    lineHeight: 16,
     marginTop: 1,
   },
   emptyWrap: {
@@ -489,13 +434,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 20,
     textAlign: 'center',
   },
   pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.9,
+    transform: [{ translateY: 1 }],
   },
 });

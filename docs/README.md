@@ -9,7 +9,7 @@ This folder holds the product specifications and the build plan for the Shona Wo
 | [specs/03-screens-and-workflows.md](specs/03-screens-and-workflows.md) | 36 screens (S-01 to S-36), navigation map, 16 workflows (WF-1 to WF-16), accessibility |
 | [BUILD_PLAN.md](BUILD_PLAN.md) | Phase-by-phase build plan, steps, exit gates and the progress tracker |
 | [IMPROVEMENTS.md](IMPROVEMENTS.md) | Suggested changes and open risks found while reading the specs and the repo |
-| [UI_DIRECTION.md](UI_DIRECTION.md) | Visual direction: how to get close to the Scrabble Go look and feel, legally |
+| [UI_DIRECTION.md](UI_DIRECTION.md) | Visual direction: the "Zambezi & Msasa" design system — colours, fonts, shared parts and screen rules |
 
 ## Source PDFs
 

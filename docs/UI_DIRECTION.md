@@ -1,109 +1,131 @@
-# UI Direction — Shona Word Wars visual direction (Scrabble Go reference)
+# UI Direction — Shona Word Wars "Zambezi & Msasa" design system
 
-The goal is to make Shona Word Wars **feel** close to Scrabble Go: tactile, bright, easy to play with one thumb. This file turns that goal into concrete design rules for the build.
+The app uses one visual system called **Zambezi & Msasa**. It takes colours and names from Zimbabwe: Zambezi teal, marigold, Msasa terracotta, Matobo indigo and soapstone cream. Tiles look like carved cream blocks. The goal is a warm, tactile game that is easy to play with one thumb.
 
-> **Rule of thumb:** copy the *patterns* (how it behaves), not the *assets* (what it looks like). All art, fonts, sounds and names must be original to this project. See `IMPROVEMENTS.md` §7.
+> **Rule of thumb:** copy interaction patterns from other word games if they help, but never their assets, logo, art or exact layout. All art, fonts and sounds must be original to this project or carry an open licence. See `IMPROVEMENTS.md` §7.
 
-> **Phase 5 restyle (2026-12-30):** The app shell now follows the reference screenshots closely with original art: green felt background with faint tile shapes, glossy cream tiles, colourful premium squares on a pale blue board, green header and bottom bar, bold rounded buttons, orange main actions and large white sheet options. The app name is **Shona Word Wars**. The token values below are the first-pass warm-paper idea; `apps/mobile/src/theme/theme.ts` is the current source of truth.
+> **History:** an earlier Phase 5 pass used a green-felt, Scrabble Go-like look and system fonts only. On 2026-12-31 every screen and overlay was restyled to Zambezi & Msasa, and the fonts listed below were bundled. `apps/mobile/src/theme/theme.ts` is the source of truth for token values.
 
-## 1. What makes the Scrabble Go feel
+## 1. What makes the look
 
 | Quality | How we get it |
 |---|---|
-| Tactile tiles | Tiles look like small physical blocks: soft bevel, light top edge, slight shadow, warm cream face, dark letter. Press = lift up and slightly grow. Place = drop with a small bounce. |
-| Warm wooden board | Dark-to-mid wood board frame, muted green/teal cells, subtle wood grain. Premium squares use clear, repeated icon marks (×2, ×3, star for centre). |
-| Clean play focus | During play, only the board, scoreboard, rack and action bar are on screen. No ads, no banners, no menu chrome. |
-| Bottom-thumb controls | The rack and the primary button (Submit / Pass ▾) sit in the bottom 40% of the screen. |
-| Clear scores | A compact scoreboard strip at the top: player chip, name, score, active player glow. Tap it to see tiles remaining. |
-| Satisfying feedback | Score count-up, tile slide from rack to board, glow on premium hit, short haptic on place and submit. |
-| Calm colour palette | Warm cream background, forest green accent, amber for warnings. Not many colours at once. |
+| Soapstone calm | Cream page (`#FAF6F0`) and white cards, with thin warm borders. Dark ink text for high contrast. |
+| Strong teal frame | Zambezi teal (`#0F5C5E`) for headers, the game dock, the welcome banner and the handoff screen. |
+| One bright action | Marigold (`#FFB703`) for the main button on a screen (NEW GAME, Sign in or sign up, Submit, Pass, I'm Tendai, ready). |
+| Warm and cool marks | Terracotta (`#C84B31`) for danger, warnings and TW squares. Matobo indigo (`#4338CA`) for TL squares and avatar discs. |
+| Carved tiles | Cream tile face (`#FFF6E5`), warm border and lip (`#DFC393`, `#BA9255`), dark letter. Small pop-in when a tile lands. |
+| Clear board | White board shell, cream zones, colour-block premium squares with white labels (`DW` marigold, `TW` terracotta, `DL` teal, `TL` indigo, centre marigold with a star). |
+| Simple focus during play | Teal header with a back chevron, score chips, cream board page, white rack and a teal dock. No ads or banners. |
+| Bottom-thumb controls | Rack and the main actions sit in the bottom 40% of the screen. |
+| Satisfying feedback | Score count-up, tile pop-in and rack refill slide, haptics on phone, dark toast for errors. |
 
-## 2. Visual tokens (first pass)
+## 2. Tokens
 
-These are starting values for `theme.ts` in Phase 5. Tune on a real phone.
-
-**Colours**
+**Colours** (from `apps/mobile/src/theme/theme.ts`)
 
 | Token | Value | Use |
 |---|---|---|
-| `bg` | `#F5F1E8` | App background |
-| `surface` | `#FFFDF8` | Cards and sheets |
-| `boardFrame` | `#6B4A2F` | Wood frame |
-| `boardCell` | `#4F8A6B` | Empty board cell |
-| `boardCellAlt` | `#5A9676` | Light checker variation |
-| `premiumDW` | `#E8A598` | Double Word square |
-| `premiumTW` | `#D46A5A` | Triple Word square |
-| `premiumDL` | `#A8C8E8` | Double Letter square |
-| `premiumTL` | `#6D9FD4` | Triple Letter square |
-| `tileFace` | `#F7E9C8` | Tile face (cream) |
-| `tileEdge` | `#D9C393` | Tile bevel edge |
-| `tileInk` | `#2A2118` | Tile letter |
-| `accent` | `#2F6F4F` | Primary buttons, active state |
-| `warn` | `#C9802A` | Rejection highlight, amber outline |
-| `danger` | `#A33B32` | Reject / abandon |
-| `muted` | `#7A7266` | Secondary text |
+| `zambezi` | `#0F5C5E` | Headers, dock, primary buttons, brand band |
+| `zambeziDeep` | `#003738` | Splash canvas, deep teal text on light backgrounds |
+| `zambeziSoft` | `#D7F2F2` | Soft teal chips and info panels |
+| `marigold` | `#FFB703` | Main action buttons, active tab, DW squares |
+| `marigoldDeep` | `#C98200` | Warning text and borders, pressed marigold |
+| `marigoldSoft` | `#FFF1D0` | Cream tab highlight, soft marigold panels |
+| `terracotta` | `#C84B31` | Danger, "Discard saved game", TW squares |
+| `terracottaSoft` | `#FFE2DB` | Danger panels |
+| `matobo` | `#4338CA` | TL squares, avatar discs |
+| `matoboSoft` | `#E0E7FF` | Soft indigo panels |
+| `page` (soapstone) | `#FAF6F0` | App background and sheet body |
+| `surface` | `#FFFFFF` | Cards, sheets |
+| `surfaceLow` | `#F5EFE4` | Board zone and inset areas |
+| `surfaceContainer` | `#EFE6D8` | Secondary fills |
+| `border` / `outline` | `#D4C6B2` / `#727D7D` | Card and input borders |
+| `ink` / `inkSoft` | `#1D2432` / `#4F5866` | Main text and secondary text |
+| `tileFace` / `tileBorder` / `tileLip` | `#FFF6E5` / `#DFC393` / `#BA9255` | Carved tile faces and edges |
+| `toast` / `toastText` | `#1D2432` / `#FAF6F0` | Dark rejection toast |
+| `overlay` | `rgba(0, 55, 56, 0.62)` | Dim layer behind sheets |
+
+The old green-felt names (`felt`, `accent`, `orange`, `gold`, `warn`, `danger` and so on) stay in `theme.ts` as aliases of the new palette, so no screen can drift back to the old colours.
 
 **Type**
 
-- Tile letters: a strong geometric sans (for example system bold, or a bundled open font with a Shona-friendly Latin set — check that `dzv`, `tsv`, `n'` render well). Use a condensed variant for multi-letter units.
-- UI text: system font, 14–18 pt, one heading size per screen.
+- Display and big titles: **Boogaloo** (OFL).
+- Body and UI labels: **Capriola** (OFL).
+- Scores, numbers, small caps labels and chip counts: **Spline Sans Mono SemiBold** (OFL).
+- Icons: **Material Symbols** and **Material Symbols Filled** (Apache 2.0), drawn as ligature text in `Icon.tsx`.
+- Font files live in `apps/mobile/assets/fonts/` with `LICENSES.txt`. No new npm packages were added.
+- Web loads the fonts with `fetch` + `FontFace` in `src/theme/use-app-fonts.ts` (expo-font failed through the preview proxy origin check). Native loads them with `useFonts` in `src/app/_layout.tsx`. Native loading is not phone-tested yet.
 
 **Shape and motion**
 
-- Tile radius: 6–8 pt. Buttons: 10–12 pt. Sheets: 20 pt top corners.
-- Press scale 0.96, lift 2 pt. Drop animation 120–160 ms. Score count-up 300 ms.
-- Respect Reduce Motion: replace bounce and slide with a quick fade.
+- Tiles: small radius with a hard "lip" shadow. Cards: 18–20 pt radius. Buttons: pill shape. Sheets: 24 pt top corners.
+- Press scale 0.96–0.97. Tile pop-in and rack slide are short (about 160 ms). Respect Reduce Motion.
+- Each screen has one marigold primary button. Secondary buttons are white with a warm border. Ghost and link buttons are teal text only.
 
-## 3. Board
+## 3. Shared parts
 
-- 15×15 grid. Column labels A–O on the frame, row numbers 1–15 on the side (small, low contrast).
-- Centre star on (8,8), Double Word.
-- Premium text uses ×2 / ×3 marks. Keep them subtle so the tiles read first.
-- In full view, cells are about 26 pt wide on a phone. That is too small to show full multi-letter tokens. Show the first letter in full view and reveal the whole unit on zoom (the spec says the same: "tile text reads fully once zoomed").
-- Tile drop: the tile lifts from the rack, a soft shadow falls on the board, then it lands with a tiny bounce and a click sound (if sound is on).
+All screens and game overlays use these parts from `src/components/`:
 
-## 4. Rack and action bar
+`AppScreen`, `BottomTabs`, `ChevronRibbon`, `Icon`, `Card`, `Sheet`, `Button`, `Tile`, `Board`, `PremiumSquare`, `ScoreChip`, `Avatar`, `OptionButton`, `Toast`, `OfflineBanner`, `BrandMark`, `FeltBackground`, `ListRow`.
 
-- Seven slots in a rounded wooden tray. Empty slots show a faint inset.
-- Tap a tile to select: it lifts slightly and a halo appears. Tap another tile to swap selection.
-- Action bar below the rack: `Recall`, `Shuffle`, `⚡ Boosts`, `Submit`. `Submit` is the green primary button; when nothing is placed it changes to `Pass ▾`. `Boosts` is hidden when boosts are off.
-- Shuffle animates the tiles moving to new slots.
+- `ChevronRibbon` is the teal top band with a back chevron and a zigzag marigold edge.
+- `Icon` renders a Material Symbols name as a ligature glyph.
+- `BrandMark` is the S/W tile pair with the Shona WORD WARS lock-up.
 
-## 5. Scoreboard
+## 4. Board
 
-- Thin strip at the top under the safe-area inset.
-- Each player: small avatar (initials circle), name, score. Active player has an underline or soft glow.
-- In the middle or at the end: `Tiles 62` chip — opens S-20 Tiles Remaining.
-- Pause `⏸` at the corner — opens S-14.
+- 15×15 grid in a white rounded shell. Empty cells are white or cream; the board zone is cream.
+- Centre star on (8,8), Double Word. Premium labels use short white text: `DW`, `TW`, `DL`, `TL`.
+- In full view cells are small on a phone. Show the first letter in full view and reveal the whole tile unit when zoomed.
+- Header shows "Board", the turn line and a white round Fit button. The zoomed view adds "Place at…" and "Zoom 2×" actions.
+- Tap a square to zoom in; tap again to place. Double-tap to fit. Drag is also supported.
 
-## 6. Sheets, cards and toasts
+## 5. Rack and action bar
 
-- Bottom sheets with rounded top corners and a drag handle: Blank Picker, Exchange, Boost Tray, Boost Offer, Hint/Spy Reveal, Tiles Remaining.
-- Post-Play Card: rises from the bottom, shows the word large, gloss below, word chips in a row, and "Add to vocabulary". Collapses to a slim bar after 6 seconds (never disappears). Has a `Next` button.
-- Rejection toast: a short dark pill above the action bar with an icon and text. For "not in word list" it includes a `Suggest this word` button.
-- Everything that dims the screen must have a way to close it. No dead ends.
+- Teal dock at the bottom with a white rounded rack tray. Empty slots show a faint inset.
+- Tap a tile to select: it lifts slightly. Tap another tile to swap selection.
+- Actions sit above or beside the rack with Material Symbols icons and labels: Recall, Exchange, Shuffle, Submit, Tiles remaining.
+- `Submit word` is marigold when tiles are placed; with nothing placed it becomes the marigold `Pass ▾` button.
 
-## 7. Screens outside play
+## 6. Header and scores
 
-- Home: warm cream background, logo top-left, token chip and gear top-right, a big green `Play` button low on screen, a row of 3 round shortcut buttons (Learn, Stats, Active Games).
-- Play Mode Select: large cards with an icon, a title and one line of description. `Pass & Play`, `vs Bot`, `Friend Game`, `Join with Code`.
-- Results: winner banner with confetti (short, optional per Reduce Motion), table of players and scores, word chips, buttons `Play Again` (primary), `Share`, `Home`.
+- During play: teal header with back chevron, "Board", turn line and Fit button. Under it a row of score chips (avatar initials, name, score, active player stands out).
+- In sheets and closable overlays: a round dark-teal close button with a white X.
+- Pause sits in the header. Tap the score area to see Tiles Remaining.
 
-## 8. Fonts, sounds, assets
+## 7. Sheets, cards and toasts
 
-- Bundle only open-licence fonts (for example OFL fonts) and record the licence in `ATTRIBUTION.md`.
-- Make original tile and board textures (can be generated with simple gradients and noise; no copied art).
-- Sounds: short original or CC0 click, drop, score, win sounds. Respect the sound setting.
-- App icon and splash: own design, not the Scrabble Go style mark.
+- Bottom sheets have 24 pt top corners, a cream body, a teal title band and a drag handle: Blank Picker, Exchange, Boost Tray, Boost Offer, Hint/Spy Reveal, Tiles Remaining, Post-Play Card.
+- Post-Play Card: teal header "NICE PLAY!" (or "<Bot> played"), word tiles, the word large, gloss or the honest missing-meaning line, points chip (`+14`), "Open word detail ›", other words formed, and the footer buttons `Add to vocabulary`, `Pass to <name>` (marigold) and `Hide to mini bar`. It folds to a mini bar after 6 seconds and stays until the next action. The note on the card says so.
+- Rejection toast: dark ink pill above the dock with a terracotta `!` badge, the message and a dismiss X. For "not in word list" it adds `Suggest this word`.
+- Everything that dims the screen has a way to close it. No dead ends.
 
-## 9. What to test on a small phone
+## 8. Screens outside play
 
-- 320 pt wide: does every tile show its first letter clearly? Does the row fit without scroll?
+- Welcome: teal top banner with the S/W tiles and WORD WARS, a zigzag edge, then a cream page with a white "Welcome!" card, marigold "Sign in or sign up", white "Play as Guest" and a short guest note.
+- Home: teal top bar with avatar, "Guest / Local player" and a round settings button; white logo card with marigold NEW GAME; teal "YOUR TURN" / "NOT YOUR TURN" bands; white game cards with avatar discs and a "YOUR TURN" badge; teal bottom tabs (Home, Learn, Stats, Settings) with marigold active icon.
+- Sign in: teal ChevronRibbon, white card for the email-code form, marigold primary button, white guest button.
+- Play Mode Select, Player Selection, Settings, Learn, Stats, About, How to Play, Suggest, Wallet, Active Games, Consent, Offline and Version Warning: same cream page, white cards, teal ribbon and one marigold action.
+- Results: winner banner, player table, word chips, `Play Again` (marigold), `Share` and `Home`.
+- Handoff: full teal screen with the S/W brand, "PASS THE DEVICE TO", a white card with the next player's initials disc, name, hidden-board note and "Player N · Turn N" pill, and a marigold "I'm <name>, ready" button.
+
+## 9. Fonts, sounds, assets
+
+- Fonts: Boogaloo, Capriola, Spline Sans Mono (OFL) and Material Symbols (Apache 2.0). Licences are recorded in `apps/mobile/assets/fonts/LICENSES.txt`.
+- Art: the app icon, splash mark, tile faces, board and zigzag ribbons are original shapes and colours made for this app.
+- Sounds: short original tones on web. Native audio clips are not bundled yet; Settings says so.
+- Keep the app honest: online play, cloud save and multiplayer are not built. Do not show fake opponents as live.
+
+## 10. What to test on a small phone
+
+- 320 pt wide: does every tile show its first letter clearly? Does the rack fit without scroll?
 - Can you place a tile at row 1 or row 15 without fighting the edge?
-- Is `Submit` reachable by thumb one-handed?
-- Does the post-play card leave the board visible enough to plan the next turn?
+- Is `Submit word` reachable by thumb one-handed?
+- Does the post-play card leave enough of the board visible to plan the next turn?
+- Do the bundled fonts load on iOS and Android (`useFonts`)?
 
-## 10. Open design questions (from the screens spec)
+## 11. Open design questions (from the screens spec)
 
 1. Default input: tap-to-zoom-then-place, or drag-with-offset?
 2. Score preview: on by default, or off?

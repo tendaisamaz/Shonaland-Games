@@ -1,13 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FeltBackground } from '@/components/FeltBackground';
+import { ChevronRibbon } from '@/components/ChevronRibbon';
 import { Button, Tile } from '@/components/ui';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
 import { markWelcomeDone } from '@/lib/flags';
-import { colors, radii, shadows, spacing } from '@/theme/theme';
+import { colors, fonts, spacing } from '@/theme/theme';
 
-/** S-02b Welcome: choose Sign In or Play as Guest before Home. */
+/** S-02b Welcome: Zambezi hero, carved tiles and the Sign In / Guest choice. */
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -22,39 +22,40 @@ export default function WelcomeScreen() {
   };
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl }]}>
-      <FeltBackground />
-
-      <View style={styles.logoWrap}>
-        <Text allowFontScaling={false} style={styles.kicker}>
-          SHONA
-        </Text>
+    <View style={styles.root}>
+      <View style={[styles.hero, { paddingTop: insets.top + spacing.xl }]}>
+        <View style={styles.kickerPill}>
+          <Text allowFontScaling={false} style={styles.kicker}>
+            SHONA
+          </Text>
+        </View>
         <View style={styles.tiles}>
-          <View style={[styles.tileBack, { transform: [{ rotate: '7deg' }] }]}>
-            <Tile unit="W" points={SAMPLE_TILESET_POINTS.w} size={78} />
+          <View style={[styles.tileWrap, styles.tileFront]}>
+            <Tile unit="S" points={SAMPLE_TILESET_POINTS.s} size={80} />
           </View>
-          <View style={[styles.tileFront, { transform: [{ rotate: '-8deg' }] }]}>
-            <Tile unit="S" points={SAMPLE_TILESET_POINTS.s} size={78} />
+          <View style={[styles.tileWrap, styles.tileBack]}>
+            <Tile unit="W" points={SAMPLE_TILESET_POINTS.w} size={80} />
           </View>
         </View>
         <Text allowFontScaling={false} style={styles.title}>
           WORD WARS
         </Text>
+        <ChevronRibbon style={styles.ribbon} height={10} opacity={0.36} />
       </View>
 
-      <View style={styles.spacer} />
+      <View style={[styles.body, { paddingBottom: insets.bottom + spacing.xl }]}>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Welcome!</Text>
+          <Text style={styles.cardText}>
+            Sign in with email for online games later. Or play as a guest on this device.
+          </Text>
+        </View>
 
-      <View style={[styles.card, shadows.card]}>
-        <Text style={styles.cardTitle}>Welcome!</Text>
-        <Text style={styles.cardText}>
-          Sign in with email for online games later. Or play as a guest on this device.
-        </Text>
-      </View>
-
-      <View style={styles.actions}>
-        <Button label="Sign in or sign up" icon="☁" variant="amber" size="lg" onPress={() => router.push('/sign-in')} />
-        <Button label="Play as Guest" variant="secondary" size="lg" onPress={() => void playAsGuest()} />
-        <Text style={styles.note}>Guest play needs no account. Your games stay on this device.</Text>
+        <View style={styles.actions}>
+          <Button label="Sign in or sign up" iconName="cloud" size="lg" onPress={() => router.push('/sign-in')} />
+          <Button label="Play as Guest" variant="secondary" size="lg" onPress={() => void playAsGuest()} />
+          <Text style={styles.note}>Guest play needs no account. Your games stay on this device.</Text>
+        </View>
       </View>
     </View>
   );
@@ -63,81 +64,101 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.felt,
-    paddingHorizontal: spacing.xxl,
-    overflow: 'hidden',
+    backgroundColor: colors.page,
   },
-  logoWrap: {
+  hero: {
+    backgroundColor: colors.zambezi,
     alignItems: 'center',
-    marginTop: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xl + 4,
+    position: 'relative',
+  },
+  kickerPill: {
+    backgroundColor: colors.marigoldSoft,
+    borderRadius: 999,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.md,
   },
   kicker: {
-    color: 'rgba(255,255,255,0.92)',
-    fontSize: 18,
-    lineHeight: 22,
-    fontWeight: '900',
-    letterSpacing: 10,
-    marginLeft: 10,
-    marginBottom: 2,
+    fontFamily: fonts.body,
+    color: colors.onMarigold,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 3,
   },
   tiles: {
-    width: 208,
-    height: 112,
+    width: 168,
+    height: 92,
     alignSelf: 'center',
+    marginBottom: spacing.sm,
   },
-  tileBack: {
+  tileWrap: {
     position: 'absolute',
-    left: 108,
-    top: 10,
   },
   tileFront: {
-    position: 'absolute',
-    left: 38,
-    top: 0,
+    left: 24,
+    top: 6,
+    transform: [{ rotate: '-6deg' }],
+    zIndex: 2,
+  },
+  tileBack: {
+    left: 84,
+    top: 10,
+    transform: [{ rotate: '6deg' }],
   },
   title: {
-    color: colors.white,
-    fontSize: 38,
-    lineHeight: 43,
-    fontWeight: '900',
-    letterSpacing: 3,
-    marginTop: 4,
-    textShadowColor: 'rgba(9, 47, 34, 0.4)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
+    fontFamily: fonts.display,
+    color: colors.onZambezi,
+    fontSize: 42,
+    lineHeight: 46,
+    letterSpacing: 1.2,
   },
-  spacer: {
+  ribbon: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  body: {
     flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xl,
+    gap: spacing.xl,
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    padding: spacing.xl,
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: colors.border,
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.xl,
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    gap: spacing.sm,
   },
   cardTitle: {
-    color: colors.accentDark,
-    fontSize: 22,
-    lineHeight: 27,
-    fontWeight: '900',
-    marginBottom: spacing.xs,
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    fontSize: 30,
+    lineHeight: 34,
   },
   cardText: {
+    fontFamily: fonts.body,
     color: colors.inkSoft,
     fontSize: 15,
-    lineHeight: 21,
-    fontWeight: '600',
+    lineHeight: 22,
     textAlign: 'center',
   },
   actions: {
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   note: {
-    color: 'rgba(255,255,255,0.88)',
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '600',
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 13,
+    lineHeight: 19,
     textAlign: 'center',
+    paddingHorizontal: spacing.md,
   },
 });

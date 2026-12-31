@@ -3,10 +3,10 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
 import { BottomTabs } from '@/components/BottomTabs';
-import { Button, Card, Tile } from '@/components/ui';
+import { Button, Card, Icon, Tile } from '@/components/ui';
 import { TILESET } from '@/engine/lexicon';
 import { loadVocabulary, type VocabularyEntry } from '@/lib/vocabulary';
-import { colors, radii, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, radii, spacing, type as typography } from '@/theme/theme';
 
 type Filter = 'All' | 'Played' | 'Mastered' | 'Favourites';
 const FILTERS: Filter[] = ['All', 'Played', 'Mastered', 'Favourites'];
@@ -77,17 +77,21 @@ export default function LearnScreen() {
       showBack={false}
       tabs={<BottomTabs active="learn" />}
     >
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search words"
-        placeholderTextColor={colors.muted}
-        style={styles.search}
-        accessibilityLabel="Search words"
-        returnKeyType="search"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
+      <View style={styles.searchWrap}>
+        <Icon name="search" size={20} color={colors.inkSoft} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search words"
+          placeholderTextColor={colors.inkSoft}
+          style={styles.search}
+          accessibilityLabel="Search words"
+          returnKeyType="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+      </View>
+
       <View style={styles.filters}>
         {FILTERS.map((item) => {
           const active = item === filter;
@@ -114,21 +118,27 @@ export default function LearnScreen() {
           <Text style={typography.small}>Loading your words…</Text>
         </Card>
       ) : vocabulary.length === 0 ? (
-        <Card style={styles.emptyCard}>
+        <Card style={styles.emptyCard} elevated={false}>
           <View style={styles.emptyTiles}>
-            <Tile unit="a" points={TILESET.points.a} size={46} />
-            <Tile unit="i" points={TILESET.points.i} size={46} />
-            <Tile unit="ch" points={TILESET.points.ch} size={46} />
+            <View style={{ transform: [{ rotate: '-5deg' }] }}>
+              <Tile unit="a" points={TILESET.points.a} size={54} />
+            </View>
+            <View style={{ transform: [{ rotate: '0deg' }] }}>
+              <Tile unit="i" points={TILESET.points.i} size={54} />
+            </View>
+            <View style={{ transform: [{ rotate: '5deg' }] }}>
+              <Tile unit="ch" points={TILESET.points.ch} size={54} />
+            </View>
           </View>
-          <Text style={[typography.heading, styles.emptyTitle]}>Play a game to start collecting words.</Text>
-          <Text style={[typography.small, styles.emptyText]}>
+          <Text style={styles.emptyTitle}>Play a game to start collecting words.</Text>
+          <Text style={styles.emptyText}>
             Every word you build is saved here. Mark words as mastered or favourite as you learn them.
           </Text>
         </Card>
       ) : visible.length === 0 ? (
-        <Card style={styles.emptyCard}>
-          <Text style={[typography.heading, styles.emptyTitle]}>No words match this view.</Text>
-          <Text style={[typography.small, styles.emptyText]}>Try a different search or clear the filter.</Text>
+        <Card style={styles.emptyCard} elevated={false}>
+          <Text style={styles.emptyTitle}>No words match this view.</Text>
+          <Text style={styles.emptyText}>Try a different search or clear the filter.</Text>
           <Button label="Clear search and filter" variant="secondary" size="sm" fullWidth={false} onPress={clearFilters} />
         </Card>
       ) : (
@@ -143,7 +153,7 @@ export default function LearnScreen() {
                 accessibilityLabel={`${entry.word}. ${entry.definitionEnglish ?? 'No English meaning yet.'}`}
                 style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
               >
-                <Tile unit={firstToken} points={TILESET.points[firstToken] ?? 0} size={42} />
+                <Tile unit={firstToken} points={TILESET.points[firstToken] ?? 0} size={44} />
                 <View style={styles.rowText}>
                   <View style={styles.rowTitleLine}>
                     <Text style={styles.word}>{entry.word}</Text>
@@ -158,7 +168,7 @@ export default function LearnScreen() {
                       </Text>
                     ) : null}
                   </View>
-                  <Text style={[typography.small, styles.gloss]} numberOfLines={2}>
+                  <Text style={styles.gloss} numberOfLines={2}>
                     {entry.definitionEnglish ?? 'No English meaning in this draft word list yet.'}
                   </Text>
                   <Text style={typography.caption}>
@@ -168,7 +178,7 @@ export default function LearnScreen() {
                     {entry.partOfSpeech ? ` · ${entry.partOfSpeech}` : ''}
                   </Text>
                 </View>
-                <Text style={styles.chevron}>›</Text>
+                <Icon name="chevron_right" size={22} color={colors.zambezi} />
               </Pressable>
             );
           })}
@@ -177,6 +187,7 @@ export default function LearnScreen() {
 
       <Button
         label="Suggest a word"
+        iconName="lightbulb"
         variant="secondary"
         onPress={() => router.push('/suggest')}
         style={styles.suggestButton}
@@ -186,15 +197,24 @@ export default function LearnScreen() {
 }
 
 const styles = StyleSheet.create({
-  search: {
-    height: 48,
-    borderRadius: radii.button,
-    borderWidth: 1,
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    borderRadius: radii.pill,
+    borderWidth: 2,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.lg,
+  },
+  search: {
+    flex: 1,
+    minHeight: 44,
     color: colors.ink,
-    fontSize: 16,
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 22,
   },
   filters: {
     flexDirection: 'row',
@@ -202,26 +222,28 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   filterChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
+    minHeight: 42,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.border,
-    minHeight: 44,
+    borderBottomWidth: 4,
     justifyContent: 'center',
   },
   filterActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    backgroundColor: colors.zambezi,
+    borderColor: colors.zambeziDeep,
   },
   filterText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.inkSoft,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 17,
+    color: colors.ink,
   },
   filterTextActive: {
-    color: colors.white,
+    color: colors.onZambezi,
   },
   list: {
     gap: spacing.sm,
@@ -231,18 +253,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radii.card,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.75)',
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderBottomWidth: 4,
     padding: spacing.md,
-    minHeight: 70,
+    minHeight: 74,
   },
   rowPressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.88,
+    transform: [{ translateY: 1 }],
   },
   rowText: {
     flex: 1,
     marginLeft: spacing.md,
+    marginRight: spacing.xs,
     minWidth: 0,
   },
   rowTitleLine: {
@@ -253,51 +277,58 @@ const styles = StyleSheet.create({
   },
   word: {
     color: colors.ink,
-    fontSize: 18,
-    lineHeight: 23,
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    fontSize: 21,
+    lineHeight: 25,
   },
   badgeMastered: {
-    color: colors.accentDark,
-    backgroundColor: colors.accentSoft,
+    color: colors.zambeziDeep,
+    backgroundColor: colors.zambeziSoft,
     borderRadius: radii.pill,
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 2,
+    fontFamily: fonts.body,
     fontSize: 10,
-    fontWeight: '900',
+    lineHeight: 14,
     overflow: 'hidden',
   },
   badgeFav: {
-    color: '#9A6508',
+    color: colors.marigoldDeep,
     fontSize: 15,
-    fontWeight: '900',
+    lineHeight: 18,
   },
   gloss: {
     marginTop: 2,
-  },
-  chevron: {
-    color: colors.muted,
-    fontSize: 25,
-    lineHeight: 27,
-    fontWeight: '700',
-    marginLeft: spacing.xs,
+    color: colors.inkSoft,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
   },
   emptyCard: {
     alignItems: 'center',
     paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.xl,
+    gap: spacing.md,
+    backgroundColor: colors.surface,
   },
   emptyTiles: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xs,
   },
   emptyTitle: {
+    fontFamily: fonts.display,
+    fontSize: 24,
+    lineHeight: 28,
+    color: colors.ink,
     textAlign: 'center',
-    marginBottom: spacing.sm,
   },
   emptyText: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.inkSoft,
     textAlign: 'center',
-    marginBottom: spacing.lg,
     maxWidth: 300,
   },
   suggestButton: {

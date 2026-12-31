@@ -1,7 +1,5 @@
-import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, fonts, shadows } from '@/theme/theme';
-
-const TILE_TEXTURE = require('../../../assets/images/tile-face.png');
 
 export interface TileProps {
   unit: string | null;
@@ -20,8 +18,8 @@ export interface TileProps {
 }
 
 /**
- * Glossy cream tile with a dark green letter, corner point number and soft shadow.
- * Multi-letter units shrink to fit on one line.
+ * Carved cream soapstone tile with a warm border, darker bottom lip,
+ * a Boogaloo letter and a Spline Sans Mono point number.
  */
 export function Tile({
   unit,
@@ -41,13 +39,12 @@ export function Tile({
   const label = unit ?? '';
   const glyph = label || '·';
   const length = label.length;
-  const fontSize = Math.max(7, Math.round(size * (length <= 1 ? 0.54 : length === 2 ? 0.36 : 0.27)));
-  const pointSize = Math.max(6, Math.round(size * 0.2));
-  const radius = Math.max(4, Math.round(size * 0.16));
-  const borderWidth = Math.max(1, Math.round(size * 0.032));
-  const padding = Math.max(2, Math.round(size * 0.06));
+  const fontSize = Math.max(8, Math.round(size * (length <= 1 ? 0.58 : length === 2 ? 0.4 : length === 3 ? 0.3 : 0.25)));
+  const pointSize = Math.max(7, Math.round(size * 0.2));
+  const radius = Math.max(4, Math.round(size * 0.17));
+  const borderWidth = size >= 30 ? 2 : 1;
+  const lip = Math.max(1, Math.round(size * 0.075));
   const showPoints = points !== undefined && size >= 22;
-  const radiusStyle = { borderRadius: radius };
 
   return (
     <Pressable
@@ -61,14 +58,15 @@ export function Tile({
       style={({ pressed }) => [
         styles.tile,
         shadows.tile,
-        radiusStyle,
         {
           width: size,
           height: size,
-          padding,
-          borderWidth,
-          borderColor: blank ? colors.accent : colors.tileEdge,
+          borderRadius: radius,
+          borderWidth: blank ? 1.5 : borderWidth,
+          borderColor: blank ? colors.zambezi : colors.tileBorder,
           borderStyle: blank ? 'dashed' : 'solid',
+          borderBottomWidth: lip,
+          borderBottomColor: blank ? colors.zambezi : colors.tileLip,
           opacity: dimmed ? 0.55 : 1,
         },
         selected && styles.selected,
@@ -77,8 +75,18 @@ export function Tile({
         style,
       ]}
     >
-      <Image source={TILE_TEXTURE} resizeMode="cover" style={[{ width: size, height: size, borderRadius: radius }, styles.texture]} />
-      <View style={[styles.highlight, { left: Math.round(size * 0.12), right: Math.round(size * 0.18), top: Math.max(2, Math.round(size * 0.05)) }]} />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.highlight,
+          {
+            left: Math.round(size * 0.14),
+            right: Math.round(size * 0.22),
+            top: Math.max(2, Math.round(size * 0.055)),
+            height: Math.max(1, Math.round(size * 0.035)),
+          },
+        ]}
+      />
       <Text
         allowFontScaling={false}
         numberOfLines={1}
@@ -87,10 +95,9 @@ export function Tile({
           {
             fontFamily: fonts.tile,
             fontSize,
-            lineHeight: Math.round(fontSize * 1.04),
+            lineHeight: Math.round(fontSize * 1.06),
             color: blank ? colors.tileInkBlank : colors.tileInk,
           },
-          label.length >= 2 && styles.multiLetter,
         ]}
       >
         {glyph}
@@ -98,7 +105,7 @@ export function Tile({
       {showPoints ? (
         <Text
           allowFontScaling={false}
-          style={[styles.points, { fontSize: pointSize, lineHeight: Math.round(pointSize * 1.05) }]}
+          style={[styles.points, { fontFamily: fonts.mono, fontSize: pointSize, lineHeight: Math.round(pointSize * 1.1) }]}
         >
           {points}
         </Text>
@@ -114,40 +121,31 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tileFace,
     overflow: 'visible',
   },
-  texture: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-  },
   highlight: {
     position: 'absolute',
-    height: 2,
     borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: 'rgba(255,255,255,0.85)',
   },
   letter: {
-    fontWeight: '900',
     textAlign: 'center',
     includeFontPadding: false,
   },
-  multiLetter: {
-    letterSpacing: -0.5,
-  },
   points: {
     position: 'absolute',
-    right: '9%',
-    bottom: '3%',
-    fontWeight: '900',
-    color: colors.tileInk,
+    right: '8%',
+    bottom: '1%',
+    color: colors.inkSoft,
+    includeFontPadding: false,
   },
   selected: {
     transform: [{ translateY: -5 }, { scale: 1.04 }],
-    borderColor: colors.orange,
+    borderColor: colors.marigold,
+    borderBottomColor: colors.marigoldDeep,
   },
   invalid: {
-    borderColor: '#E09B00',
-    borderWidth: 2.5,
-    backgroundColor: '#FFF6D8',
+    backgroundColor: colors.terracottaSoft,
+    borderColor: colors.terracotta,
+    borderBottomColor: colors.terracottaDeep,
   },
   pressed: {
     transform: [{ scale: 0.96 }],

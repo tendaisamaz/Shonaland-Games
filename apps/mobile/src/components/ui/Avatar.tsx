@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors } from '@/theme/theme';
+import { colors, fonts } from '@/theme/theme';
 
 export interface AvatarProps {
   name: string;
@@ -8,7 +8,7 @@ export interface AvatarProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const PALETTE = ['#3F7F63', '#A45C45', '#4A6FA5', '#8A6A32', '#6B5B95', '#3B7B7A'];
+const PALETTE = ['#0F5C5E', '#C84B31', '#4338CA', '#C98200', '#003738', '#891E07'];
 
 function initialsFor(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -24,7 +24,7 @@ function colorFor(name: string): string {
 }
 
 export function Avatar({ name, size = 36, active = false, style }: AvatarProps) {
-  const fontSize = Math.max(10, Math.round(size * 0.34));
+  const fontSize = Math.max(10, Math.round(size * 0.44));
   return (
     <View
       accessible
@@ -36,8 +36,8 @@ export function Avatar({ name, size = 36, active = false, style }: AvatarProps) 
           height: size,
           borderRadius: size / 2,
           backgroundColor: colorFor(name),
-          borderColor: active ? colors.accent : 'rgba(255,255,255,0.7)',
-          borderWidth: active ? 2.5 : 1.5,
+          borderColor: active ? colors.marigold : 'rgba(255,255,255,0.85)',
+          borderWidth: 2,
         },
         style,
       ]}
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   },
   initials: {
     color: colors.white,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     includeFontPadding: false,
   },
 });

@@ -14,9 +14,9 @@ export interface ToastProps {
 
 /** Dark pill toast for rejection messages and short confirmations. */
 const ICONS: Record<ToastKind, { glyph: string; background: string }> = {
-  error: { glyph: '!', background: colors.warn },
-  success: { glyph: '✓', background: colors.accent },
-  info: { glyph: 'i', background: '#2E86C1' },
+  error: { glyph: '!', background: colors.terracotta },
+  success: { glyph: '✓', background: colors.zambezi },
+  info: { glyph: 'i', background: colors.matobo },
 };
 
 export function Toast({ message, kind = 'error', actionLabel, onAction, onDismiss, style }: ToastProps) {

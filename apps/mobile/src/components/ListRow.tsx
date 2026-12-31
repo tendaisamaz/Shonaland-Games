@@ -1,30 +1,38 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, type as typography } from '@/theme/theme';
+import { Icon } from './ui/Icon';
+import { colors, fonts, spacing } from '@/theme/theme';
 
 export interface ListRowProps {
   title: string;
   detail?: string;
+  /** Text glyph shown in the icon circle (kept for older callers). */
   icon?: string;
+  /** Material Symbols name shown in the icon circle, for example "help". */
+  iconName?: string;
   right?: ReactNode;
   onPress?: () => void;
   destructive?: boolean;
   last?: boolean;
 }
 
-export function ListRow({ title, detail, icon, right, onPress, destructive = false, last = false }: ListRowProps) {
+export function ListRow({ title, detail, icon, iconName, right, onPress, destructive = false, last = false }: ListRowProps) {
   const content = (
     <>
-      {icon ? (
+      {iconName || icon ? (
         <View style={[styles.iconWrap, destructive && styles.iconWrapDanger]}>
-          <Text style={[styles.icon, destructive && { color: colors.danger }]}>{icon}</Text>
+          {iconName ? (
+            <Icon name={iconName} size={20} color={destructive ? colors.terracotta : colors.zambeziDeep} />
+          ) : (
+            <Text style={[styles.icon, destructive && { color: colors.terracotta }]}>{icon}</Text>
+          )}
         </View>
       ) : null}
       <View style={styles.textWrap}>
-        <Text style={[styles.title, destructive && { color: colors.danger }]}>{title}</Text>
-        {detail ? <Text style={[typography.small, styles.detail]}>{detail}</Text> : null}
+        <Text style={[styles.title, destructive && { color: colors.terracotta }]}>{title}</Text>
+        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       </View>
-      {right ?? (onPress ? <Text style={styles.chevron}>›</Text> : null)}
+      {right ?? (onPress ? <Icon name="chevron_right" size={22} color={colors.zambezi} /> : null)}
     </>
   );
 
@@ -55,44 +63,42 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   pressed: {
-    opacity: 0.65,
+    opacity: 0.7,
   },
   iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.accentSoft,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.zambeziSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
   },
   iconWrapDanger: {
-    backgroundColor: colors.dangerSoft,
+    backgroundColor: colors.terracottaSoft,
   },
   icon: {
-    fontSize: 16,
-    color: colors.accentDark,
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 22,
+    color: colors.zambeziDeep,
     textAlign: 'center',
-    lineHeight: 20,
   },
   textWrap: {
     flex: 1,
     paddingRight: spacing.sm,
   },
   title: {
-    fontSize: 15,
-    lineHeight: 20,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 22,
     color: colors.ink,
-    fontWeight: '800',
   },
   detail: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.inkSoft,
     marginTop: 2,
-  },
-  chevron: {
-    fontSize: 24,
-    color: colors.muted,
-    fontWeight: '700',
-    marginLeft: spacing.xs,
   },
 });

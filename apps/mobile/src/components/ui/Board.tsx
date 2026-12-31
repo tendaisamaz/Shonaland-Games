@@ -38,8 +38,8 @@ export interface BoardProps {
 export function Board({ tiles = {}, maxWidth, onCellPress, onCellLongPress, dragTarget, enterCells, reduceMotion }: BoardProps) {
   const window = useWindowDimensions();
   const width = Math.max(250, Math.round(maxWidth ?? window.width - 28));
-  const borderWidth = 3;
-  const padding = 3;
+  const borderWidth = 2;
+  const padding = 4;
   const gap = 2;
   const cellSize = Math.max(11, Math.floor((width - borderWidth * 2 - padding * 2 - gap * (BOARD_SIZE - 1)) / BOARD_SIZE));
   const inner = cellSize * BOARD_SIZE + gap * (BOARD_SIZE - 1);
@@ -54,7 +54,7 @@ export function Board({ tiles = {}, maxWidth, onCellPress, onCellLongPress, drag
           width: outerWidth,
           padding,
           borderWidth,
-          borderRadius: radii.button,
+          borderRadius: radii.card,
         },
       ]}
     >
@@ -123,8 +123,8 @@ export function Board({ tiles = {}, maxWidth, onCellPress, onCellLongPress, drag
 const styles = StyleSheet.create({
   shell: {
     alignSelf: 'center',
-    backgroundColor: colors.surface,
-    borderColor: colors.boardShell,
+    backgroundColor: colors.boardShell,
+    borderColor: colors.border,
   },
   dragRing: {
     position: 'absolute',
@@ -132,9 +132,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderRadius: 5,
+    borderRadius: 4,
     borderWidth: 2.5,
-    borderColor: colors.orange,
-    backgroundColor: 'rgba(242, 138, 35, 0.18)',
+    borderColor: colors.marigold,
+    backgroundColor: 'rgba(255, 183, 3, 0.2)',
   },
 });

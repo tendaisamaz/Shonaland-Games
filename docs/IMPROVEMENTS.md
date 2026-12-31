@@ -48,6 +48,8 @@ AdMob changes the design a lot if the app targets children under 13. Decide the 
 
 **Suggestion:** follow the interaction patterns and polish, but use original art, original sounds and the name "Shona Word Wars". Check the name before store submission. See `UI_DIRECTION.md`.
 
+**Status (2026-12-31):** the app now uses an original "Zambezi & Msasa" design system with bundled open-licence fonts (Boogaloo, Capriola, Spline Sans Mono, Material Symbols) and original shapes and colours. No Scrabble Go assets are used.
+
 ## 8. Use a shared TypeScript logic package
 
 The specs assume the same rules run on the phone, in the bot, in the tooling and later on the server (spec §14.2). Put all rules in `packages/core` (pure, no React Native imports) and import it everywhere. This makes tests fast and server validation a copy-paste later.

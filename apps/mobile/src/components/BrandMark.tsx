@@ -1,5 +1,5 @@
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, spacing } from '@/theme/theme';
+import { colors, fonts, spacing } from '@/theme/theme';
 
 const MARK = require('../../assets/images/splash-icon.png');
 
@@ -50,20 +50,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   name: {
-    color: colors.accentDark,
-    fontWeight: '900',
-    letterSpacing: -0.4,
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    letterSpacing: -0.2,
   },
   nameDark: {
     color: colors.white,
   },
   sub: {
-    color: colors.accent,
-    fontWeight: '900',
-    letterSpacing: 1.4,
+    fontFamily: fonts.body,
+    color: colors.terracotta,
+    letterSpacing: 1.2,
     marginTop: 1,
   },
   subDark: {
-    color: '#FFF0C7',
+    color: colors.marigoldSoft,
   },
 });

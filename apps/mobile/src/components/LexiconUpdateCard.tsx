@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button, Card } from '@/components/ui';
 import { APP_VERSION, BUNDLED_LEXICON } from '@/constants/lexicon';
 import { useLexiconUpdate } from '@/hooks/useLexiconUpdate';
-import { colors, radii, spacing, type as typography } from '@/theme/theme';
+import { colors, fonts, radii, spacing } from '@/theme/theme';
 
 /** Shared word-list version block for Settings and About. */
 export function LexiconUpdateCard() {
@@ -13,7 +13,7 @@ export function LexiconUpdateCard() {
   const checking = state.status === 'checking';
   const messageColor =
     state.status === 'compatible' || state.status === 'up-to-date'
-      ? colors.accentDark
+      ? colors.zambezi
       : state.status === 'breaking'
         ? colors.warn
         : state.status === 'error' || state.status === 'invalid'
@@ -24,30 +24,32 @@ export function LexiconUpdateCard() {
     <Card>
       <Text style={styles.label}>Word list</Text>
       <View style={styles.row}>
-        <Text style={typography.bodySoft}>Bundled version</Text>
+        <Text style={styles.rowLabel}>Bundled version</Text>
         <Text style={styles.value}>{BUNDLED_LEXICON.version}</Text>
       </View>
-      <View style={styles.row}>
-        <Text style={typography.bodySoft}>Tile set</Text>
+      <View style={[styles.row, styles.divider]}>
+        <Text style={styles.rowLabel}>Tile set</Text>
         <Text style={styles.value}>{BUNDLED_LEXICON.tileSetVersion}</Text>
       </View>
-      <View style={styles.row}>
-        <Text style={typography.bodySoft}>Words</Text>
-        <Text style={styles.value}>{BUNDLED_LEXICON.wordCount.toLocaleString('en-US')}</Text>
+      <View style={[styles.row, styles.divider]}>
+        <Text style={styles.rowLabel}>Words</Text>
+        <Text style={styles.valueLarge}>{BUNDLED_LEXICON.wordCount.toLocaleString('en-US')}</Text>
       </View>
-      <View style={styles.row}>
-        <Text style={typography.bodySoft}>App version</Text>
+      <View style={[styles.row, styles.divider]}>
+        <Text style={styles.rowLabel}>App version</Text>
         <Text style={styles.value}>{APP_VERSION}</Text>
       </View>
 
-      <Text style={[typography.caption, styles.draftNote]}>
-        Draft word list: curator review and the v1 licence read are still pending.
-      </Text>
+      <View style={styles.draftNote}>
+        <Text style={styles.draftNoteText}>
+          Draft word list: curator review and the v1 licence read are still pending.
+        </Text>
+      </View>
 
       <Button
         label={checking ? 'Checking…' : 'Check for updates'}
         variant="secondary"
-        size="sm"
+        size="md"
         disabled={checking}
         onPress={() => {
           setInstallNote('');
@@ -57,13 +59,13 @@ export function LexiconUpdateCard() {
       />
 
       {state.message ? (
-        <Text style={[typography.small, styles.message, { color: messageColor }]}>{state.message}</Text>
+        <Text style={[styles.message, { color: messageColor }]}>{state.message}</Text>
       ) : null}
 
       {state.status === 'compatible' && state.availableVersion ? (
         <View style={styles.offer}>
-          <Text style={[typography.body, styles.offerTitle]}>Update available: {state.availableVersion}</Text>
-          <Text style={[typography.small, styles.offerText]}>
+          <Text style={styles.offerTitle}>Update available: {state.availableVersion}</Text>
+          <Text style={styles.offerText}>
             This is a compatible word-list update. The tile set stays the same.
           </Text>
           <Button
@@ -74,7 +76,7 @@ export function LexiconUpdateCard() {
             }
             style={styles.button}
           />
-          {installNote ? <Text style={[typography.caption, styles.installNote]}>{installNote}</Text> : null}
+          {installNote ? <Text style={styles.installNote}>{installNote}</Text> : null}
         </View>
       ) : null}
     </Card>
@@ -83,11 +85,11 @@ export function LexiconUpdateCard() {
 
 const styles = StyleSheet.create({
   label: {
-    color: colors.accentDark,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '900',
-    letterSpacing: 0.9,
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
     marginBottom: spacing.sm,
   },
@@ -95,47 +97,83 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 5,
+    paddingVertical: 7,
+    gap: spacing.md,
+  },
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.md,
+  },
+  rowLabel: {
+    flex: 1,
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 15,
+    lineHeight: 22,
   },
   value: {
+    fontFamily: fonts.mono,
     color: colors.ink,
-    fontWeight: '900',
-    fontSize: 14,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  valueLarge: {
+    fontFamily: fonts.mono,
+    color: colors.zambezi,
+    fontSize: 20,
+    lineHeight: 24,
   },
   draftNote: {
-    marginTop: spacing.sm,
-    backgroundColor: colors.warnSoft,
-    color: '#7A4A12',
-    fontWeight: '700',
-    borderRadius: radii.tiny,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
-    overflow: 'hidden',
+    marginTop: spacing.md,
+    backgroundColor: colors.marigoldSoft,
+    borderWidth: 1,
+    borderColor: colors.tileBorder,
+    borderRadius: radii.tiny + 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  draftNoteText: {
+    fontFamily: fonts.body,
+    color: colors.onMarigold,
+    fontSize: 13,
+    lineHeight: 19,
   },
   button: {
     marginTop: spacing.md,
   },
   message: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: spacing.sm,
-    fontWeight: '800',
   },
   offer: {
     marginTop: spacing.md,
     padding: spacing.md,
     borderRadius: radii.button,
-    backgroundColor: colors.accentSoft,
-    borderWidth: 1.5,
-    borderColor: 'rgba(29,106,75,0.18)',
+    backgroundColor: colors.zambeziSoft,
+    borderWidth: 2,
+    borderColor: colors.inversePrimary,
   },
   offerTitle: {
-    fontWeight: '900',
+    fontFamily: fonts.display,
+    color: colors.zambeziDeep,
+    fontSize: 19,
+    lineHeight: 23,
     marginBottom: 2,
   },
   offerText: {
-    marginBottom: 2,
-    fontWeight: '600',
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 13,
+    lineHeight: 19,
   },
   installNote: {
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 12,
+    lineHeight: 16,
     marginTop: spacing.sm,
   },
 });
