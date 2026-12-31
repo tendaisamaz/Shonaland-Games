@@ -1,4 +1,4 @@
-# Online play database tests (Phase 1, 2, 3, 4 and 5)
+# Online play database tests (Phase 1 to 6)
 
 These tests check the database and move-server work for online play. They run against a throwaway embedded Postgres 17 on this machine. They never touch the hosted Supabase project.
 
@@ -10,11 +10,12 @@ npm install
 npm test
 ```
 
-`npm test` runs three suites:
+`npm test` runs four suites:
 
 1. `run-online-play-tests.mjs` — Phase 1, 4 and 5: tables, access rules, create/join/start, lobby preview and host cancel, invite-code rate limits, `list_my_games` and `push_tokens`.
-2. `run-move-server-tests.mjs` — Phase 2 and 3: real dealing, the shared move logic in `supabase/functions/_shared/online-move.ts`, `commit_move`, retries, concurrency, endgame, permissions, and the app's `get_online_game` load.
+2. `run-move-server-tests.mjs` — Phase 2, 3 and 6: real dealing, the shared move logic in `supabase/functions/_shared/online-move.ts`, `commit_move`, retries, concurrency, endgame, permissions, the app's `get_online_game` load and the 3-player forfeit skip.
 3. `run-push-notice-tests.mjs` — Phase 5: the shared turn-notice helper in `supabase/functions/_shared/turn-push.ts`, with a fake push service.
+4. `run-release-tests.mjs` — Phase 6: `expire_lobbies`, `process_forfeits`, `cleanup_online`, `delete_my_account`, `claim_move_slot` and their function rights.
 
 Each suite starts its own temporary Postgres 17 cluster, runs `local-shim.sql` (stand-in Supabase roles and a minimal `auth` schema), then runs every file in `supabase/migrations/` in order. It stops and deletes the cluster at the end. The exit code is 0 only when every check passes.
 
@@ -66,6 +67,16 @@ Phase 5 (`run-online-play-tests.mjs` and `run-push-notice-tests.mjs`):
 - `list_my_games`: active and lobby games only, own seat and turn flag, players with names and scores, lobby code shown for lobbies only, finished and cancelled games left out, outsiders see nothing, no rack, bag, seed, versions or other user ids, and `anon` cannot call it.
 - `push_tokens`: register and update a token, reject bad token and platform, own-row reads only, direct app inserts blocked, device token moves to a newer sign-in, remove only own token, and service role reads all tokens.
 - Turn notice helper: message title, body and game link; duplicate and empty tokens skipped; only `DeviceNotRegistered` tokens returned for removal; service and network failures never throw.
+
+Phase 6 (`run-release-tests.mjs` and `run-move-server-tests.mjs`):
+
+- Expiry job: overdue lobbies become `expired` with a reason and time; fresh lobbies and active games stay.
+- Forfeit rule: a 2-player game ends at once and the other player wins; a game idle under 7 days is left alone; in a 3-player game the forfeited seat's rack goes back to the bag, the turn skips the seat, played scores stay, and the last active player wins. With no active player left, the highest score wins.
+- Forfeit skip in the move server: the shared engine runs on active players only, a forfeited player gets `FORFEITED`, the turn skips the forfeited seat and all seats keep scores.
+- Account deletion: login, profile, racks and push tokens are removed; seats stay as `Deleted player` with no user id; active 2-player games end with the other player winning; lobby host deletion cancels the lobby; a lobby guest frees the seat; other players can still open the game.
+- Cleanup: old finished games (and their moves, racks, bag and seats) are removed; recent ended games and active games stay; stale guests with no games or 30 days after their last game ended are deleted; email accounts and guests with active games stay.
+- Move limit: 30 requests per minute per account, 31st is blocked, other accounts are unaffected, old attempts are pruned and do not count.
+- Function rights: jobs and move limit are service role only; `delete_my_account` is for signed-in players only; internal helpers are not callable; `move_attempts` has no app access.
 
 ## Why an embedded Postgres and not `supabase start`
 

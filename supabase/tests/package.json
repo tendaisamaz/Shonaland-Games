@@ -2,9 +2,9 @@
   "name": "shona-word-wars-supabase-tests",
   "private": true,
   "type": "module",
-  "description": "Local database tests for Shona Word Wars online play (Phase 1 to Phase 5).",
+  "description": "Local database tests for Shona Word Wars online play (Phase 1 to Phase 6).",
   "scripts": {
-    "test": "node run-online-play-tests.mjs && node run-move-server-tests.mjs && node run-push-notice-tests.mjs",
+    "test": "node run-online-play-tests.mjs && node run-move-server-tests.mjs && node run-push-notice-tests.mjs && node run-release-tests.mjs",
     "load-lexicon": "node load-lexicon.mjs"
   },
   "devDependencies": {

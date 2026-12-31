@@ -120,7 +120,13 @@ export default function ResultsScreen() {
         ? 'You win!'
         : `${winners[0] ?? 'Player'} wins!`;
   const reasonText =
-    endgame?.reason === 'SCORELESS_TURNS' ? 'Six scoreless turns' : endgame?.reason === 'RACK_OUT' ? 'Rack emptied' : 'Game over';
+    endgame?.reason === 'SCORELESS_TURNS'
+      ? 'Six scoreless turns'
+      : endgame?.reason === 'RACK_OUT'
+        ? 'Rack emptied'
+        : endgame?.reason === 'FORFEIT'
+          ? 'Forfeit'
+          : 'Game over';
 
   const words = Array.from(
     new Set(

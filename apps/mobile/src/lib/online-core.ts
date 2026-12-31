@@ -42,7 +42,8 @@ export interface ServerGameJson {
 }
 
 export interface ServerPlayerJson {
-  user_id: string;
+  /** Null when the player deleted their account. The seat and score stay for the game history. */
+  user_id: string | null;
   seat: number;
   display_name: string;
   score: number;
@@ -289,7 +290,8 @@ export function onlineStateFromPayload(
     seed: 0,
     rngState: 0,
     players: players.map((player) => ({
-      id: player.user_id,
+      // A deleted player keeps the seat with a stable stand-in id.
+      id: player.user_id ?? `deleted-seat-${player.seat}`,
       name: player.display_name,
       rack: player.user_id === myUserId ? myRack.map((tile) => ({ ...tile })) : [],
       score: player.score,
@@ -352,6 +354,10 @@ export function onlineErrorCopy(code?: string, word?: string): string {
       return 'You are not a player in this game.';
     case 'GAME_NOT_ACTIVE':
       return 'This game has not started or has ended.';
+    case 'FORFEITED':
+      return 'You have forfeited this game.';
+    case 'MOVE_RATE_LIMITED':
+      return 'Too many moves at once. Wait a minute, then try again.';
     case 'GAME_STARTED':
       return 'This game has already started.';
     case 'NOT_YOUR_TURN':

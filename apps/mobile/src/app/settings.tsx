@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
 import { BottomTabs } from '@/components/BottomTabs';
 import { ListRow } from '@/components/ListRow';
 import { LexiconUpdateCard } from '@/components/LexiconUpdateCard';
-import { Card } from '@/components/ui';
+import { Button, Card, Sheet } from '@/components/ui';
 import { useAuthSession } from '@/lib/auth';
+import { deleteOnlineAccount } from '@/lib/online';
+import { onlineErrorCopy } from '@/lib/online-core';
 import { updateSettings, useSettings } from '@/lib/settings';
 import { colors, fonts, spacing } from '@/theme/theme';
 
@@ -64,8 +67,31 @@ export default function SettingsScreen() {
   const router = useRouter();
   const settings = useSettings();
   const { session } = useAuthSession();
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const openDeleteConfirm = () => {
+    setDeleteError(null);
+    setConfirmDeleteOpen(true);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    const result = await deleteOnlineAccount();
+    setDeleting(false);
+    if (!result.ok) {
+      setDeleteError(onlineErrorCopy(result.error));
+      return;
+    }
+    setConfirmDeleteOpen(false);
+    router.replace('/welcome');
+  };
 
   return (
+    <>
     <AppScreen title="Settings" subtitle="Play options and word list" showBack={false} tabs={<BottomTabs active="settings" />}>
       <Card>
         <Text style={styles.sectionLabel}>Play</Text>
@@ -108,6 +134,23 @@ export default function SettingsScreen() {
         </Card>
       ) : null}
 
+      {session ? (
+        <Card>
+          <Text style={styles.sectionLabel}>Account</Text>
+          <Text style={styles.guestText}>
+            Deleting your account removes your login, name, stats and turn notices. Active online games are forfeited.
+            Other players keep the game with the name "Deleted player".
+          </Text>
+          {deleteError ? <Text style={styles.deleteError}>{deleteError}</Text> : null}
+          <Button
+            label="Delete account"
+            variant="danger"
+            style={styles.deleteButton}
+            onPress={openDeleteConfirm}
+          />
+        </Card>
+      ) : null}
+
       <Card style={styles.linksCard}>
         <ListRow iconName="help" title="How to Play" detail="One-minute tour" onPress={() => router.push('/how-to-play')} />
         <ListRow
@@ -125,6 +168,36 @@ export default function SettingsScreen() {
         />
       </Card>
     </AppScreen>
+    <Sheet
+      visible={confirmDeleteOpen}
+      onClose={() => {
+        if (!deleting) setConfirmDeleteOpen(false);
+      }}
+      title="Delete your account?"
+      subtitle="This cannot be undone"
+      footer={
+        <Button
+          label="Keep my account"
+          variant="ghost"
+          disabled={deleting}
+          onPress={() => setConfirmDeleteOpen(false)}
+        />
+      }
+    >
+      <Text style={styles.guestText}>
+        Your login, name, stats and turn notices are removed. Your active online games are forfeited. Other players
+        keep the game, and your name shows as "Deleted player". Local games on this phone are not changed.
+      </Text>
+      {deleteError ? <Text style={styles.deleteError}>{deleteError}</Text> : null}
+      <Button
+        label={deleting ? 'Deleting account…' : 'Delete my account'}
+        variant="danger"
+        disabled={deleting}
+        style={styles.deleteButton}
+        onPress={() => void handleDeleteAccount()}
+      />
+    </Sheet>
+    </>
   );
 }
 
@@ -206,5 +279,15 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     fontSize: 13,
     lineHeight: 19,
+  },
+  deleteError: {
+    fontFamily: fonts.body,
+    color: colors.dangerPressed,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: spacing.xs,
+  },
+  deleteButton: {
+    marginTop: spacing.md,
   },
 });

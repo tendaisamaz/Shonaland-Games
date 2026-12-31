@@ -193,5 +193,24 @@ assert.deepEqual(sections.waiting.map((game) => game.id), ['waiting']);
 assert.deepEqual(sections.lobbies.map((game) => game.id), ['lobby']);
 assert.equal(onlineErrorCopy('BAD_TOKEN'), 'This phone cannot get turn notices.');
 assert.equal(onlineErrorCopy('BAD_PLATFORM'), 'Turn notices are only for phones.');
+assert.equal(onlineErrorCopy('FORFEITED'), 'You have forfeited this game.');
+assert.equal(onlineErrorCopy('MOVE_RATE_LIMITED'), 'Too many moves at once. Wait a minute, then try again.');
+
+// A deleted player keeps the seat with a stable stand-in id.
+const withDeleted = onlineStateFromPayload(
+  {
+    ...payload,
+    players: [
+      { user_id: null, seat: 2, display_name: 'Deleted player', score: 8, forfeited_at: '2026-12-31T12:00:00Z' },
+      { user_id: hostId, seat: 1, display_name: 'Tendai', score: 14 },
+    ],
+    game: { ...payload.game, current_seat: 1 },
+  },
+  hostId,
+);
+assert.equal(withDeleted.players[1].id, 'deleted-seat-2');
+assert.equal(withDeleted.players[1].name, 'Deleted player');
+assert.equal(withDeleted.players[1].score, 8);
+assert.equal(withDeleted.currentPlayerIndex, 0);
 
 console.log('online-core checks passed');

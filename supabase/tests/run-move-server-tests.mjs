@@ -166,7 +166,7 @@ function makeIO(db, options = {}) {
       );
       if (game.rowCount === 0) return null;
       const players = await db.query(
-        'select seat, user_id, display_name, score from public.game_players where game_id = $1 order by seat',
+        'select seat, user_id, display_name, score, forfeited_at from public.game_players where game_id = $1 order by seat',
         [gameId],
       );
       const racks = await db.query('select user_id, tiles from public.racks where game_id = $1', [gameId]);
@@ -1224,6 +1224,88 @@ async function runTests() {
     };
     checkEqual(await privilege('authenticated', 'public.get_online_game(uuid)'), true, 'players can call get_online_game');
     checkEqual(await privilege('anon', 'public.get_online_game(uuid)'), false, 'anon cannot call get_online_game');
+  });
+
+  await test('forfeit skip: a 3-player game skips a forfeited seat and keeps all scores', async () => {
+    const hostRack = [tile('s', 1), tile('u', 1), tile('g', 1), tile('a', 1), tile('m', 1), tile('k', 1), tile('d', 1)];
+    const guestRack = [tile('z', 1), tile('y', 1), tile('b', 1), tile('m', 2), tile('u', 2), tile('n', 1), tile('t', 1)];
+    const rudoRack = [tile('r', 1), tile('d', 2), tile('e', 1), tile('o', 2), tile('i', 2), tile('h', 1), tile('a', 2)];
+    const bag = [tile('e', 2), tile('o', 3), tile('i', 3), tile('a', 3), tile('u', 4), tile('r', 2)];
+    const lobby = await newLobby('host', 3, ['guest', 'rudo']);
+    const lobbyState = await query('select status from public.games where id = $1', [lobby.id]);
+    checkEqual(lobbyState.rows[0].status, 'active', 'three-seat game starts when full');
+    await query('update public.racks set tiles = $3::jsonb where game_id = $1 and user_id = $2', [lobby.id, users.host, json(hostRack)]);
+    await query('update public.racks set tiles = $3::jsonb where game_id = $1 and user_id = $2', [lobby.id, users.guest, json(guestRack)]);
+    await query('update public.racks set tiles = $3::jsonb where game_id = $1 and user_id = $2', [lobby.id, users.rudo, json(rudoRack)]);
+    await query('update public.bags set tiles = $2::jsonb where game_id = $1', [lobby.id, json(bag)]);
+    const io = makeIO(client);
+
+    const first = await submitOnlineMove(io, {
+      user_id: users.host,
+      game_id: lobby.id,
+      move_id: newMoveId(),
+      expected_turn: 1,
+      move: {
+        type: 'play',
+        placements: [
+          { row: 8, col: 8, tile_id: 's#1' },
+          { row: 8, col: 9, tile_id: 'u#1' },
+          { row: 8, col: 10, tile_id: 'g#1' },
+          { row: 8, col: 11, tile_id: 'a#1' },
+        ],
+      },
+    });
+    checkEqual(first.ok, true, 'host plays suga on turn 1');
+    checkEqual(first.game.current_seat, 2, 'turn passes to seat 2');
+    const bagAfterPlay = await fetchBag(lobby.id);
+
+    // Eight days idle: seat 2 (the current seat) forfeits.
+    await query("update public.games set last_move_at = now() - interval '8 days' where id = $1", [lobby.id]);
+    const job = await asRole('service_role', null, async () => {
+      const res = await query('select public.process_forfeits() as result');
+      return res.rows[0].result;
+    });
+    checkEqual(job.ok, true, 'forfeit job runs');
+    check(job.games.includes(lobby.id), 'the idle game was processed');
+
+    const afterForfeit = await fetchGame(lobby.id);
+    checkEqual(afterForfeit.status, 'active', 'game continues with two active players');
+    checkEqual(afterForfeit.current_seat, 3, 'turn skips the forfeited seat and moves to seat 3');
+    checkEqual(afterForfeit.turn_number, 3, 'forfeit advances the turn number once');
+    const seat2 = await query('select forfeited_at, display_name from public.game_players where game_id = $1 and seat = 2', [lobby.id]);
+    check(seat2.rows[0].forfeited_at !== null, 'seat 2 is marked forfeited');
+    const guestRackRows = await query('select count(*)::int as n from public.racks where game_id = $1 and user_id = $2', [lobby.id, users.guest]);
+    checkEqual(guestRackRows.rows[0].n, 0, 'forfeited rack row removed');
+    const bagAfterForfeit = await fetchBag(lobby.id);
+    checkEqual(bagAfterForfeit.length, bagAfterPlay.length + guestRack.length, 'forfeited rack returns to the bag');
+
+    // The forfeited player cannot move, even with the right turn number.
+    const rejected = await submitOnlineMove(io, {
+      user_id: users.guest,
+      game_id: lobby.id,
+      move_id: newMoveId(),
+      expected_turn: 3,
+      move: { type: 'pass' },
+    });
+    checkEqual(rejected.ok, false, 'forfeited player cannot move');
+    checkEqual(rejected.error, 'FORFEITED', 'forfeit error code');
+
+    // Rudo passes; the turn goes back to seat 1 and skips seat 2. Scores stay for all three seats.
+    const pass = await submitOnlineMove(io, {
+      user_id: users.rudo,
+      game_id: lobby.id,
+      move_id: newMoveId(),
+      expected_turn: 3,
+      move: { type: 'pass' },
+    });
+    checkEqual(pass.ok, true, 'rudo passes on turn 3');
+    checkEqual(pass.game.current_seat, 1, 'turn returns to seat 1 and skips forfeited seat 2');
+    checkEqual(pass.game.turn_number, 4, 'turn number moves to 4');
+    checkEqual(pass.players.length, 3, 'all three seats stay in game state');
+    checkEqual(pass.players.find((p) => p.seat === 2).forfeited_at !== null, true, 'seat 2 stays listed as forfeited');
+    checkEqual(pass.players.find((p) => p.seat === 1).score, 14, 'host score stays');
+    check(!json(pass).includes('"bag"'), 'response still has no bag field');
+    check(!json(pass).includes('z#1'), 'response does not leak the forfeited rack');
   });
 
   await test('permissions: only the server can commit; tilesets and word list stay hidden', async () => {

@@ -119,6 +119,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    // Move submit limit: 30 requests per minute per account (Phase 6).
+    const { data: slot, error: slotError } = await admin.rpc('claim_move_slot', {
+      p_user_id: userData.user.id,
+    });
+    if (slotError) throw slotError;
+    const slotResult = slot as { ok?: boolean; error?: string } | null;
+    if (!slotResult || slotResult.ok !== true) {
+      return json({ ok: false, error: slotResult?.error ?? 'MOVE_RATE_LIMITED' }, 200);
+    }
+
     const io: MoveIO = {
       async loadContext(gameId: string): Promise<OnlineContextRows | null> {
         const { data: game, error: gameError } = await admin
@@ -131,7 +141,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
         const { data: players, error: playersError } = await admin
           .from('game_players')
-          .select('seat, user_id, display_name, score')
+          .select('seat, user_id, display_name, score, forfeited_at')
           .eq('game_id', gameId)
           .order('seat', { ascending: true });
         if (playersError) throw playersError;

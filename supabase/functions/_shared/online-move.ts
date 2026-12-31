@@ -31,9 +31,10 @@ export interface OnlineGameRow {
 
 export interface OnlinePlayerRow {
   seat: number;
-  user_id: string;
+  user_id: string | null;
   display_name: string;
   score: number;
+  forfeited_at?: string | null;
 }
 
 export interface OnlineRackRow {
@@ -241,18 +242,24 @@ export async function submitOnlineMove(io: MoveIO, input: SubmitMoveInput): Prom
   }
 
   if (rows.game.status !== 'active') return fail('GAME_NOT_ACTIVE');
+  if (players[callerIndex].forfeited_at) return fail('FORFEITED');
   if (rows.game.tileset_version !== SERVER_TILESET.version) return fail('TILESET_UNSUPPORTED');
   if (rows.game.turn_number !== input.expected_turn) return fail('TURN_CONFLICT');
   if (rows.game.current_seat !== players[callerIndex].seat) return fail('NOT_YOUR_TURN');
 
-  const currentPlayerIndex = players.findIndex((player) => player.seat === rows.game.current_seat);
+  // Forfeited seats sit out. The shared engine only sees the active players.
+  const activePlayers = players.filter((player) => !player.forfeited_at && player.user_id !== null);
+  const callerActiveIndex = activePlayers.findIndex((player) => player.user_id === input.user_id);
+  if (callerActiveIndex < 0) return fail('FORFEITED');
+  if (activePlayers.length < 2) return fail('GAME_NOT_ACTIVE');
+  const currentPlayerIndex = activePlayers.findIndex((player) => player.seat === rows.game.current_seat);
   if (currentPlayerIndex < 0) return fail('GAME_DATA_INVALID');
 
   const rackByUser = new Map<string, Tile[]>();
   for (const rack of rows.racks) rackByUser.set(rack.user_id, rack.tiles ?? []);
   const racks: Tile[][] = [];
-  for (const player of players) {
-    const rack = rackByUser.get(player.user_id);
+  for (const player of activePlayers) {
+    const rack = rackByUser.get(player.user_id as string);
     if (!rack) return fail('GAME_DATA_INVALID');
     racks.push(rack);
   }
@@ -262,8 +269,8 @@ export async function submitOnlineMove(io: MoveIO, input: SubmitMoveInput): Prom
     gameId: rows.game.id,
     seed: 0,
     rngState: Number(rows.game.rng_state) >>> 0,
-    players: players.map((player, index) => ({
-      id: player.user_id,
+    players: activePlayers.map((player, index) => ({
+      id: player.user_id as string,
       name: player.display_name,
       rack: racks[index].map((tile) => ({ ...tile })),
       score: player.score,
@@ -282,7 +289,7 @@ export async function submitOnlineMove(io: MoveIO, input: SubmitMoveInput): Prom
     endgame: null,
   };
 
-  const callerRack = state.players[callerIndex].rack;
+  const callerRack = state.players[callerActiveIndex].rack;
   let lexiconKeys: string[] = [];
   if (moveType === 'play' && placements) {
     lexiconKeys = candidateWordKeys(state, callerRack, placements);
@@ -337,9 +344,38 @@ export async function submitOnlineMove(io: MoveIO, input: SubmitMoveInput): Prom
     nextState = result.state;
   }
 
-  const nextSeat = players[nextState.currentPlayerIndex]?.seat;
+  const nextSeat = activePlayers[nextState.currentPlayerIndex]?.seat;
   if (nextSeat === undefined) return fail('SERVER_ERROR');
-  const callerNext = nextState.players[callerIndex];
+  const callerNext = nextState.players[callerActiveIndex];
+
+  // Forfeited seats keep their score and still appear in the final breakdown.
+  if (nextState.status === 'FINISHED' && nextState.endgame) {
+    const sittingOut = players.filter((player) => player.forfeited_at || player.user_id === null);
+    if (sittingOut.length > 0) {
+      nextState.endgame = {
+        ...nextState.endgame,
+        breakdown: [
+          ...nextState.endgame.breakdown,
+          ...sittingOut.map((player) => ({
+            playerId: player.user_id ?? `deleted-seat-${player.seat}`,
+            name: player.display_name,
+            gameScore: player.score,
+            rackValue: 0,
+            rackBonus: 0,
+            finalScore: player.score,
+          })),
+        ],
+      };
+    }
+  }
+
+  const scores = players.map((player) => {
+    const activeIndex = activePlayers.findIndex((item) => item.seat === player.seat);
+    return {
+      seat: player.seat,
+      score: activeIndex >= 0 ? nextState.players[activeIndex].score : player.score,
+    };
+  });
 
   const movePayload = buildMovePayload(move, usedTileIds);
   const resultPayload = {
@@ -351,7 +387,7 @@ export async function submitOnlineMove(io: MoveIO, input: SubmitMoveInput): Prom
     status: nextState.status === 'FINISHED' ? 'finished' : 'active',
     finished_reason: nextState.status === 'FINISHED' ? 'completed' : null,
     endgame: nextState.endgame,
-    scores: players.map((player, index) => ({ seat: player.seat, score: nextState.players[index].score })),
+    scores,
     my_rack: callerNext.rack,
     bag: nextState.bag,
   };

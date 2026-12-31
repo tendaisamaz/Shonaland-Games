@@ -3,7 +3,7 @@
 import type { Tile, TileSet } from '../../core/src/tileset.ts';
 import type { GameState } from './state.ts';
 
-export type EndReason = 'RACK_OUT' | 'SCORELESS_TURNS';
+export type EndReason = 'RACK_OUT' | 'SCORELESS_TURNS' | 'FORFEIT';
 
 export interface PlayerBreakdown {
   playerId: string;

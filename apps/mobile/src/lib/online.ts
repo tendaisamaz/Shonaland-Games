@@ -478,6 +478,33 @@ export async function removePushToken(token: string): Promise<OnlineResult<true>
   }
 }
 
+/**
+ * Deletes the signed-in account on the server (Phase 6): active games are forfeited and the login is
+ * removed. Then clears the local session. Other players keep the game with the name "Deleted player".
+ */
+export async function deleteOnlineAccount(): Promise<OnlineResult<true>> {
+  const client = getSupabaseClient();
+  if (!client) return failure('ONLINE_NOT_CONFIGURED');
+  try {
+    const { data, error } = await client.rpc('delete_my_account');
+    if (error) {
+      const offline = isNetworkError(error);
+      return failure(offline ? 'NETWORK' : 'SERVER_ERROR', offline);
+    }
+    const raw = data as { ok?: boolean; error?: string } | null;
+    if (!raw || raw.ok !== true) return failure(raw?.error ?? 'SERVER_ERROR');
+    try {
+      await client.auth.signOut({ scope: 'local' });
+    } catch {
+      // The server login is already gone. A stale local session is harmless.
+    }
+    return { ok: true, data: true };
+  } catch (error) {
+    const offline = isNetworkError(error);
+    return failure(offline ? 'NETWORK' : 'SERVER_ERROR', offline);
+  }
+}
+
 /** Builds a move request from placed tiles or exchange ids. Kept here so screens do not build payloads by hand. */
 export function buildOnlineMoveRequest(
   type: 'play' | 'exchange' | 'pass',
