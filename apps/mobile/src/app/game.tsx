@@ -47,6 +47,7 @@ import {
 } from '@/engine/game-storage';
 import {
   applyAction,
+  boostCost,
   boostPick,
   boostRemaining,
   checkResumeCompatibility,
@@ -63,15 +64,8 @@ import { validatePlacement } from '../../../../packages/core/src/validate.ts';
 import { extractWords } from '../../../../packages/core/src/words.ts';
 import { addPlayedWords, addVocabularyWord } from '@/lib/vocabulary';
 import { recordFinishedGame } from '@/lib/stats';
-import {
-  BOOST_TOKEN_COST,
-  grantDailyToken,
-  hasFreeTrial,
-  spendToken,
-  useFreeTrial,
-  useWallet,
-  type TrialBoost,
-} from '@/lib/wallet';
+import { grantDailyReward, spendNgodaForBoost, useFreeTrial, useWallet } from '@/lib/wallet';
+import { hasFreeTrial, totalNgoda, type TrialBoost } from '@/lib/wallet-core';
 import { useSettings } from '@/lib/settings';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -307,6 +301,7 @@ export default function GameScreen() {
   const [boostsOn, setBoostsOn] = useState(true);
   const boosts = !isOnlineGame && boostsOn;
   const wallet = useWallet();
+  const ngodaBalance = wallet ? totalNgoda(wallet) : 0;
   const [offerBoost, setOfferBoost] = useState<BoostType | null>(null);
   const [offerFree, setOfferFree] = useState(false);
   const [hintReveal, setHintReveal] = useState<HintReveal | null>(null);
@@ -680,8 +675,8 @@ export default function GameScreen() {
     if (finishingRef.current) return;
     finishingRef.current = true;
     void (async () => {
-      // First finished game of the day gives 1 token.
-      await grantDailyToken().catch(() => undefined);
+      // First finished game of the day gives 1 Ngoda.
+      await grantDailyReward().catch(() => undefined);
       try {
         await saveLastResult(state, boostsOn, {
           mode,
@@ -1395,8 +1390,7 @@ export default function GameScreen() {
 
   /** True when the user still has the one free try of this boost. Show where has no free try. */
   function freeTrialFor(boost: BoostType): boolean {
-    if (boost === 'SHOW_WHERE') return false;
-    return hasFreeTrial(wallet, boost as TrialBoost);
+    return hasFreeTrial(wallet, boost);
   }
 
   function requestBoost(boost: BoostType): void {
@@ -1412,28 +1406,30 @@ export default function GameScreen() {
     setSheet('boostOffer');
   }
 
-  async function confirmBoost(source: 'free' | 'token'): Promise<void> {
+  async function confirmBoost(source: 'free' | 'ngoda'): Promise<void> {
     if (!game || !player || !offerBoost) return;
     const boost = offerBoost;
+    const meta = BOOST_META[boost];
     const reason = boostBlockReason(boost);
     if (reason) {
       closeSheet();
       setNotice({ message: reason, kind: 'info' });
       return;
     }
+    const cost = boostCost(boost);
     if (source === 'free') {
       if (!freeTrialFor(boost)) {
         setNotice({ message: 'The free try of this boost is already used.', kind: 'info' });
         return;
       }
-    } else if ((wallet?.tokens ?? 0) < BOOST_TOKEN_COST) {
-      setNotice({ message: 'Not enough tokens. Earn tokens from daily games and new words.', kind: 'info' });
+    } else if (ngodaBalance < cost) {
+      setNotice({ message: `Not enough Ngoda. ${meta.label} costs ${cost} Ngoda.`, kind: 'info' });
       return;
     }
     const free = source === 'free';
     const payBoost = async (): Promise<boolean> => {
       if (free) return useFreeTrial(boost as TrialBoost);
-      return spendToken(BOOST_TOKEN_COST);
+      return spendNgodaForBoost(boost);
     };
     const start = game;
 
@@ -1452,7 +1448,7 @@ export default function GameScreen() {
         return;
       }
       if (!(await payBoost())) {
-        setNotice({ message: 'Not enough tokens.', kind: 'error' });
+        setNotice({ message: 'Not enough Ngoda.', kind: 'error' });
         return;
       }
       const rows = new Set(pick.placements.map((item) => item.row));
@@ -1486,10 +1482,23 @@ export default function GameScreen() {
         return;
       }
       const pick = pool[boostPick(start.seed, start.turnNumber, 11, pool.length)];
-      // Show the word on the board first. The free try or token is used only if the player plays it.
+      const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'QUICK_WORD' }, ctx);
+      if (!recorded.ok) {
+        closeSheet();
+        setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
+        return;
+      }
+      // Quick Word pays as soon as the word is shown, even if the player presses "Don't play".
+      if (!(await payBoost())) {
+        closeSheet();
+        setNotice({ message: 'Not enough Ngoda.', kind: 'error' });
+        return;
+      }
       closeSheet();
       setQuickMove(pick);
       setQuickFree(free);
+      // Save the boost use now, so closing the app cannot give a second free look.
+      acceptState(recorded.state);
       markEnterCells(pick.placements);
       sfx('success');
       setSheet('quick');
@@ -1503,7 +1512,7 @@ export default function GameScreen() {
         return;
       }
       if (!(await payBoost())) {
-        setNotice({ message: 'Not enough tokens.', kind: 'error' });
+        setNotice({ message: 'Not enough Ngoda.', kind: 'error' });
         return;
       }
       closeSheet();
@@ -1522,24 +1531,10 @@ export default function GameScreen() {
   async function confirmQuickWord(): Promise<void> {
     if (!game || !player || !quickMove) return;
     if (!guardHumanTurn()) return;
-    const reason = boostBlockReason('QUICK_WORD');
-    if (reason) {
-      setNotice({ message: reason, kind: 'info' });
-      return;
-    }
-    const free = quickFree && freeTrialFor('QUICK_WORD');
-    if (!free && (wallet?.tokens ?? 0) < BOOST_TOKEN_COST) {
-      setNotice({ message: 'Not enough tokens.', kind: 'info' });
-      return;
-    }
+    // Quick Word was already paid for and recorded when the word was shown.
     const start = game;
     const pick = quickMove;
-    const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'QUICK_WORD' }, ctx);
-    if (!recorded.ok) {
-      setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
-      return;
-    }
-    let state = recorded.state;
+    let state = start;
     let failed: string | null = null;
     for (const placement of pick.placements) {
       const placed = applyAction(
@@ -1568,10 +1563,6 @@ export default function GameScreen() {
       setNotice({ message: rejectionCopy(submitted.error, submitted.word), kind: 'error' });
       return;
     }
-    if (!(free ? await useFreeTrial('QUICK_WORD') : await spendToken(BOOST_TOKEN_COST))) {
-      setNotice({ message: 'Not enough tokens.', kind: 'error' });
-      return;
-    }
     closeSheet();
     setInvalidCells([]);
     setSelectedTileId(null);
@@ -1597,12 +1588,18 @@ export default function GameScreen() {
 
   function declineQuickWord(): void {
     const pick = quickMove;
+    const usedFree = quickFree;
     closeSheet();
     if (pick) {
       const keys = new Set(pick.placements.map((item) => cellKey(item.row, item.col)));
       setEnterCells((previous) => previous.filter((key) => !keys.has(key)));
     }
-    setNotice({ message: 'Quick Word not played. No token was spent.', kind: 'info' });
+    setNotice({
+      message: usedFree
+        ? 'Quick Word closed. Your free try was used when the word was shown.'
+        : 'Quick Word closed. The Ngoda was spent when the word was shown.',
+      kind: 'info',
+    });
   }
 
   async function handleShowWhere(): Promise<void> {
@@ -1612,8 +1609,9 @@ export default function GameScreen() {
       setNotice({ message: reason, kind: 'info' });
       return;
     }
-    if ((wallet?.tokens ?? 0) < BOOST_TOKEN_COST) {
-      setNotice({ message: 'Show where needs 1 token.', kind: 'info' });
+    const cost = boostCost('SHOW_WHERE');
+    if (ngodaBalance < cost) {
+      setNotice({ message: `Show where needs ${cost} Ngoda.`, kind: 'info' });
       return;
     }
     const recorded = applyAction(game, { type: 'USE_BOOST', boost: 'SHOW_WHERE' }, ctx);
@@ -1621,8 +1619,8 @@ export default function GameScreen() {
       setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
       return;
     }
-    if (!(await spendToken(BOOST_TOKEN_COST))) {
-      setNotice({ message: 'Not enough tokens.', kind: 'error' });
+    if (!(await spendNgodaForBoost('SHOW_WHERE'))) {
+      setNotice({ message: 'Not enough Ngoda.', kind: 'error' });
       return;
     }
     const where = hintReveal.where;
@@ -1645,8 +1643,9 @@ export default function GameScreen() {
       return;
     }
     const free = swapFree && freeTrialFor('SWAP_TILE');
-    if (!free && (wallet?.tokens ?? 0) < BOOST_TOKEN_COST) {
-      setNotice({ message: 'Not enough tokens.', kind: 'info' });
+    const cost = boostCost('SWAP_TILE');
+    if (!free && ngodaBalance < cost) {
+      setNotice({ message: `Not enough Ngoda. Swap a Tile costs ${cost} Ngoda.`, kind: 'info' });
       return;
     }
     const start = game;
@@ -1655,8 +1654,8 @@ export default function GameScreen() {
       setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
       return;
     }
-    if (!(free ? await useFreeTrial('SWAP_TILE') : await spendToken(BOOST_TOKEN_COST))) {
-      setNotice({ message: 'Not enough tokens.', kind: 'error' });
+    if (!(free ? await useFreeTrial('SWAP_TILE') : await spendNgodaForBoost('SWAP_TILE'))) {
+      setNotice({ message: 'Not enough Ngoda.', kind: 'error' });
       return;
     }
     closeSheet();
@@ -2198,7 +2197,7 @@ export default function GameScreen() {
                     key={boostType}
                     onPress={() => requestBoost(boostType)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${meta.label} boost, ${left} uses left${free ? ', free try' : ', 1 token'}`}
+                    accessibilityLabel={`${meta.label} boost, ${left} uses left${free ? ', free try' : `, ${boostCost(boostType)} Ngoda`}`}
                     style={({ pressed }) => [
                       styles.boostButton,
                       free && styles.boostButtonFree,
@@ -2385,7 +2384,7 @@ export default function GameScreen() {
           <OptionButton
             icon="★"
             label="Wallet & Boosts"
-            detail={`${wallet?.tokens ?? 0} ${(wallet?.tokens ?? 0) === 1 ? 'token' : 'tokens'} · boosts are ${boosts ? 'on' : 'off'}`}
+            detail={`${ngodaBalance} Ngoda · boosts are ${boosts ? 'on' : 'off'}`}
             onPress={() => {
               closeSheet();
               router.push('/wallet');
@@ -2602,7 +2601,7 @@ export default function GameScreen() {
       {sheet === 'boostOffer' && offerBoost ? (
         (() => {
           const meta = BOOST_META[offerBoost];
-          const tokens = wallet?.tokens ?? 0;
+          const cost = boostCost(offerBoost);
           const free = offerFree && freeTrialFor(offerBoost);
           return (
             <Sheet
@@ -2613,12 +2612,16 @@ export default function GameScreen() {
             >
               <View style={styles.boostCard}>
                 <Text style={styles.boostCardTitle}>
-                  {free ? `Free try: ${meta.label}` : 'Cost: 1 token'}
+                  {free ? `Free try: ${meta.label}` : `Cost: ${cost} Ngoda`}
                 </Text>
+                <View style={styles.ngodaRow}>
+                  <Icon name="diamond" size={16} color={colors.zambeziDeep} filled />
+                  <Text style={styles.ngodaText}>You have {ngodaBalance} Ngoda</Text>
+                </View>
                 <Text style={[typography.body, styles.boostCardText]}>
                   {free
-                    ? 'Your first try of each boost is free. After that, each use costs 1 token.'
-                    : `You have ${tokens} ${tokens === 1 ? 'token' : 'tokens'}. One boost costs 1 token. Earn tokens from daily games and new words.`}
+                    ? `Your first try of each boost is free. After that, ${meta.label} costs ${cost} Ngoda.`
+                    : `${meta.label} costs ${cost} Ngoda. Earn Ngoda from daily games, new words and videos.`}
                 </Text>
               </View>
               <View style={styles.boostOfferActions}>
@@ -2631,15 +2634,15 @@ export default function GameScreen() {
                   />
                 ) : null}
                 <Button
-                  label={`Use 1 token (${tokens} left)`}
+                  label={`Use ${cost} Ngoda (${ngodaBalance} left)`}
                   variant={free ? 'secondary' : 'primary'}
                   size="lg"
-                  disabled={tokens < 1}
-                  onPress={() => void confirmBoost('token')}
+                  disabled={ngodaBalance < cost}
+                  onPress={() => void confirmBoost('ngoda')}
                 />
                 <Button label="Watch a video" variant="secondary" size="lg" disabled onPress={() => {}} />
                 <Text style={[typography.caption, styles.sheetNote]}>
-                  Rewarded videos will come later. For now, boosts cost tokens after the free try.
+                  Rewarded videos will come later. For now, Ngoda comes from daily games and new words.
                 </Text>
               </View>
             </Sheet>
@@ -2666,9 +2669,9 @@ export default function GameScreen() {
           <Text style={[typography.caption, styles.sheetNote]}>{hintReveal.where}</Text>
           <View style={styles.boostOfferActions}>
             <Button
-              label="Show where · 1 token"
+              label={`Show where · ${boostCost('SHOW_WHERE')} Ngoda`}
               variant="secondary"
-              disabled={(wallet?.tokens ?? 0) < 1 || boostRemaining(game, player.id, 'SHOW_WHERE') <= 0}
+              disabled={ngodaBalance < boostCost('SHOW_WHERE') || boostRemaining(game, player.id, 'SHOW_WHERE') <= 0}
               onPress={() => void handleShowWhere()}
             />
             <Button
@@ -2747,8 +2750,10 @@ export default function GameScreen() {
           </View>
           <Text style={[typography.caption, styles.sheetNote]}>
             The tile goes back into the bag and you draw a new tile.{' '}
-            {swapFree && freeTrialFor('SWAP_TILE') ? 'Uses your free try.' : 'Costs 1 token.'} Your turn does not
-            end.
+            {swapFree && freeTrialFor('SWAP_TILE')
+              ? 'Uses your free try.'
+              : `Costs ${boostCost('SWAP_TILE')} Ngoda.`}{' '}
+            Your turn does not end.
           </Text>
         </Sheet>
       ) : null}
@@ -2771,18 +2776,14 @@ export default function GameScreen() {
           </Text>
           <Text style={[typography.caption, styles.sheetNote]}>
             The green outline on the board shows where it fits. It scores {quickMove.score}{' '}
-            {quickMove.score === 1 ? 'point' : 'points'}.
-            {quickFree && freeTrialFor('QUICK_WORD')
-              ? ' Play it to use your free try.'
-              : ' Play it to spend 1 token.'}{' '}
-            If you do not play it, nothing is used.
+            {quickMove.score === 1 ? 'point' : 'points'}.{' '}
+            {quickFree
+              ? 'Quick Word used your free try when the word was shown.'
+              : `Quick Word used ${boostCost('QUICK_WORD')} Ngoda when the word was shown.`}{' '}
+            Press Play it to place the word. If you close it, it will not come back.
           </Text>
           <View style={styles.boostOfferActions}>
-            <Button
-              label={quickFree && freeTrialFor('QUICK_WORD') ? 'Play it · Free try' : 'Play it · 1 token'}
-              size="lg"
-              onPress={() => void confirmQuickWord()}
-            />
+            <Button label="Play it" size="lg" onPress={() => void confirmQuickWord()} />
           </View>
         </Sheet>
       ) : null}
@@ -3465,6 +3466,17 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 26,
     marginBottom: spacing.xs,
+  },
+  ngodaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  ngodaText: {
+    fontFamily: fonts.body,
+    color: colors.zambeziDeep,
+    fontSize: 14,
+    lineHeight: 20,
   },
   boostCardText: {
     color: colors.inkSoft,

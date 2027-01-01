@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Icon, Sheet } from '@/components/ui';
 import { OverlayBackground } from '@/components/OverlayBackground';
-import { useWallet } from '@/lib/wallet';
+import { ECONOMY, boostCost } from '../../../../packages/engine/src/economy.ts';
+import { totalNgoda, useWallet } from '@/lib/wallet';
 import { colors, fonts, radii, shadows, spacing, type as typography } from '@/theme/theme';
 
 function BoostRow({
@@ -52,7 +53,7 @@ function BoostRow({
 export default function BoostsScreen() {
   const router = useRouter();
   const wallet = useWallet();
-  const tokens = wallet?.tokens ?? 0;
+  const balance = wallet ? totalNgoda(wallet) : 0;
   return (
     <OverlayBackground>
       <Sheet
@@ -62,23 +63,23 @@ export default function BoostsScreen() {
         footer={
           <Text style={styles.note}>
             Tap the boost buttons above the board on your turn in a practice game. Boosts are off in online games.
-            Your first try of each boost is free. After that, each use costs 1 token.
+            Your first try of Hint, Quick Word, Word Spy and Swap a Tile is free. After that, each use costs Ngoda.
           </Text>
         }
       >
         <View style={styles.balanceRow}>
           <View style={styles.balancePill}>
-            <Icon name="star" size={18} color={colors.marigoldDeep} filled />
-            <Text style={styles.balanceText}>{wallet ? tokens : '…'} {tokens === 1 ? 'token' : 'tokens'}</Text>
+            <Icon name="diamond" size={18} color={colors.zambeziDeep} filled />
+            <Text style={styles.balanceText}>{wallet ? balance : '…'} {ECONOMY.currencyName}</Text>
           </View>
-          <Text style={styles.freeHint}>1 free try of each boost</Text>
+          <Text style={styles.freeHint}>Earned Ngoda cap: {ECONOMY.earnedCap}</Text>
         </View>
         <BoostRow
           icon={<Text style={styles.hintGlyph}>?</Text>}
           iconBackground={colors.zambeziSoft}
           label="Hint"
-          detail="Reveal a suggested word and its gloss"
-          pill="1 token"
+          detail={`Reveal a word and its gloss. Show where costs ${boostCost('SHOW_WHERE')} Ngoda`}
+          pill={`${boostCost('HINT')} Ngoda`}
           pillBackground={colors.zambeziSoft}
           pillColor={colors.zambeziDeep}
           onPress={() => router.push('/wallet')}
@@ -88,7 +89,7 @@ export default function BoostsScreen() {
           iconBackground={colors.marigoldSoft}
           label="Quick Word"
           detail="Highlight a word you can play. You decide"
-          pill="1 token"
+          pill={`${boostCost('QUICK_WORD')} Ngoda`}
           pillBackground={colors.zambeziSoft}
           pillColor={colors.zambeziDeep}
           onPress={() => router.push('/wallet')}
@@ -98,7 +99,7 @@ export default function BoostsScreen() {
           iconBackground={colors.matoboSoft}
           label="Word Spy"
           detail="Peek at up to 3 opponent tiles (bot games)"
-          pill="1 token"
+          pill={`${boostCost('WORD_SPY')} Ngoda`}
           pillBackground={colors.zambeziSoft}
           pillColor={colors.zambeziDeep}
           onPress={() => router.push('/wallet')}
@@ -108,7 +109,7 @@ export default function BoostsScreen() {
           iconBackground={colors.terracottaSoft}
           label="Swap a Tile"
           detail="Exchange one rack tile without ending the turn"
-          pill="1 token"
+          pill={`${boostCost('SWAP_TILE')} Ngoda`}
           pillBackground={colors.zambeziSoft}
           pillColor={colors.zambeziDeep}
           onPress={() => router.push('/wallet')}

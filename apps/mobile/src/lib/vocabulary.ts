@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { normaliseWord } from '../../../../packages/core/src/alphabet.ts';
 import { tokenise } from '../../../../packages/core/src/tokenise.ts';
-import { getGloss, wordKey } from './lexicon-bridge';
+import { getGloss, getLexicon, wordKey } from './lexicon-bridge';
 import { recordVocabularyAdded } from './wallet';
 
 export interface VocabularyEntry {
@@ -125,6 +125,8 @@ export async function addVocabularyWord(word: string): Promise<VocabularyEntry |
     const display = normaliseWord(word);
     const key = wordKey(display);
     if (key === null) return;
+    // Only real words from the bundled lexicon count. This stops made-up words from earning Ngoda.
+    if (!getLexicon().has(display)) return;
     const existing = entries.find((entry) => entry.wordKey === key);
     const entry = makeEntry(display, Date.now(), existing);
     if (!entry) return;
@@ -140,7 +142,7 @@ export async function addVocabularyWord(word: string): Promise<VocabularyEntry |
     await writeVocabulary(entries);
   });
   if (addedNewWord) {
-    // Learning earns tokens: 1 token per 10 words added, up to 3 a day.
+    // Learning earns Ngoda: 10 unique new words give 1 Ngoda, up to 1 a day.
     void recordVocabularyAdded(1).catch(() => undefined);
   }
   return getVocabularyEntry(word);

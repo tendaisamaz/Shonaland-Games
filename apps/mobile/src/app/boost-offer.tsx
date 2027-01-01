@@ -4,22 +4,25 @@ import { Button, Sheet } from '@/components/ui';
 import { OverlayBackground } from '@/components/OverlayBackground';
 import { colors, fonts, spacing, type as typography } from '@/theme/theme';
 
-/** S-18 Boost Offer shell. Real ads and token spending arrive in Phase 10. */
+/** S-18 Boost Offer shell. Boosts are bought in the game now. Ads are not live yet. */
 export default function BoostOfferScreen() {
   const router = useRouter();
   return (
     <OverlayBackground>
       <Sheet onClose={() => router.back()} title="Hint" subtitle="Reveal a suggested word and its gloss">
         <View style={styles.card}>
-          <Text style={styles.title}>One free Hint left this game</Text>
-          <Text style={styles.text}>Use it to see one good word you can build, with its English meaning.</Text>
+          <Text style={styles.title}>Hint costs 1 Ngoda</Text>
+          <Text style={styles.text}>
+            Your first try of Hint is free. After that, Hint costs 1 Ngoda. Use it in a practice game to see one word
+            you can build, with its English meaning.
+          </Text>
         </View>
         <View style={styles.actions}>
           <Button label="Use free Hint" size="lg" onPress={() => router.push('/hint-spy')} />
-          <Button label="Use 1 token" variant="secondary" size="lg" onPress={() => router.push('/hint-spy')} />
+          <Button label="Use 1 Ngoda" variant="secondary" size="lg" onPress={() => router.push('/hint-spy')} />
           <Button label="Watch a video" variant="secondary" size="lg" disabled onPress={() => {}} />
           <Text style={styles.videoNote}>
-            Rewarded videos arrive with ads in Phase 10. A data note will sit beside this option.
+            Rewarded videos will come later. For now, Ngoda comes from daily games and new words.
           </Text>
           <Button label="Cancel" variant="ghost" onPress={() => router.back()} style={styles.cancel} />
         </View>

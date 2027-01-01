@@ -1,29 +1,52 @@
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
 import { Button, Card, Icon } from '@/components/ui';
-import { useWallet, WALLET_CAP } from '@/lib/wallet';
+import { ECONOMY, boostCost } from '../../../../packages/engine/src/economy.ts';
+import { markNgodaIntroSeenOnce, totalNgoda, useWallet } from '@/lib/wallet';
 import { colors, fonts, radii, spacing, type as typography } from '@/theme/theme';
 
 const EARN_RULES = [
-  { title: 'Welcome gift', detail: '3 tokens when you start' },
-  { title: 'Daily game', detail: '1 token for the first finished game each day' },
-  { title: 'Learning', detail: '1 token per 10 words you add to your vocabulary, up to 3 a day' },
+  { title: 'Welcome gift', detail: `${ECONOMY.welcomeGift} Ngoda when you start` },
+  { title: 'Daily game', detail: `${ECONOMY.dailyGameReward} Ngoda for the first finished game each day` },
+  {
+    title: 'New words',
+    detail: `${ECONOMY.learningMaxPerDay} Ngoda for ${ECONOMY.learningWordsPerReward} new words you add, once a day`,
+  },
+  {
+    title: 'Watch a video',
+    detail: `${ECONOMY.ads.rewardPerVideo} Ngoda per video, up to ${ECONOMY.ads.maxPerDay} a day. Coming soon`,
+  },
 ];
 
-/** S-28 Wallet: local token balance and ways to earn tokens. */
+const BOOST_PRICES = [
+  { label: 'Hint', detail: `${boostCost('HINT')} Ngoda` },
+  { label: 'Show where', detail: `${boostCost('SHOW_WHERE')} Ngoda` },
+  { label: 'Word Spy', detail: `${boostCost('WORD_SPY')} Ngoda` },
+  { label: 'Swap a Tile', detail: `${boostCost('SWAP_TILE')} Ngoda` },
+  { label: 'Quick Word', detail: `${boostCost('QUICK_WORD')} Ngoda` },
+];
+
+/** S-28 Wallet: local Ngoda balance and ways to earn Ngoda. */
 export default function WalletScreen() {
   const router = useRouter();
   const wallet = useWallet();
-  const tokens = wallet?.tokens ?? 0;
+  const balance = wallet ? totalNgoda(wallet) : 0;
+  const firstTime = wallet !== null && !wallet.ngodaIntroSeen;
+
+  useEffect(() => {
+    if (firstTime) void markNgodaIntroSeenOnce().catch(() => undefined);
+  }, [firstTime]);
+
   return (
-    <AppScreen title="Wallet" subtitle="Tokens for helpful boosts">
+    <AppScreen title="Wallet" subtitle="Ngoda: diamonds for helpful boosts">
       <View style={styles.balanceCard}>
         <View style={styles.balanceIcon}>
-          <Icon name="star" size={24} color={colors.marigoldDeep} filled />
+          <Icon name="diamond" size={26} color={colors.zambeziDeep} filled />
         </View>
-        <Text style={styles.balance}>{wallet ? tokens : '…'}</Text>
-        <Text style={styles.balanceLabel}>tokens</Text>
+        <Text style={styles.balance}>{wallet ? balance : '…'}</Text>
+        <Text style={styles.balanceLabel}>{firstTime ? ECONOMY.currencyLabel : ECONOMY.currencyName}</Text>
       </View>
 
       <Card>
@@ -39,17 +62,31 @@ export default function WalletScreen() {
         ))}
       </Card>
 
-      <View style={styles.buyCard}>
-        <Text style={styles.buyTitle}>How boosts work</Text>
-        <Text style={typography.bodyMd}>
-          Your first try of each boost is free. After that, every boost costs 1 token. You hold up to {WALLET_CAP}{' '}
-          tokens. Buying tokens with money is not ready yet. For now, all tokens are earned by playing and learning.
+      <Card>
+        <Text style={styles.sectionLabel}>Boost prices</Text>
+        {BOOST_PRICES.map((item, index) => (
+          <View key={item.label} style={styles.priceRow}>
+            <Text style={[typography.bodyMd, index < BOOST_PRICES.length - 1 && styles.priceDivider]}>
+              {item.label}
+            </Text>
+            <Text style={[typography.bodyMd, index < BOOST_PRICES.length - 1 && styles.priceDivider]}>
+              {item.detail}
+            </Text>
+          </View>
+        ))}
+        <Text style={[typography.caption, styles.note]}>
+          Your first try of Hint, Quick Word, Word Spy and Swap a Tile is free. Show where has no free try.
         </Text>
-        <Button
-          label="See the boosts"
-          onPress={() => router.push('/boosts')}
-          style={styles.button}
-        />
+      </Card>
+
+      <View style={styles.buyCard}>
+        <Text style={styles.buyTitle}>How Ngoda work</Text>
+        <Text style={typography.bodyMd}>
+          Ngoda are diamonds. You earn up to {ECONOMY.earnedCap} earned Ngoda. Bought Ngoda is kept separate and has
+          no cap. Buying Ngoda with money is not ready yet. For now, all Ngoda are earned by playing, learning and
+          soon by watching videos.
+        </Text>
+        <Button label="See the boosts" onPress={() => router.push('/boosts')} style={styles.button} />
         <Button
           label="Back to Home"
           variant="secondary"
@@ -78,7 +115,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: colors.marigoldSoft,
+    backgroundColor: colors.zambeziSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -130,6 +167,21 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: colors.ink,
     marginBottom: 2,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  priceDivider: {
+    paddingBottom: spacing.xs,
+    marginBottom: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  note: {
+    marginTop: spacing.sm,
+    color: colors.inkSoft,
   },
   buyCard: {
     backgroundColor: colors.surfaceLow,

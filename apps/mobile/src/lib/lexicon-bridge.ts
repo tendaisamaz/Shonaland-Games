@@ -1,3 +1,3 @@
-import { getGloss, wordKey, tokeniseWord } from '@/engine/lexicon';
+import { getGloss, getLexicon, wordKey, tokeniseWord } from '@/engine/lexicon';
 
-export { getGloss, wordKey, tokeniseWord };
+export { getGloss, getLexicon, wordKey, tokeniseWord };

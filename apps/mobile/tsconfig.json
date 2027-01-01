@@ -15,5 +15,8 @@
   "include": [
     "**/*.ts",
     "**/*.tsx"
+  ],
+  "exclude": [
+    "tests"
   ]
 }

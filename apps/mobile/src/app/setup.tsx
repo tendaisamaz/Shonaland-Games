@@ -176,7 +176,7 @@ export default function SetupScreen() {
         </View>
         <Text style={styles.boostNote}>
           {boostsOn
-            ? 'On: you can use Hint, Quick Word, Word Spy and Swap a Tile on your turn. Your first try of each boost is free. After that, each boost costs 1 token.'
+            ? 'On: you can use Hint, Quick Word, Word Spy and Swap a Tile on your turn. Your first try of each is free. After that, each use costs Ngoda (diamonds).'
             : 'Off: the boost buttons are hidden for this game.'}
         </Text>
       </View>

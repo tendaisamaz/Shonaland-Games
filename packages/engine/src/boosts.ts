@@ -3,8 +3,9 @@
 import type { Tile } from '../../core/src/tileset.ts';
 import { nextRandom } from './bag.ts';
 import type { GameState } from './state.ts';
+import { ECONOMY, type BoostType } from './economy.ts';
 
-export type BoostType = 'HINT' | 'SHOW_WHERE' | 'QUICK_WORD' | 'WORD_SPY' | 'SWAP_TILE';
+export type { BoostType };
 
 export interface BoostUse {
   boost: BoostType;
@@ -19,14 +20,8 @@ export interface SpyReveal {
   tiles: Tile[];
 }
 
-/** Starting caps per player per game. Hint and Show where share one cap of 3. */
-export const BOOST_CAPS: Record<BoostType, number> = {
-  HINT: 3,
-  SHOW_WHERE: 3,
-  QUICK_WORD: 1,
-  WORD_SPY: 1,
-  SWAP_TILE: 2,
-};
+/** Starting caps per player per game. Hint and Show where share one cap of 3. Values live in economy.ts. */
+export const BOOST_CAPS: Record<BoostType, number> = ECONOMY.boostCaps;
 
 export const BOOST_TYPES: BoostType[] = ['HINT', 'SHOW_WHERE', 'QUICK_WORD', 'WORD_SPY', 'SWAP_TILE'];
 
