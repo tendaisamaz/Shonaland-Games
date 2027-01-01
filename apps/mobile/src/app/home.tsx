@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -123,7 +123,6 @@ export default function HomeScreen() {
   const [onlineGames, setOnlineGames] = useState<OnlineGameSummary[]>([]);
   const [resumePromptVisible, setResumePromptVisible] = useState(false);
   const [discardStep, setDiscardStep] = useState(false);
-  const resumePromptShown = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -136,11 +135,8 @@ export default function HomeScreen() {
             setSavedGame(null);
             return;
           }
+          // Saved games show as cards on Home. No pop-up opens on its own.
           setSavedGame(saved);
-          if (!resumePromptShown.current) {
-            resumePromptShown.current = true;
-            setResumePromptVisible(true);
-          }
         })
         .catch(() => undefined);
       loadFlags()

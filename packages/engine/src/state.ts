@@ -68,6 +68,8 @@ export interface GameState {
   boostsUsed?: BoostUse[];
   /** Tiles revealed by Word Spy for the current turn only. */
   spyReveal?: SpyReveal | null;
+  /** Show word validity while placing tiles. Set when the game is made and never changed. Old saves read as true. */
+  showValidity?: boolean;
 }
 
 export type GameAction =
@@ -103,6 +105,8 @@ export interface CreateGameOptions {
   lexiconVersion: string;
   tileSetVersion?: string;
   firstPlayerIndex?: number;
+  /** Show word validity while placing tiles. Default on. */
+  showValidity?: boolean;
 }
 
 export function cloneGameState(state: GameState): GameState {
@@ -168,6 +172,7 @@ export function createGame(opts: CreateGameOptions, tileSet: TileSet): GameState
     endgame: null,
     boostsUsed: [],
     spyReveal: null,
+    showValidity: opts.showValidity ?? true,
   };
 }
 

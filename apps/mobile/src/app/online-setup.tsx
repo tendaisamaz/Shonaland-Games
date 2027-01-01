@@ -27,6 +27,7 @@ function Band({ label, tone }: { label: string; tone: string }) {
 export default function OnlineSetupScreen() {
   const router = useRouter();
   const [seats, setSeats] = useState(2);
+  const [showValidity, setShowValidity] = useState(true);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export default function OnlineSetupScreen() {
     setCreating(true);
     setError(null);
     const trimmed = name.trim();
-    const result = await createOnlineGame(seats, trimmed.length > 0 ? trimmed : undefined);
+    const result = await createOnlineGame(seats, trimmed.length > 0 ? trimmed : undefined, showValidity);
     if (!result.ok) {
       setError(result.offline ? OFFLINE_ACTION_COPY : onlineErrorCopy(result.error));
       setCreating(false);
@@ -89,6 +90,34 @@ export default function OnlineSetupScreen() {
           })}
         </View>
         <Text style={styles.note}>{selected.detail}. The game starts when every seat is full, or when you tap Start with at least 2 players.</Text>
+      </Card>
+
+      <Band label="Word Check" tone={colors.zambezi} />
+      <Card>
+        <Text style={styles.cardLabel}>Show word validity before submitting</Text>
+        <View style={styles.seatRow}>
+          {([true, false] as const).map((value) => {
+            const active = showValidity === value;
+            return (
+              <Pressable
+                key={String(value)}
+                onPress={() => setShowValidity(value)}
+                accessibilityRole="button"
+                accessibilityLabel={value ? 'Word check on' : 'Word check off'}
+                accessibilityState={{ selected: active }}
+                style={[styles.seatButton, active && styles.seatButtonActive]}
+              >
+                <Text style={[styles.seatNumber, active && styles.seatNumberActive]}>{value ? 'On' : 'Off'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.note}>
+          {showValidity
+            ? 'On: players see points and green or red hints while they place tiles.'
+            : 'Off: players see only the points while they place tiles. The word check runs on submit.'}{' '}
+          This applies to every player and cannot change after the start.
+        </Text>
       </Card>
 
       <Band label="Your Name" tone={colors.terracotta} />

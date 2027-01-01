@@ -228,6 +228,9 @@ export default function LobbyScreen() {
             );
           })}
         </View>
+        <Text style={styles.note}>
+          Word check before submit: {lobby.game.show_validity === false ? 'Off' : 'On'}. The host chose this when making the game. It cannot change after the start.
+        </Text>
       </Card>
 
       {isHost ? (

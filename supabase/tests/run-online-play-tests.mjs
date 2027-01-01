@@ -597,7 +597,7 @@ async function runTests() {
       return res.rows[0].allowed;
     };
     for (const signature of [
-      'public.create_game(smallint,text,text,text)',
+      'public.create_game(smallint,text,text,text,boolean)',
       'public.join_game(text,text)',
       'public.start_game(uuid)',
       'public.set_display_name(text)',

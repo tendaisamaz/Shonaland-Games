@@ -146,6 +146,9 @@ export function JoinGameScreen({ initialCode, autoPreview = false }: JoinGameScr
             })}
           </View>
           <Text style={styles.note}>Boosts are off in online games.</Text>
+          <Text style={styles.note}>
+            Word check before submit: {preview.game.show_validity === false ? 'Off' : 'On'}.
+          </Text>
 
           {!preview.joined ? (
             <>

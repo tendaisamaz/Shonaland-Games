@@ -39,6 +39,8 @@ export interface ServerGameJson {
   bag_count: number;
   finished_reason: string | null;
   endgame: EndgameResult | null;
+  /** Show word validity while placing tiles. Missing on old rows reads as true. */
+  show_validity?: boolean;
 }
 
 export interface ServerPlayerJson {
@@ -308,6 +310,7 @@ export function onlineStateFromPayload(
     tileSetVersion: payload.game.tileset_version,
     moveLog: options.moveLog ? [...options.moveLog] : [],
     endgame: payload.game.endgame ?? null,
+    showValidity: payload.game.show_validity !== false,
   };
 }
 

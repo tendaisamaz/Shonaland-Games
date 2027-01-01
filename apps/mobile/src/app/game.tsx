@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   Animated,
+  Easing,
   PanResponder,
   Pressable,
   ScrollView,
@@ -59,9 +60,10 @@ import {
   type Player,
 } from '../../../../packages/engine/src/index.ts';
 import { cellKey } from '../../../../packages/core/src/board.ts';
-import { computeScore } from '../../../../packages/core/src/score.ts';
+import { analyzePlacement } from '../../../../packages/core/src/analyze.ts';
 import { validatePlacement } from '../../../../packages/core/src/validate.ts';
 import { extractWords } from '../../../../packages/core/src/words.ts';
+import { getSeenMoves, markMovesSeen } from '@/lib/seen-moves';
 import { addPlayedWords, addVocabularyWord } from '@/lib/vocabulary';
 import { recordFinishedGame } from '@/lib/stats';
 import { grantDailyReward, spendNgodaForBoost, useFreeTrial, useWallet } from '@/lib/wallet';
@@ -286,6 +288,117 @@ function BarIcon({
 }
 
 /** S-11 Game Board: practice vs Muku and online play with tap/drag tiles, zoom, live points and auto turns. */
+interface FlightTile {
+  key: string;
+  unit: string;
+  points: number;
+  blank: boolean;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  size: number;
+}
+
+interface MoveAnimState {
+  move: Move;
+  index: number;
+}
+
+/** Finds a free cell row above (or below) the placed word for the score bubble. */
+function computeBubbleLayout(
+  width: number,
+  pending: ReadonlyArray<{ row: number; col: number }>,
+  board: ReadonlyArray<{ row: number; col: number }>,
+  text: string,
+): { left: number; top: number; width: number; height: number } {
+  const outer = Math.max(250, Math.round(width));
+  const cell = (outer - 18) / 15;
+  const pitch = cell + 1;
+  const height = 26;
+  const boxWidth = Math.min(190, Math.max(46, 18 + text.length * 6.6));
+  const rows = pending.map((tile) => tile.row);
+  const cols = pending.map((tile) => tile.col);
+  const minRow = Math.min(...rows);
+  const maxRow = Math.max(...rows);
+  const minCol = Math.min(...cols);
+  const maxCol = Math.max(...cols);
+  const centerX = 2 + (minCol - 1) * pitch + ((maxCol - minCol + 1) * pitch - 1) / 2;
+  const left = Math.max(2, Math.min(outer - boxWidth - 2, centerX - boxWidth / 2));
+  const occupied = new Set<string>();
+  for (const tile of [...board, ...pending]) occupied.add(`${tile.row},${tile.col}`);
+  const spanStart = Math.max(1, Math.floor((left - 2) / pitch) + 1);
+  const spanEnd = Math.min(15, Math.floor((left - 2 + boxWidth) / pitch) + 1);
+  const rowFree = (row: number) => {
+    if (row < 1 || row > 15) return false;
+    for (let col = spanStart; col <= spanEnd; col += 1) {
+      if (occupied.has(`${row},${col}`)) return false;
+    }
+    return true;
+  };
+  let targetRow = -1;
+  for (let row = minRow - 1; row >= 1; row -= 1) {
+    if (rowFree(row)) {
+      targetRow = row;
+      break;
+    }
+  }
+  if (targetRow === -1) {
+    for (let row = maxRow + 1; row <= 15; row += 1) {
+      if (rowFree(row)) {
+        targetRow = row;
+        break;
+      }
+    }
+  }
+  const top = targetRow === -1 ? 2 : 2 + (targetRow - 1) * pitch + (cell - height) / 2;
+  return { left, top, width: boxWidth, height };
+}
+
+/** Opponent tiles fly from the opponent rack area to their board squares. */
+function MoveFlight({ tiles, onDone }: { tiles: FlightTile[]; onDone: () => void }) {
+  const values = useRef(tiles.map(() => new Animated.Value(0))).current;
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  useEffect(() => {
+    const anims = tiles.map((_, index) =>
+      Animated.timing(values[index], {
+        toValue: 1,
+        duration: 520,
+        delay: index * 70,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    );
+    const total = 520 + Math.max(0, tiles.length - 1) * 70 + 140;
+    const timer = setTimeout(() => doneRef.current(), total);
+    Animated.parallel(anims).start();
+    return () => {
+      clearTimeout(timer);
+      anims.forEach((anim) => anim.stop());
+    };
+    // Run once for this flight. A new move mounts a new flight.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.flightLayer]}>
+      {tiles.map((tile, index) => {
+        const value = values[index];
+        const translateX = value.interpolate({ inputRange: [0, 1], outputRange: [tile.fromX, tile.toX] });
+        const translateY = value.interpolate({ inputRange: [0, 1], outputRange: [tile.fromY, tile.toY] });
+        return (
+          <Animated.View
+            key={tile.key}
+            style={[styles.flightTile, { transform: [{ translateX }, { translateY }] }]}
+          >
+            <Tile unit={tile.blank ? null : tile.unit} points={tile.points} blank={tile.blank} size={tile.size} />
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function GameScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -318,6 +431,8 @@ export default function GameScreen() {
   const [blankTarget, setBlankTarget] = useState<{ row: number; col: number } | null>(null);
   const [blankUnit, setBlankUnit] = useState('a');
   const [invalidCells, setInvalidCells] = useState<string[]>([]);
+  const [moveAnim, setMoveAnim] = useState<MoveAnimState | null>(null);
+  const [flightTiles, setFlightTiles] = useState<FlightTile[] | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const [zoomFocus, setZoomFocus] = useState<{ row: number; col: number } | null>(null);
@@ -578,38 +693,47 @@ export default function GameScreen() {
 
   const lastMove = game && game.moveLog.length > 0 ? game.moveLog[game.moveLog.length - 1] : null;
 
-  // Live score and green outline for the current placement, like Scrabble GO.
-  const livePreview = useMemo(() => {
+  const showValidity = game ? game.showValidity !== false : true;
+
+  // Live placement check: every word formed, total points and tile reasons.
+  const placement = useMemo(() => {
     if (!game || game.pending.length === 0) return null;
-    try {
-      const validation = validatePlacement(game.pending, game.board, ctx.lexicon);
-      if (!validation.valid) {
-        return { kind: 'invalid' as const, message: rejectionCopy(validation.reason, validation.word) };
-      }
-      const words = validation.words;
-      const score = computeScore(words, game.pending, TILESET);
-      const primary = [...words].sort((a, b) => {
-        const aNew = a.cells.filter((cell) => cell.isNewlyPlaced).length;
-        const bNew = b.cells.filter((cell) => cell.isNewlyPlaced).length;
-        if (aNew !== bNew) return bNew - aNew;
-        return b.cells.length - a.cells.length;
-      })[0];
+    return analyzePlacement(game.pending, game.board, ctx.lexicon, TILESET);
+  }, [game, ctx]);
+
+  const livePreview = useMemo(() => {
+    if (!placement) return null;
+    if (!showValidity) {
+      const score = placement.score;
+      return {
+        kind: 'neutral' as const,
+        score,
+        label: score !== null ? `${score} ${score === 1 ? 'point' : 'points'}` : 'No word yet',
+      };
+    }
+    if (placement.valid) {
+      const score = placement.score ?? 0;
       const wordCells = new Set<string>();
-      for (const word of words) {
+      for (const word of placement.words) {
         for (const cell of word.cells) wordCells.add(cellKey(cell.row, cell.col));
       }
-      const firstCell = primary.cells[0];
       return {
         kind: 'valid' as const,
         score,
-        label: `${primary.text} ${score} ${score === 1 ? 'point' : 'points'}`,
+        label: `${placement.badgeWord ?? 'Word'} ${score} ${score === 1 ? 'point' : 'points'}`,
         wordCells,
-        badgeKey: cellKey(firstCell.row, firstCell.col),
       };
-    } catch {
-      return { kind: 'invalid' as const, message: 'Place your tiles in one row or column.' };
     }
-  }, [game, ctx]);
+    const invalidWord = placement.invalidWords[0] ?? null;
+    const reason = placement.issues[0]?.message ?? 'Check your tiles';
+    return {
+      kind: 'invalid' as const,
+      score: placement.score,
+      message: invalidWord ? rejectionCopy('NOT_IN_LEXICON', invalidWord) : reason,
+      invalidWord,
+      reason,
+    };
+  }, [placement, showValidity]);
 
   const lastMoveKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -619,14 +743,30 @@ export default function GameScreen() {
     return keys;
   }, [lastMove]);
 
+  // Tiles of the move in flight and of later unseen moves stay off the board until shown.
+  const animatingKeys = useMemo(() => {
+    const keys = new Set<string>();
+    if (!moveAnim || !game) return keys;
+    for (let index = moveAnim.index; index < game.moveLog.length; index += 1) {
+      const item = game.moveLog[index];
+      if (item.type === 'PLAY') {
+        for (const tile of item.placed) keys.add(cellKey(tile.row, tile.col));
+      }
+    }
+    return keys;
+  }, [moveAnim, game]);
+
   const boardTiles = useMemo(() => {
     const tiles: Record<string, BoardTileView> = {};
     if (!game) return tiles;
     const invalid = new Set(invalidCells);
-    const validCells = livePreview?.kind === 'valid' ? livePreview.wordCells : null;
-    const badgeKey = livePreview?.kind === 'valid' ? livePreview.badgeKey : null;
+    if (showValidity && placement) {
+      for (const key of placement.invalidCells) invalid.add(key);
+    }
+    const validCells = showValidity && placement?.valid ? livePreview?.kind === 'valid' ? livePreview.wordCells : null : null;
     for (const tile of game.board) {
       const key = cellKey(tile.row, tile.col);
+      if (animatingKeys.has(key)) continue;
       tiles[key] = {
         unit: tile.token,
         points: tile.isBlank ? 0 : TILESET.points[tile.token],
@@ -649,11 +789,8 @@ export default function GameScreen() {
         tileId: tile.tileId,
       };
     }
-    if (badgeKey && tiles[badgeKey] && livePreview?.kind === 'valid') {
-      tiles[badgeKey] = { ...tiles[badgeKey], scoreBadge: livePreview.score };
-    }
     return tiles;
-  }, [game, invalidCells, livePreview, lastMoveKeys]);
+  }, [game, invalidCells, placement, livePreview, showValidity, lastMoveKeys, animatingKeys]);
 
   const bagCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -976,7 +1113,7 @@ export default function GameScreen() {
   }
 
   function guardHumanTurn(): boolean {
-    if (!game) return false;
+    if (!game || moveAnim) return false;
     if (isOnlineGame) {
       if (game.status === 'FINISHED') return false;
       const current = game.players[game.currentPlayerIndex];
@@ -1342,7 +1479,7 @@ export default function GameScreen() {
         return;
       }
       if (move && move.type === 'PLAY') {
-        markEnterCells(move.placed);
+        // The opponent move animation shows these tiles from the rack.
         rememberNewRackTiles(state, next);
         acceptState(next);
         sfx('place');
@@ -1697,6 +1834,73 @@ export default function GameScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [botKey]);
 
+  function finishMoveFlight(gameId: string, index: number): void {
+    void markMovesSeen(gameId, index + 1).catch(() => undefined);
+    setFlightTiles(null);
+    setMoveAnim(null);
+  }
+
+  function startMoveFlight(state: GameState, index: number, move: Extract<Move, { type: 'PLAY' }>): void {
+    const name = state.players.find((item) => item.id === move.playerId)?.name ?? 'Player';
+    setMoveAnim({ move, index });
+    setNotice({
+      message: `${name} played ${move.words.map((word) => word.text).join(' + ')} for ${move.score} ${move.score === 1 ? 'point' : 'points'}`,
+      kind: 'info',
+    });
+    let measured = false;
+    const fallback = setTimeout(() => {
+      if (!measured) finishMoveFlight(state.gameId, index);
+    }, 500);
+    const ref = zoomed ? zoomBoardWrapRef : boardWrapRef;
+    ref.current?.measureInWindow((x, y, width) => {
+      measured = true;
+      clearTimeout(fallback);
+      const pitch = (width - 3) / 15;
+      const size = Math.max(18, Math.round(pitch) - 1);
+      const count = move.placed.length;
+      const tiles: FlightTile[] = move.placed.map((tile, tileIndex) => ({
+        key: `${tile.tileId ?? 'tile'}-${tileIndex}`,
+        unit: tile.token,
+        points: tile.isBlank ? 0 : (TILESET.points[tile.token] ?? 0),
+        blank: tile.isBlank,
+        fromX: window.width / 2 - (count * pitch) / 2 + tileIndex * pitch,
+        fromY: insets.top + 96,
+        toX: x + 2 + (tile.col - 1) * pitch + (pitch - 1) / 2 - size / 2,
+        toY: y + 2 + (tile.row - 1) * pitch + (pitch - 1) / 2 - size / 2,
+        size,
+      }));
+      setFlightTiles(tiles);
+    });
+  }
+
+  // Opponent moves: replay every move not shown yet, one at a time, in the order played.
+  useEffect(() => {
+    if (!game || loading || moveAnim) return;
+    const myId = isOnlineGame ? myUserId : game.players.find((item) => !item.isBot)?.id ?? null;
+    if (isOnlineGame && !myId) return;
+    let cancelled = false;
+    (async () => {
+      const seen = await getSeenMoves(game.gameId);
+      if (cancelled) return;
+      let index = Math.min(seen, game.moveLog.length);
+      while (index < game.moveLog.length) {
+        const item = game.moveLog[index];
+        const opponentPlay = item.type === 'PLAY' && item.playerId !== myId;
+        if (opponentPlay && !reduceMotion) {
+          startMoveFlight(game, index, item);
+          return;
+        }
+        index += 1;
+        await markMovesSeen(game.gameId, index);
+        if (cancelled) return;
+      }
+    })().catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, loading, moveAnim, isOnlineGame, myUserId, reduceMotion]);
+
   // Offline retry: send the kept move again with the same move id when the connection returns.
   useEffect(() => {
     if (!isOnlineGame || !online || !pendingOnlineMove || sendingOnline) return;
@@ -1985,7 +2189,8 @@ export default function GameScreen() {
     game.status === 'IN_PROGRESS' &&
     (isOnlineGame ? isMyOnlineTurn : !player.isBot) &&
     !sendingOnline &&
-    !pendingOnlineMove;
+    !pendingOnlineMove &&
+    !moveAnim;
   let scorelessHint: string | null = null;
   if (game.consecutiveScorelessTurns >= 3) {
     const remaining = Math.max(0, 6 - (game.consecutiveScorelessTurns + 1));
@@ -2012,9 +2217,72 @@ export default function GameScreen() {
         ? 'You'
         : game.players.find((item) => item.id === lastMove.playerId)?.name ?? 'Player'
     : '';
+  // Plain value, not a hook: this sits after an early return.
+  const bubble = (() => {
+    if (!placement || !game || game.pending.length === 0) return null;
+    if (!showValidity) {
+      const text = placement.score !== null ? `${placement.score} ${placement.score === 1 ? 'point' : 'points'}` : 'No word yet';
+      return { tone: 'neutral' as const, text, word: null as string | null };
+    }
+    if (placement.valid) {
+      const score = placement.score ?? 0;
+      return { tone: 'good' as const, text: `${score} ${score === 1 ? 'point' : 'points'}`, word: placement.badgeWord };
+    }
+    const invalid = placement.invalidWords[0] ?? null;
+    const reason = invalid ? `'${invalid}' is not a word` : placement.issues[0]?.message ?? 'Check your tiles';
+    const scoreText = placement.score !== null ? `${placement.score} ${placement.score === 1 ? 'point' : 'points'} · ` : '';
+    return { tone: 'bad' as const, text: `${scoreText}${reason}`, word: null as string | null };
+  })();
+
+  const canTapBubble = Boolean(bubble?.tone === 'good' && bubble.word && getGloss(bubble.word)?.definitionEnglish);
+
+  function openMeaningForWord(word: string): void {
+    const found = placement?.words.find((item) => item.text === word);
+    const units = found ? found.cells.map((cell) => cell.token) : (tokeniseWord(word) ?? []);
+    const info = getGloss(word);
+    setGloss({
+      word,
+      units,
+      definitionEnglish: info?.definitionEnglish,
+      partOfSpeech: info?.partOfSpeech,
+      exampleSentence: info?.exampleSentence,
+    });
+    setSheet('gloss');
+  }
+
+  const renderBubble = (width: number) => {
+    if (!bubble || !game) return null;
+    const layout = computeBubbleLayout(width, game.pending, game.board, bubble.text);
+    const backgroundColor = bubble.tone === 'good' ? colors.success : bubble.tone === 'bad' ? colors.terracotta : colors.zambezi;
+    const boxStyle = [
+      styles.scoreBubble,
+      { left: layout.left, top: layout.top, width: layout.width, height: layout.height, backgroundColor },
+    ];
+    const label = <Text allowFontScaling={false} numberOfLines={1} style={styles.scoreBubbleText}>{bubble.text}</Text>;
+    return (
+      <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+        {canTapBubble && bubble.word ? (
+          <Pressable
+            onPress={() => openMeaningForWord(bubble.word!)}
+            accessibilityRole="button"
+            accessibilityLabel={`${bubble.text}. Tap to see the meaning.`}
+            hitSlop={6}
+            style={boxStyle}
+          >
+            {label}
+          </Pressable>
+        ) : (
+          <View pointerEvents="none" style={boxStyle}>
+            {label}
+          </View>
+        )}
+      </View>
+    );
+  };
+
   let statusText: string;
   if (livePreview) {
-    statusText = livePreview.kind === 'valid' ? livePreview.label : livePreview.message;
+    statusText = livePreview.kind === 'invalid' ? livePreview.message : livePreview.label;
   } else if (lastMove) {
     if (lastMove.type === 'PLAY') {
       const wordText = lastMove.words.map((word) => word.text).join(' + ');
@@ -2033,7 +2301,7 @@ export default function GameScreen() {
   } else {
     statusText = turnLabel(player.name);
   }
-  const submitReady = livePreview?.kind === 'valid';
+  const submitReady = showValidity && livePreview?.kind === 'valid' && placement?.valid === true;
   const dragEnabled = isHumanTurn && !sheet && !botThinking;
 
   const renderRack = () => (
@@ -2086,6 +2354,14 @@ export default function GameScreen() {
   return (
     <View style={styles.root}>
       <FeltBackground />
+
+      {flightTiles && moveAnim ? (
+        <MoveFlight
+          key={moveAnim.index}
+          tiles={flightTiles}
+          onDone={() => finishMoveFlight(game.gameId, moveAnim.index)}
+        />
+      ) : null}
 
       <View style={[styles.matchHeader, { paddingTop: insets.top + spacing.sm }]}>
         <View style={styles.topBar}>
@@ -2289,6 +2565,7 @@ export default function GameScreen() {
                     onPendingDragEnd={handleDragEnd}
                     onPendingDragCancel={handleDragCancel}
                   />
+                  {renderBubble(zoomWidth)}
                 </View>
               </ScrollView>
             </ScrollView>
@@ -2310,6 +2587,7 @@ export default function GameScreen() {
               onPendingDragEnd={handleDragEnd}
               onPendingDragCancel={handleDragCancel}
             />
+            {renderBubble(boardMax)}
           </View>
         )}
       </View>
@@ -2350,6 +2628,9 @@ export default function GameScreen() {
           title="Menu"
           subtitle={`${mode === 'online' ? 'Online game' : 'Practice vs Muku'} · Turn ${game.turnNumber} · ${game.players.length} players`}
         >
+          <Text style={styles.wordCheckNote}>
+            Word check before submit: {game.showValidity === false ? 'Off' : 'On'} · set at game start
+          </Text>
           <OptionButton icon="▶" label="Resume" detail={turnLabel(player.name)} onPress={closeSheet} />
           <OptionButton
             icon="◎"
@@ -2926,6 +3207,40 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.felt,
+  },
+  flightLayer: {
+    zIndex: 300,
+    overflow: 'visible',
+  },
+  flightTile: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+  },
+  scoreBubble: {
+    position: 'absolute',
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: colors.surface,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 30,
+  },
+  scoreBubbleText: {
+    color: colors.white,
+    fontFamily: fonts.body,
+    fontSize: 11,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlign: 'center',
+  },
+  wordCheckNote: {
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: spacing.sm,
   },
   loadingWrap: {
     flex: 1,

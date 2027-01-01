@@ -29,6 +29,7 @@ export default function SetupScreen() {
   const router = useRouter();
   const [difficulty, setDifficulty] = useState<BotDifficulty>('medium');
   const [boostsOn, setBoostsOn] = useState(true);
+  const [showValidity, setShowValidity] = useState(true);
   const [savedGame, setSavedGame] = useState<SavedGame | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -63,6 +64,7 @@ export default function SetupScreen() {
           players: MUKU_PLAYERS,
           lexiconVersion: CURRENT_VERSIONS.lexiconVersion,
           tileSetVersion: CURRENT_VERSIONS.tileSetVersion,
+          showValidity,
         },
         TILESET,
       );
@@ -178,6 +180,36 @@ export default function SetupScreen() {
           {boostsOn
             ? 'On: you can use Hint, Quick Word, Word Spy and Swap a Tile on your turn. Your first try of each is free. After that, each use costs Ngoda (diamonds).'
             : 'Off: the boost buttons are hidden for this game.'}
+        </Text>
+      </View>
+      <View style={styles.boostCard}>
+        <View style={styles.boostHeader}>
+          <Text style={styles.boostTitle}>Show word validity before submitting</Text>
+          <View style={styles.boostChoice}>
+            {([true, false] as const).map((value) => {
+              const active = showValidity === value;
+              return (
+                <Pressable
+                  key={String(value)}
+                  onPress={() => setShowValidity(value)}
+                  accessibilityRole="button"
+                  accessibilityLabel={value ? 'Word check on' : 'Word check off'}
+                  accessibilityState={{ selected: active }}
+                  style={[styles.boostOption, active && styles.boostOptionActive]}
+                >
+                  <Text style={[styles.boostOptionText, active && styles.boostOptionTextActive]}>
+                    {value ? 'On' : 'Off'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        <Text style={styles.boostNote}>
+          {showValidity
+            ? 'On: you see points and green or red hints while you place tiles.'
+            : 'Off: you see only the points while you place tiles. The word check runs on submit.'}{' '}
+          This setting cannot change after the start.
         </Text>
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}

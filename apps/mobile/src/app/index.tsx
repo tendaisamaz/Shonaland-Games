@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Tile } from '@/components/ui';
 import { SAMPLE_TILESET_POINTS } from '@/constants/alphabet';
 import { getCurrentSession } from '@/lib/auth';
-import { loadFlags } from '@/lib/flags';
 import { colors, spacing } from '@/theme/theme';
 
 /** S-01 Splash: green felt, glossy S/W logo tiles and a segmented loading bar. */
@@ -17,9 +16,10 @@ export default function SplashScreen() {
     let cancelled = false;
     const sessionPromise = getCurrentSession();
     const timer = setTimeout(() => {
-      Promise.all([loadFlags().catch(() => null), sessionPromise])
-        .then(([flags, session]) => {
-          if (!cancelled) router.replace(flags?.welcomeDone || session ? '/home' : '/welcome');
+      sessionPromise
+        .then((session) => {
+          // Signed in goes straight to Home. Guests and new users pick Sign in or Play as Guest.
+          if (!cancelled) router.replace(session ? '/home' : '/welcome');
         })
         .catch(() => {
           if (!cancelled) router.replace('/welcome');

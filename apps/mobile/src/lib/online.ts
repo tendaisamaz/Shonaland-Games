@@ -84,6 +84,8 @@ export interface InvitePreviewGame {
   invite_expires_at: string;
   lexicon_version: string;
   tileset_version: string;
+  /** Show word validity while placing tiles. Missing on old rows reads as true. */
+  show_validity?: boolean;
 }
 
 export interface InvitePreviewPlayer {
@@ -194,14 +196,20 @@ async function callGameRpc(
 }
 
 /** Creates a lobby game after silent guest sign-in. Used by the online setup screens (Phase 4). */
-export async function createOnlineGame(seats: number, displayName?: string): Promise<OnlineResult<OnlineCreateResult>> {
+export async function createOnlineGame(
+  seats: number,
+  displayName?: string,
+  showValidity = true,
+): Promise<OnlineResult<OnlineCreateResult>> {
   const user = await ensureOnlineUser();
   if (!user.ok) return user;
+  // Send the setting only when it is off, so older servers (default on) still make games.
   const result = await callGameRpc('create_game', {
     p_seats: seats,
     p_lexicon_version: CURRENT_VERSIONS.lexiconVersion,
     p_tileset_version: CURRENT_VERSIONS.tileSetVersion,
     p_display_name: displayName ?? null,
+    ...(showValidity ? {} : { p_show_validity: false }),
   });
   if (!result.ok) return result;
   return { ok: true, data: { game: result.data.game, players: result.data.players, inviteCode: result.data.inviteCode ?? result.data.game.invite_code } };
