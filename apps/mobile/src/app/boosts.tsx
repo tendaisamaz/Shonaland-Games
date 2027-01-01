@@ -62,8 +62,9 @@ export default function BoostsScreen() {
         subtitle="Hints and extras, equal for every player"
         footer={
           <Text style={styles.note}>
-            Tap the boost buttons above the board on your turn in a practice game. Boosts are off in online games.
-            Your first try of Hint, Quick Word, Word Spy and Swap a Tile is free. After that, each use costs Ngoda.
+            Tap the boost buttons above the board on your turn. Boosts are on by default; the game host can
+            turn them off. Your first try of Hint, Quick Word, Word Spy and Swap a Tile is free. After that,
+            each use costs Ngoda.
           </Text>
         }
       >
@@ -98,7 +99,7 @@ export default function BoostsScreen() {
           icon={<Icon name="visibility" size={22} color={colors.matobo} />}
           iconBackground={colors.matoboSoft}
           label="Word Spy"
-          detail="Peek at up to 3 opponent tiles (bot games)"
+          detail="Peek at up to 3 opponent tiles"
           pill={`${boostCost('WORD_SPY')} Ngoda`}
           pillBackground={colors.zambeziSoft}
           pillColor={colors.zambeziDeep}

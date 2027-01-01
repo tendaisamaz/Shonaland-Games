@@ -2,6 +2,7 @@
 
 import type { PlacedTile, Tile } from '../../../../packages/core/src/tileset.ts';
 import type { EndgameResult } from '../../../../packages/engine/src/endgame.ts';
+import type { BoostUse, BoostType } from '../../../../packages/engine/src/boosts.ts';
 import type { GameState, Move } from '../../../../packages/engine/src/state.ts';
 
 export interface OnlinePlacementInput {
@@ -41,6 +42,10 @@ export interface ServerGameJson {
   endgame: EndgameResult | null;
   /** Show word validity while placing tiles. Missing on old rows reads as true. */
   show_validity?: boolean;
+  /** Boosts are on for this game. Missing on old rows reads as true. */
+  show_boosts?: boolean;
+  /** Boost uses in this game: who used which boost on which turn. */
+  boost_uses?: Array<{ user_id?: string | null; boost?: string; turn_number?: number }> | null;
 }
 
 export interface ServerPlayerJson {
@@ -71,6 +76,8 @@ export interface OnlineGamePayload {
   my_seat?: number;
   move?: ServerMoveJson;
   duplicate?: boolean;
+  /** Word Spy tiles for the caller only, for the current turn. */
+  spy_reveal?: { tiles?: Tile[] | null; target_user_id?: string | null; turn_number?: number | null } | null;
 }
 
 export interface OnlineGameSummaryPlayer {
@@ -107,6 +114,12 @@ export interface ServerMoveRow {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const BOOST_NAMES: readonly BoostType[] = ['HINT', 'SHOW_WHERE', 'QUICK_WORD', 'WORD_SPY', 'SWAP_TILE'];
+
+function isBoostType(value: unknown): value is BoostType {
+  return typeof value === 'string' && (BOOST_NAMES as readonly string[]).includes(value);
+}
 
 export function isOnlineGameId(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value);
@@ -287,6 +300,33 @@ export function onlineStateFromPayload(
   const currentSeat = payload.game.current_seat;
   let currentPlayerIndex = players.findIndex((player) => player.seat === currentSeat);
   if (currentPlayerIndex < 0) currentPlayerIndex = 0;
+
+  const boostsUsed: BoostUse[] = [];
+  for (const use of payload.game.boost_uses ?? []) {
+    if (!use || typeof use.user_id !== 'string' || !isBoostType(use.boost)) continue;
+    boostsUsed.push({
+      boost: use.boost,
+      playerId: use.user_id,
+      turnNumber: typeof use.turn_number === 'number' ? use.turn_number : payload.game.turn_number,
+    });
+  }
+
+  const spyPayload = payload.spy_reveal;
+  const spyTileList = spyPayload && Array.isArray(spyPayload.tiles)
+    ? spyPayload.tiles.filter((tile) => tile && typeof tile.id === 'string').map((tile) => ({ ...tile }))
+    : [];
+  const spyOpponent = players.find((player) => player.user_id && player.user_id !== myUserId);
+  const spyReveal = spyTileList.length > 0
+    ? {
+        playerId: myUserId,
+        targetPlayerId: typeof spyPayload?.target_user_id === 'string'
+          ? spyPayload.target_user_id
+          : spyOpponent?.user_id ?? '',
+        turnNumber: payload.game.turn_number,
+        tiles: spyTileList,
+      }
+    : null;
+
   return {
     gameId: payload.game.id,
     seed: 0,
@@ -310,7 +350,10 @@ export function onlineStateFromPayload(
     tileSetVersion: payload.game.tileset_version,
     moveLog: options.moveLog ? [...options.moveLog] : [],
     endgame: payload.game.endgame ?? null,
+    boostsUsed,
+    spyReveal,
     showValidity: payload.game.show_validity !== false,
+    showBoosts: payload.game.show_boosts !== false,
   };
 }
 
@@ -387,6 +430,16 @@ export function onlineErrorCopy(code?: string, word?: string): string {
       return 'Choose at least one tile to exchange.';
     case 'MOVE_ID_CONFLICT':
       return 'That move id belongs to another move. Try again.';
+    case 'BOOSTS_OFF':
+      return 'Boosts are off in this game.';
+    case 'BOOST_CAP_REACHED':
+      return 'No uses of this boost left in this game.';
+    case 'BOOST_UNKNOWN':
+      return 'That boost is not available.';
+    case 'BAG_EMPTY':
+      return 'The bag is empty.';
+    case 'NO_OPPONENT_RACK':
+      return 'There are no opponent tiles to reveal.';
     case 'CODE_NOT_FOUND':
       return 'No game found with that code. Check the code and try again.';
     case 'GAME_FULL':

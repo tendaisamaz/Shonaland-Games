@@ -133,6 +133,8 @@ const RPC_SIGNATURES = {
   register_push_token: ['$1::text', '$2::text'],
   remove_push_token: ['$1::text'],
   list_my_games: [],
+  use_online_boost: ['$1::uuid', '$2::uuid', '$3::text', '$4::text'],
+  get_online_game: ['$1::uuid'],
 };
 
 async function rpc(userKey, name, args, headers = null) {
@@ -597,7 +599,8 @@ async function runTests() {
       return res.rows[0].allowed;
     };
     for (const signature of [
-      'public.create_game(smallint,text,text,text,boolean)',
+      'public.create_game(smallint,text,text,text,boolean,boolean)',
+      'public.use_online_boost(uuid,uuid,text,text)',
       'public.join_game(text,text)',
       'public.start_game(uuid)',
       'public.set_display_name(text)',
@@ -889,6 +892,96 @@ async function runTests() {
       await query("select has_function_privilege('authenticated', 'public.register_push_token(text, text)', 'execute') as allowed")
     ).rows[0].allowed;
     checkEqual(authAllowed, true, 'authenticated players can call register_push_token');
+  });
+
+  await test('online boosts: host setting, uses, caps, swap and spy reveal', async () => {
+    await createUser('boostHost');
+    await createUser('boostGuest');
+    const call = (key, sql, params) =>
+      asRole('authenticated', users[key], async () => (await query(sql, params)).rows[0].result);
+
+    const onGame = await newGame('boostHost', 2, 'Boost Host');
+    checkEqual(onGame.ok, true, 'default game created');
+    checkEqual(onGame.game.show_boosts, true, 'boosts on by default');
+    check(Array.isArray(onGame.game.boost_uses) && onGame.game.boost_uses.length === 0, 'boost uses start empty');
+
+    const offGame = await call(
+      'boostHost',
+      'select public.create_game($1::smallint,$2::text,$3::text,$4::text,$5::boolean,$6::boolean) as result',
+      [2, VERSIONS[0], VERSIONS[1], 'Off Host', true, false],
+    );
+    checkEqual(offGame.ok, true, 'game with boosts off created');
+    checkEqual(offGame.game.show_boosts, false, 'boosts off saved');
+    const preview = await rpc('boostGuest', 'preview_game', [offGame.game.invite_code]);
+    checkEqual(preview.ok, true, 'guest previews off game');
+    checkEqual(preview.game.show_boosts, false, 'preview shows boosts off');
+    const joinedOff = await rpc('boostGuest', 'join_game', [offGame.game.invite_code, null]);
+    checkEqual(joinedOff.ok, true, 'guest joins off game');
+    const offBoost = await rpc('boostGuest', 'use_online_boost', [
+      offGame.game.id,
+      '10000000-0000-4000-8000-000000000001',
+      'HINT',
+      null,
+    ]);
+    checkEqual(offBoost, { ok: false, error: 'BOOSTS_OFF' }, 'boost refused when off');
+
+    const joined = await rpc('boostGuest', 'join_game', [onGame.game.invite_code, null]);
+    checkEqual(joined.ok, true, 'guest joins on game');
+    const gameId = onGame.game.id;
+    const hostRack = (await query('select tiles from public.racks where game_id = $1 and user_id = $2', [gameId, users.boostHost])).rows[0].tiles;
+    const guestRack = (await query('select tiles from public.racks where game_id = $1 and user_id = $2', [gameId, users.boostGuest])).rows[0].tiles;
+    const bagBefore = (await query('select jsonb_array_length(tiles)::int as n from public.bags where game_id = $1', [gameId])).rows[0].n;
+    check(hostRack.length === 7 && guestRack.length === 7, 'both players have a full rack');
+
+    const wrongTurn = await rpc('boostGuest', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000002', 'HINT', null]);
+    checkEqual(wrongTurn, { ok: false, error: 'NOT_YOUR_TURN' }, 'guest cannot boost on host turn');
+
+    const hint = await rpc('boostHost', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000003', 'HINT', null]);
+    checkEqual(hint.ok, true, 'host uses Hint');
+    checkEqual(hint.game.turn_number, 1, 'Hint keeps the turn');
+    checkEqual(hint.game.boost_uses.length, 1, 'Hint is recorded');
+    checkEqual(hint.game.boost_uses[0].boost, 'HINT', 'record names Hint');
+    checkEqual(hint.game.boost_uses[0].user_id, users.boostHost, 'record names host');
+    const duplicate = await rpc('boostHost', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000003', 'HINT', null]);
+    checkEqual(duplicate.ok, true, 'retry with same request id is safe');
+    checkEqual(duplicate.duplicate, true, 'retry is marked duplicate');
+    checkEqual(duplicate.game.boost_uses.length, 1, 'retry adds no second use');
+
+    const where1 = await rpc('boostHost', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000004', 'SHOW_WHERE', null]);
+    const where2 = await rpc('boostHost', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000005', 'SHOW_WHERE', null]);
+    checkEqual([where1.ok, where2.ok], [true, true], 'Show Where uses the shared pool');
+    const hintCap = await rpc('boostHost', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000006', 'HINT', null]);
+    checkEqual(hintCap, { ok: false, error: 'BOOST_CAP_REACHED' }, 'fourth hint-style use is refused');
+
+    const swapTileId = hostRack[0].id;
+    const swap = await rpc('boostHost', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000007', 'SWAP_TILE', swapTileId]);
+    checkEqual(swap.ok, true, 'host swaps a tile');
+    checkEqual(swap.my_rack.length, hostRack.length, 'rack size stays');
+    check(!swap.my_rack.some((tile) => tile.id === swapTileId), 'swapped tile leaves the rack');
+    checkEqual(swap.game.bag_count, bagBefore, 'bag count stays');
+    const bagTiles = (await query('select tiles from public.bags where game_id = $1', [gameId])).rows[0].tiles;
+    check(bagTiles[0] && bagTiles[0].id === swapTileId, 'old tile goes to the front of the bag');
+    const swapAgain = await rpc('boostHost', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000008', 'SWAP_TILE', swapTileId]);
+    checkEqual(swapAgain, { ok: false, error: 'TILE_NOT_IN_RACK' }, 'cannot swap the same tile twice');
+
+    const spy = await rpc('boostHost', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000009', 'WORD_SPY', null]);
+    checkEqual(spy.ok, true, 'host uses Word Spy');
+    check(spy.spy_reveal && Array.isArray(spy.spy_reveal.tiles), 'caller gets a reveal');
+    checkEqual(spy.spy_reveal.tiles.length, 3, 'reveal shows 3 tiles');
+    check(
+      spy.spy_reveal.tiles.every((tile) => guestRack.some((own) => own.id === tile.id)),
+      'reveal tiles come from the opponent rack',
+    );
+    check(!('spy_reveal' in spy.game), 'reveal is not inside the public game json');
+    const spyAgain = await rpc('boostHost', 'use_online_boost', [gameId, '10000000-0000-4000-8000-000000000010', 'WORD_SPY', null]);
+    checkEqual(spyAgain, { ok: false, error: 'BOOST_CAP_REACHED' }, 'second Word Spy is refused');
+
+    const hostLoaded = await rpc('boostHost', 'get_online_game', [gameId]);
+    check(hostLoaded.spy_reveal && hostLoaded.spy_reveal.tiles.length === 3, 'owner loads own reveal for this turn');
+    const guestLoaded = await rpc('boostGuest', 'get_online_game', [gameId]);
+    checkEqual(guestLoaded.spy_reveal, null, 'opponent gets no reveal');
+    const spyTable = await query("select has_table_privilege('authenticated', 'public.game_spy_reveals', 'select') as allowed");
+    checkEqual(spyTable.rows[0].allowed, false, 'app users cannot read the spy table');
   });
 }
 

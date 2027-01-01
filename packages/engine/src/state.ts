@@ -70,6 +70,8 @@ export interface GameState {
   spyReveal?: SpyReveal | null;
   /** Show word validity while placing tiles. Set when the game is made and never changed. Old saves read as true. */
   showValidity?: boolean;
+  /** Boosts are on for this game. Used by online games; local games keep the choice in the saved file. */
+  showBoosts?: boolean;
 }
 
 export type GameAction =

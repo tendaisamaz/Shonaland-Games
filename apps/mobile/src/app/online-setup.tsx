@@ -28,6 +28,7 @@ export default function OnlineSetupScreen() {
   const router = useRouter();
   const [seats, setSeats] = useState(2);
   const [showValidity, setShowValidity] = useState(true);
+  const [boostsOn, setBoostsOn] = useState(true);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export default function OnlineSetupScreen() {
     setCreating(true);
     setError(null);
     const trimmed = name.trim();
-    const result = await createOnlineGame(seats, trimmed.length > 0 ? trimmed : undefined, showValidity);
+    const result = await createOnlineGame(seats, trimmed.length > 0 ? trimmed : undefined, showValidity, boostsOn);
     if (!result.ok) {
       setError(result.offline ? OFFLINE_ACTION_COPY : onlineErrorCopy(result.error));
       setCreating(false);
@@ -92,6 +93,34 @@ export default function OnlineSetupScreen() {
         <Text style={styles.note}>{selected.detail}. The game starts when every seat is full, or when you tap Start with at least 2 players.</Text>
       </Card>
 
+      <Band label="Boosts" tone={colors.zambezi} />
+      <Card>
+        <Text style={styles.cardLabel}>Allow boosts in this game</Text>
+        <View style={styles.seatRow}>
+          {([true, false] as const).map((value) => {
+            const active = boostsOn === value;
+            return (
+              <Pressable
+                key={String(value)}
+                onPress={() => setBoostsOn(value)}
+                accessibilityRole="button"
+                accessibilityLabel={value ? 'Boosts on' : 'Boosts off'}
+                accessibilityState={{ selected: active }}
+                style={[styles.seatButton, active && styles.seatButtonActive]}
+              >
+                <Text style={[styles.seatNumber, active && styles.seatNumberActive]}>{value ? 'On' : 'Off'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.note}>
+          {boostsOn
+            ? 'On: players can use Hint, Quick Word, Word Spy and Swap a Tile on their turn.'
+            : 'Off: no player can use boosts in this game.'}{' '}
+          This applies to every player and cannot change after the start.
+        </Text>
+      </Card>
+
       <Band label="Word Check" tone={colors.zambezi} />
       <Card>
         <Text style={styles.cardLabel}>Show word validity before submitting</Text>
@@ -139,7 +168,7 @@ export default function OnlineSetupScreen() {
 
       <Card>
         <Text style={styles.cardLabel}>Online rules</Text>
-        <Text style={styles.note}>Boosts are off in online games. Every player gets the same board and tile bag.</Text>
+        <Text style={styles.note}>Every player gets the same board, tile bag and boost uses.</Text>
         <Text style={styles.note}>
           Online play makes a guest account for you with no form. Add an email later to keep your games.
         </Text>

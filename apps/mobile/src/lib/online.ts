@@ -23,6 +23,7 @@ import {
   type ServerPlayerJson,
 } from './online-core';
 import type { GameState, Move } from '../../../../packages/engine/src/state.ts';
+import type { BoostType } from '../../../../packages/engine/src/economy.ts';
 
 export type OnlineErrorCode = string;
 
@@ -69,6 +70,12 @@ export interface OnlineCreateResult extends OnlineRpcGame {
   inviteCode: string;
 }
 
+export interface OnlineBoostData {
+  state: GameState;
+  bagCount: number;
+  mySeat: number;
+}
+
 export interface OnlineLobby {
   game: ServerGameJson;
   players: ServerPlayerJson[];
@@ -86,6 +93,8 @@ export interface InvitePreviewGame {
   tileset_version: string;
   /** Show word validity while placing tiles. Missing on old rows reads as true. */
   show_validity?: boolean;
+  /** Boosts are on for this game. Missing on old rows reads as true. */
+  show_boosts?: boolean;
 }
 
 export interface InvitePreviewPlayer {
@@ -200,19 +209,62 @@ export async function createOnlineGame(
   seats: number,
   displayName?: string,
   showValidity = true,
+  showBoosts = true,
 ): Promise<OnlineResult<OnlineCreateResult>> {
   const user = await ensureOnlineUser();
   if (!user.ok) return user;
-  // Send the setting only when it is off, so older servers (default on) still make games.
+  // Send each setting only when it is off, so older servers (default on) still make games.
   const result = await callGameRpc('create_game', {
     p_seats: seats,
     p_lexicon_version: CURRENT_VERSIONS.lexiconVersion,
     p_tileset_version: CURRENT_VERSIONS.tileSetVersion,
     p_display_name: displayName ?? null,
     ...(showValidity ? {} : { p_show_validity: false }),
+    ...(showBoosts ? {} : { p_show_boosts: false }),
   });
   if (!result.ok) return result;
   return { ok: true, data: { game: result.data.game, players: result.data.players, inviteCode: result.data.inviteCode ?? result.data.game.invite_code } };
+}
+
+/** Uses one boost on your turn. The server saves the use and returns the fresh state. */
+export async function useOnlineBoost(
+  gameId: string,
+  requestId: string,
+  boost: BoostType,
+  tileId?: string,
+): Promise<OnlineResult<OnlineBoostData>> {
+  if (!isOnlineGameId(gameId)) return failure('INVALID_REQUEST');
+  const user = await ensureOnlineUser();
+  if (!user.ok) return user;
+  const client = getSupabaseClient();
+  if (!client) return failure('ONLINE_NOT_CONFIGURED');
+  try {
+    const { data, error } = await client.rpc('use_online_boost', {
+      p_game_id: gameId,
+      p_request_id: requestId,
+      p_boost: boost,
+      p_tile_id: tileId ?? null,
+    });
+    if (error) {
+      const offline = isNetworkError(error);
+      return failure(offline ? 'NETWORK' : 'SERVER_ERROR', offline);
+    }
+    const raw = data as { ok?: boolean; error?: string } | null;
+    if (!raw || raw.ok !== true) return failure(raw?.error ?? 'SERVER_ERROR');
+    const payload = raw as unknown as OnlineGamePayload;
+    const state = onlineStateFromPayload(payload, user.data.userId);
+    return {
+      ok: true,
+      data: {
+        state,
+        bagCount: bagCountFromPayload(payload),
+        mySeat: typeof payload.my_seat === 'number' ? payload.my_seat : 0,
+      },
+    };
+  } catch (error) {
+    const offline = isNetworkError(error);
+    return failure(offline ? 'NETWORK' : 'SERVER_ERROR', offline);
+  }
 }
 
 /** Joins a lobby by invite code after silent guest sign-in. Used by the online setup screens (Phase 4). */

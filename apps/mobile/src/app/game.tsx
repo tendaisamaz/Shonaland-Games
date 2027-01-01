@@ -86,6 +86,7 @@ import {
   buildOnlineMoveRequest,
   loadOnlineGame,
   submitOnlineMoveRequest,
+  useOnlineBoost,
   type LoadedOnlineGame,
   type OnlineFailure,
   type OnlineSubmitData,
@@ -118,14 +119,21 @@ interface HintReveal {
   placements: Array<{ row: number; col: number }>;
 }
 
-const BOOST_META: Record<BoostType, { label: string; button: string; detail: string }> = {
-  HINT: { label: 'Hint', button: 'Hint', detail: 'See one word you can play, with its meaning' },
-  SHOW_WHERE: { label: 'Show where', button: 'Where', detail: 'Highlight where the hint word fits' },
-  QUICK_WORD: { label: 'Quick Word', button: 'Quick', detail: 'Highlight one word you can play. You decide to play it or not' },
-  WORD_SPY: { label: 'Word Spy', button: 'Spy', detail: 'Reveal 3 tiles from the opponent rack until your turn ends' },
-  SWAP_TILE: { label: 'Swap a Tile', button: 'Swap', detail: 'Swap one rack tile for a new one. Your turn continues' },
+const BOOST_META: Record<BoostType, { label: string; detail: string }> = {
+  HINT: { label: 'Hint', detail: 'See one word you can play, with its meaning' },
+  SHOW_WHERE: { label: 'Show where', detail: 'Highlight where the hint word fits' },
+  QUICK_WORD: { label: 'Quick Word', detail: 'Highlight one word you can play. You decide to play it or not' },
+  WORD_SPY: { label: 'Word Spy', detail: 'Reveal 3 tiles from the opponent rack until your turn ends' },
+  SWAP_TILE: { label: 'Swap a Tile', detail: 'Swap one rack tile for a new one. Your turn continues' },
 };
 const BOOST_BUTTONS: BoostType[] = ['HINT', 'QUICK_WORD', 'WORD_SPY', 'SWAP_TILE'];
+const BOOST_ICONS: Record<BoostType, string> = {
+  HINT: 'tips_and_updates',
+  SHOW_WHERE: 'tips_and_updates',
+  QUICK_WORD: 'bolt',
+  WORD_SPY: 'visibility',
+  SWAP_TILE: 'swap_horiz',
+};
 const BOOST_NAMES: Record<string, string> = {
   HINT: 'a Hint',
   SHOW_WHERE: 'Show where',
@@ -412,7 +420,7 @@ export default function GameScreen() {
 
   const [game, setGame] = useState<GameState | null>(null);
   const [boostsOn, setBoostsOn] = useState(true);
-  const boosts = !isOnlineGame && boostsOn;
+  const boosts = isOnlineGame ? game?.showBoosts !== false : boostsOn;
   const wallet = useWallet();
   const ngodaBalance = wallet ? totalNgoda(wallet) : 0;
   const [offerBoost, setOfferBoost] = useState<BoostType | null>(null);
@@ -450,11 +458,14 @@ export default function GameScreen() {
   const [onlineBagCount, setOnlineBagCount] = useState(0);
   const [myUserId, setMyUserId] = useState<string | null>(null);
   const [sendingOnline, setSendingOnline] = useState(false);
+  const [usingOnlineBoost, setUsingOnlineBoost] = useState(false);
   const [pendingOnlineMove, setPendingOnlineMove] = useState<OnlinePendingMove | null>(null);
   const [onlineLoadError, setOnlineLoadError] = useState<string | null>(null);
   const [guestWarning, setGuestWarning] = useState(false);
   const pendingOnlineRef = useRef<OnlinePendingMove | null>(null);
   const sendingOnlineRef = useRef(false);
+  const usingOnlineBoostRef = useRef(false);
+  const boostRequestRef = useRef<{ key: string; id: string } | null>(null);
   const zoomHRef = useRef<ScrollViewInstance>(null);
   const zoomVRef = useRef<ScrollViewInstance>(null);
   const boardWrapRef = useRef<ComponentRef<typeof View>>(null);
@@ -475,6 +486,7 @@ export default function GameScreen() {
   const boardTapRef = useRef<(row: number, col: number) => void>(() => {});
   const lastBotKeyRef = useRef<string | null>(null);
   const finishingRef = useRef(false);
+  const finishAfterFlightRef = useRef<{ state: GameState; boostsOn: boolean } | null>(null);
 
   const ctx = useMemo(() => ({ lexicon: getLexicon(), tileSet: TILESET }), []);
   const trayWidth = Math.max(280, Math.min(layout.maxAppWidth - 16, window.width - 16));
@@ -835,7 +847,7 @@ export default function GameScreen() {
     })();
   }
 
-  function acceptState(next: GameState): void {
+  function acceptState(next: GameState, deferFinish = false): void {
     setGame(next);
     setEnterCells((previous) =>
       previous.filter(
@@ -848,6 +860,11 @@ export default function GameScreen() {
       previous.filter((id) => next.players.some((playerItem) => playerItem.rack.some((tile) => tile.id === id))),
     );
     if (next.status === 'FINISHED') {
+      // A final Muku play flies to the board first. Results opens when the flight ends.
+      if (deferFinish) {
+        finishAfterFlightRef.current = { state: next, boostsOn: boosts };
+        return;
+      }
       finishAndShowResults(next, boosts);
       return;
     }
@@ -958,6 +975,41 @@ export default function GameScreen() {
     pendingOnlineRef.current = pending;
     setPendingOnlineMove(pending);
     await deliverPendingMove(pending);
+  }
+
+  /** Uses one boost on the server and returns the fresh state, or null when it fails. */
+  async function recordOnlineBoost(boost: BoostType, tileId?: string): Promise<GameState | null> {
+    if (!game || !onlineGameId || usingOnlineBoostRef.current) return null;
+    usingOnlineBoostRef.current = true;
+    setUsingOnlineBoost(true);
+    // Keep the same request id for a retry of the same boost, so the server does not count it twice.
+    const key = `${onlineGameId}:${game.turnNumber}:${boost}:${tileId ?? ''}`;
+    if (!boostRequestRef.current || boostRequestRef.current.key !== key) {
+      boostRequestRef.current = { key, id: newMoveId() };
+    }
+    const requestId = boostRequestRef.current.id;
+    const result = await useOnlineBoost(onlineGameId, requestId, boost, tileId);
+    usingOnlineBoostRef.current = false;
+    setUsingOnlineBoost(false);
+    if (!result.ok) {
+      closeSheet();
+      if (result.offline || result.error === 'NETWORK') {
+        setNotice({ message: 'You are offline. Check your connection and try again.', kind: 'info' });
+        const refreshed = await loadOnlineGame(onlineGameId);
+        if (refreshed.ok) applyLoadedOnline(refreshed.data, false);
+        return null;
+      }
+      boostRequestRef.current = null;
+      if (result.error === 'NOT_YOUR_TURN' || result.error === 'TURN_CONFLICT' || result.error === 'GAME_NOT_ACTIVE') {
+        const refreshed = await loadOnlineGame(onlineGameId);
+        if (refreshed.ok) applyLoadedOnline(refreshed.data, false);
+      }
+      setNotice({ message: onlineErrorCopy(result.error), kind: 'error' });
+      return null;
+    }
+    boostRequestRef.current = null;
+    setOnlineBagCount(result.data.bagCount);
+    return { ...result.data.state, moveLog: game.moveLog };
   }
 
   function closeSheet(): void {
@@ -1118,7 +1170,7 @@ export default function GameScreen() {
       if (game.status === 'FINISHED') return false;
       const current = game.players[game.currentPlayerIndex];
       if (!myUserId || !current || current.id !== myUserId) return false;
-      if (sendingOnline || pendingOnlineMove) return false;
+      if (sendingOnline || pendingOnlineMove || usingOnlineBoost) return false;
       return true;
     }
     if (game.players[game.currentPlayerIndex]?.isBot) return false;
@@ -1475,6 +1527,13 @@ export default function GameScreen() {
         void addPlayedWords(move.words.map((word) => word.text)).catch(() => undefined);
       }
       if (next.status === 'FINISHED') {
+        if (move && move.type === 'PLAY' && !reduceMotion) {
+          // Show the final move on the board, then Results opens after the flight.
+          rememberNewRackTiles(state, next);
+          acceptState(next, true);
+          sfx('place');
+          return;
+        }
         finishAndShowResults(next, boosts);
         return;
       }
@@ -1509,19 +1568,19 @@ export default function GameScreen() {
     if (!boosts) return 'Boosts are off in this game.';
     if (!isHumanTurn) return 'Wait for your turn.';
     if (boostRemaining(game, player.id, boost) <= 0) return 'No uses of this boost left in this game.';
-    if (boost !== 'HINT' && boost !== 'SHOW_WHERE' && game.pending.length > 0) {
-      return 'Recall your placed tiles first.';
-    }
+    if (game.pending.length > 0) return 'Recall your placed tiles first.';
     if (boost === 'HINT' || boost === 'SHOW_WHERE' || boost === 'QUICK_WORD') {
       if (hintCandidates().length === 0) {
         return 'No play from your rack right now. Try Swap a Tile or Exchange tiles.';
       }
     }
-    if (boost === 'WORD_SPY') {
+    if (boost === 'WORD_SPY' && !isOnlineGame) {
       const opponent = game.players.find((item) => item.id !== player.id);
       if (!opponent || opponent.rack.length === 0) return 'There are no opponent tiles to reveal.';
     }
-    if (boost === 'SWAP_TILE' && game.bag.length < 1) return 'The bag is empty. You cannot swap a tile.';
+    if (boost === 'SWAP_TILE' && (isOnlineGame ? onlineBagCount : game.bag.length) < 1) {
+      return 'The bag is empty. You cannot swap a tile.';
+    }
     return null;
   }
 
@@ -1579,10 +1638,18 @@ export default function GameScreen() {
       }
       // The median score teaches without solving the turn for the player.
       const pick = candidates[Math.floor((candidates.length - 1) / 2)];
-      const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'HINT' }, ctx);
-      if (!recorded.ok) {
-        setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
-        return;
+      let nextState: GameState;
+      if (isOnlineGame) {
+        const onlineNext = await recordOnlineBoost('HINT');
+        if (!onlineNext) return;
+        nextState = onlineNext;
+      } else {
+        const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'HINT' }, ctx);
+        if (!recorded.ok) {
+          setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
+          return;
+        }
+        nextState = recorded.state;
       }
       if (!(await payBoost())) {
         setNotice({ message: 'Not enough Ngoda.', kind: 'error' });
@@ -1604,7 +1671,7 @@ export default function GameScreen() {
         placements: pick.placements.map((item) => ({ row: item.row, col: item.col })),
       });
       sfx('success');
-      acceptState(recorded.state);
+      acceptState(nextState);
       setSheet('hint');
       return;
     }
@@ -1619,11 +1686,19 @@ export default function GameScreen() {
         return;
       }
       const pick = pool[boostPick(start.seed, start.turnNumber, 11, pool.length)];
-      const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'QUICK_WORD' }, ctx);
-      if (!recorded.ok) {
-        closeSheet();
-        setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
-        return;
+      let nextState: GameState;
+      if (isOnlineGame) {
+        const onlineNext = await recordOnlineBoost('QUICK_WORD');
+        if (!onlineNext) return;
+        nextState = onlineNext;
+      } else {
+        const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'QUICK_WORD' }, ctx);
+        if (!recorded.ok) {
+          closeSheet();
+          setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
+          return;
+        }
+        nextState = recorded.state;
       }
       // Quick Word pays as soon as the word is shown, even if the player presses "Don't play".
       if (!(await payBoost())) {
@@ -1635,7 +1710,7 @@ export default function GameScreen() {
       setQuickMove(pick);
       setQuickFree(free);
       // Save the boost use now, so closing the app cannot give a second free look.
-      acceptState(recorded.state);
+      acceptState(nextState);
       markEnterCells(pick.placements);
       sfx('success');
       setSheet('quick');
@@ -1643,10 +1718,18 @@ export default function GameScreen() {
     }
 
     if (boost === 'WORD_SPY') {
-      const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'WORD_SPY' }, ctx);
-      if (!recorded.ok) {
-        setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
-        return;
+      let nextState: GameState;
+      if (isOnlineGame) {
+        const onlineNext = await recordOnlineBoost('WORD_SPY');
+        if (!onlineNext) return;
+        nextState = onlineNext;
+      } else {
+        const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'WORD_SPY' }, ctx);
+        if (!recorded.ok) {
+          setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
+          return;
+        }
+        nextState = recorded.state;
       }
       if (!(await payBoost())) {
         setNotice({ message: 'Not enough Ngoda.', kind: 'error' });
@@ -1654,7 +1737,7 @@ export default function GameScreen() {
       }
       closeSheet();
       sfx('success');
-      acceptState(recorded.state);
+      acceptState(nextState);
       setSheet('spy');
       return;
     }
@@ -1671,6 +1754,21 @@ export default function GameScreen() {
     // Quick Word was already paid for and recorded when the word was shown.
     const start = game;
     const pick = quickMove;
+    if (isOnlineGame) {
+      // Online play sends the word to the server as a normal play move.
+      const placements = pick.placements.map((item) => ({
+        row: item.row,
+        col: item.col,
+        tile_id: item.tileId,
+        ...(item.blankToken ? { blank_token: item.blankToken } : {}),
+      }));
+      closeSheet();
+      setInvalidCells([]);
+      setSelectedTileId(null);
+      setZoomFocus(null);
+      void sendOnlineMove(buildOnlineMoveRequest('play', { placements }));
+      return;
+    }
     let state = start;
     let failed: string | null = null;
     for (const placement of pick.placements) {
@@ -1751,10 +1849,18 @@ export default function GameScreen() {
       setNotice({ message: `Show where needs ${cost} Ngoda.`, kind: 'info' });
       return;
     }
-    const recorded = applyAction(game, { type: 'USE_BOOST', boost: 'SHOW_WHERE' }, ctx);
-    if (!recorded.ok) {
-      setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
-      return;
+    let nextState: GameState;
+    if (isOnlineGame) {
+      const onlineNext = await recordOnlineBoost('SHOW_WHERE');
+      if (!onlineNext) return;
+      nextState = onlineNext;
+    } else {
+      const recorded = applyAction(game, { type: 'USE_BOOST', boost: 'SHOW_WHERE' }, ctx);
+      if (!recorded.ok) {
+        setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
+        return;
+      }
+      nextState = recorded.state;
     }
     if (!(await spendNgodaForBoost('SHOW_WHERE'))) {
       setNotice({ message: 'Not enough Ngoda.', kind: 'error' });
@@ -1766,7 +1872,7 @@ export default function GameScreen() {
     setZoomFocus(null);
     setHintReveal(null);
     sfx('success');
-    acceptState(recorded.state);
+    acceptState(nextState);
     setNotice({ message: `${where} The green outline shows the squares.`, kind: 'info' });
   }
 
@@ -1786,10 +1892,18 @@ export default function GameScreen() {
       return;
     }
     const start = game;
-    const result = applyAction(start, { type: 'USE_BOOST', boost: 'SWAP_TILE', tileId }, ctx);
-    if (!result.ok) {
-      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
-      return;
+    let nextState: GameState;
+    if (isOnlineGame) {
+      const onlineNext = await recordOnlineBoost('SWAP_TILE', tileId);
+      if (!onlineNext) return;
+      nextState = onlineNext;
+    } else {
+      const result = applyAction(start, { type: 'USE_BOOST', boost: 'SWAP_TILE', tileId }, ctx);
+      if (!result.ok) {
+        setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+        return;
+      }
+      nextState = result.state;
     }
     if (!(free ? await useFreeTrial('SWAP_TILE') : await spendNgodaForBoost('SWAP_TILE'))) {
       setNotice({ message: 'Not enough Ngoda.', kind: 'error' });
@@ -1798,9 +1912,9 @@ export default function GameScreen() {
     closeSheet();
     setSelectedTileId(null);
     setInvalidCells([]);
-    rememberNewRackTiles(start, result.state);
+    rememberNewRackTiles(start, nextState);
     sfx('success');
-    acceptState(result.state);
+    acceptState(nextState);
     setNotice({ message: 'Tile swapped. Your turn continues.', kind: 'success' });
   }
 
@@ -1838,6 +1952,12 @@ export default function GameScreen() {
     void markMovesSeen(gameId, index + 1).catch(() => undefined);
     setFlightTiles(null);
     setMoveAnim(null);
+    const pending = finishAfterFlightRef.current;
+    // Wait for the last unseen move, then open Results.
+    if (pending && game && index >= game.moveLog.length - 1) {
+      finishAfterFlightRef.current = null;
+      finishAndShowResults(pending.state, pending.boostsOn);
+    }
   }
 
   function startMoveFlight(state: GameState, index: number, move: Extract<Move, { type: 'PLAY' }>): void {
@@ -2190,6 +2310,7 @@ export default function GameScreen() {
     (isOnlineGame ? isMyOnlineTurn : !player.isBot) &&
     !sendingOnline &&
     !pendingOnlineMove &&
+    !usingOnlineBoost &&
     !moveAnim;
   let scorelessHint: string | null = null;
   if (game.consecutiveScorelessTurns >= 3) {
@@ -2481,12 +2602,12 @@ export default function GameScreen() {
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.boostButtonLabel} numberOfLines={1}>
-                      {meta.button}
-                    </Text>
-                    <Text style={styles.boostButtonMeta} numberOfLines={1}>
-                      {left <= 0 ? '0 left' : free ? 'Free try' : `${left} left`}
-                    </Text>
+                    <Icon name={BOOST_ICONS[boostType]} size={21} color={colors.zambeziDeep} />
+                    <View style={[styles.boostCountBadge, left <= 0 && styles.boostCountBadgeEmpty]}>
+                      <Text allowFontScaling={false} style={styles.boostCountText}>
+                        {left}
+                      </Text>
+                    </View>
                   </Pressable>
                 );
               })}
@@ -2494,9 +2615,7 @@ export default function GameScreen() {
           </View>
         ) : (
           <View style={styles.boostOffRow}>
-            <Text style={styles.boostOffText}>
-              {isOnlineGame ? 'Boosts are off in online games.' : 'Boosts are off for this game.'}
-            </Text>
+            <Text style={styles.boostOffText}>Boosts are off for this game.</Text>
           </View>
         )}
         </Animated.View>
@@ -3735,6 +3854,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 2,
+    position: 'relative',
   },
   boostButtonFree: {
     backgroundColor: colors.marigoldSoft,
@@ -3743,17 +3863,28 @@ const styles = StyleSheet.create({
   boostButtonEmpty: {
     opacity: 0.5,
   },
-  boostButtonLabel: {
-    fontFamily: fonts.body,
-    color: colors.ink,
-    fontSize: 12,
-    lineHeight: 15,
+  boostCountBadge: {
+    position: 'absolute',
+    top: 1,
+    right: 2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.marigold,
+    borderWidth: 1.5,
+    borderColor: colors.surface,
   },
-  boostButtonMeta: {
-    fontFamily: fonts.body,
-    color: colors.inkSoft,
-    fontSize: 10,
-    lineHeight: 13,
+  boostCountBadgeEmpty: {
+    backgroundColor: colors.border,
+  },
+  boostCountText: {
+    fontFamily: fonts.mono,
+    color: colors.onMarigold,
+    fontSize: 11,
+    lineHeight: 14,
   },
   boostOffRow: {
     minHeight: 42,
