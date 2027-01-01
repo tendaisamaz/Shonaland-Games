@@ -28,6 +28,7 @@ function Band({ label, tone }: { label: string; tone: string }) {
 export default function SetupScreen() {
   const router = useRouter();
   const [difficulty, setDifficulty] = useState<BotDifficulty>('medium');
+  const [boostsOn, setBoostsOn] = useState(true);
   const [savedGame, setSavedGame] = useState<SavedGame | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -65,7 +66,7 @@ export default function SetupScreen() {
         },
         TILESET,
       );
-      await saveActiveGame(state, false, { difficulty, mode: 'bot' });
+      await saveActiveGame(state, boostsOn, { difficulty, mode: 'bot' });
       preloadBotTrie();
       router.replace('/game');
     } catch {
@@ -149,6 +150,35 @@ export default function SetupScreen() {
           Muku uses the same word list and rules as you.
         </Text>
         <Text style={styles.note}>Friend games are online. Start one from New Game.</Text>
+      </View>
+      <View style={styles.boostCard}>
+        <View style={styles.boostHeader}>
+          <Text style={styles.boostTitle}>Boosts</Text>
+          <View style={styles.boostChoice}>
+            {([true, false] as const).map((value) => {
+              const active = boostsOn === value;
+              return (
+                <Pressable
+                  key={String(value)}
+                  onPress={() => setBoostsOn(value)}
+                  accessibilityRole="button"
+                  accessibilityLabel={value ? 'Boosts on' : 'Boosts off'}
+                  accessibilityState={{ selected: active }}
+                  style={[styles.boostOption, active && styles.boostOptionActive]}
+                >
+                  <Text style={[styles.boostOptionText, active && styles.boostOptionTextActive]}>
+                    {value ? 'On' : 'Off'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        <Text style={styles.boostNote}>
+          {boostsOn
+            ? 'On: you can use Hint, Quick Word, Word Spy and Swap a Tile on your turn. Your first try of each boost is free. After that, each boost costs 1 token.'
+            : 'Off: the boost buttons are hidden for this game.'}
+        </Text>
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -299,6 +329,61 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     fontFamily: fonts.body,
     color: colors.zambezi,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  boostCard: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: 2,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  boostHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  boostTitle: {
+    fontFamily: fonts.body,
+    color: colors.ink,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  boostChoice: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  boostOption: {
+    minWidth: 56,
+    minHeight: 44,
+    borderRadius: radii.pill,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boostOptionActive: {
+    backgroundColor: colors.zambezi,
+    borderColor: colors.zambezi,
+  },
+  boostOptionText: {
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 14,
+    lineHeight: 18,
+  },
+  boostOptionTextActive: {
+    color: colors.onZambezi,
+  },
+  boostNote: {
+    marginTop: spacing.sm,
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
     fontSize: 12,
     lineHeight: 17,
   },

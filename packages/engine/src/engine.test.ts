@@ -334,12 +334,12 @@ test('six exchanges end the game as scoreless turns', () => {
   assertTileConservation(state, 18);
 });
 
-test('USE_BOOST is a stub and makes no state change', () => {
+test('USE_BOOST rejects an unknown boost and makes no state change', () => {
   const ctx = makeContext();
   const state = makeGame({ seed: 1 });
-  const result = applyAction(state, { type: 'USE_BOOST', boost: 'x' }, ctx);
+  const result = applyAction(state, { type: 'USE_BOOST', boost: 'x' as 'HINT' }, ctx);
   assert.equal(result.ok, false);
-  assert.equal(result.error, 'NOT_IMPLEMENTED');
+  assert.equal(result.error, 'BOOST_UNKNOWN');
   assert.deepEqual(result.state, state);
 });
 

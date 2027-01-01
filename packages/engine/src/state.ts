@@ -4,6 +4,7 @@ import type { PlacedTile, Tile, TileSet } from '../../core/src/tileset.ts';
 import type { ValidationResult } from '../../core/src/validate.ts';
 import { createBag, RACK_SIZE } from './bag.ts';
 import type { EndgameResult } from './endgame.ts';
+import type { BoostType, BoostUse, SpyReveal } from './boosts.ts';
 
 export type GameStatus = 'IN_PROGRESS' | 'FINISHED';
 
@@ -36,6 +37,13 @@ export type Move =
       type: 'PASS';
       playerId: string;
       turnNumber: number;
+    }
+  | {
+      type: 'BOOST';
+      playerId: string;
+      turnNumber: number;
+      boost: BoostType;
+      tileIds?: string[];
     };
 
 export interface GameState {
@@ -56,6 +64,10 @@ export interface GameState {
   tileSetVersion: string;
   moveLog: Move[];
   endgame: EndgameResult | null;
+  /** Boost uses in this game. Optional so older saved games still load. */
+  boostsUsed?: BoostUse[];
+  /** Tiles revealed by Word Spy for the current turn only. */
+  spyReveal?: SpyReveal | null;
 }
 
 export type GameAction =
@@ -65,7 +77,7 @@ export type GameAction =
   | { type: 'EXCHANGE'; tileIds: string[] }
   | { type: 'PASS' }
   | { type: 'SHUFFLE_RACK' }
-  | { type: 'USE_BOOST'; boost?: string };
+  | { type: 'USE_BOOST'; boost: BoostType; tileId?: string };
 
 export interface ActionResult {
   ok: boolean;
@@ -154,6 +166,8 @@ export function createGame(opts: CreateGameOptions, tileSet: TileSet): GameState
     tileSetVersion: opts.tileSetVersion ?? tileSet.version,
     moveLog: [],
     endgame: null,
+    boostsUsed: [],
+    spyReveal: null,
   };
 }
 

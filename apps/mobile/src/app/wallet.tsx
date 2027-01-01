@@ -2,25 +2,27 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppScreen } from '@/components/AppScreen';
 import { Button, Card, Icon } from '@/components/ui';
-import { INITIAL_TOKENS } from '@/constants/lexicon';
+import { useWallet, WALLET_CAP } from '@/lib/wallet';
 import { colors, fonts, radii, spacing, type as typography } from '@/theme/theme';
 
 const EARN_RULES = [
   { title: 'Welcome gift', detail: '3 tokens when you start' },
-  { title: 'Daily game', detail: '1 token for playing a game each day' },
-  { title: 'Learning', detail: 'Earn tokens as you add words to your vocabulary' },
+  { title: 'Daily game', detail: '1 token for the first finished game each day' },
+  { title: 'Learning', detail: '1 token per 10 words you add to your vocabulary, up to 3 a day' },
 ];
 
-/** S-28 Wallet shell. Real token ledger arrives in Phase 10. */
+/** S-28 Wallet: local token balance and ways to earn tokens. */
 export default function WalletScreen() {
   const router = useRouter();
+  const wallet = useWallet();
+  const tokens = wallet?.tokens ?? 0;
   return (
     <AppScreen title="Wallet" subtitle="Tokens for helpful boosts">
       <View style={styles.balanceCard}>
         <View style={styles.balanceIcon}>
           <Icon name="star" size={24} color={colors.marigoldDeep} filled />
         </View>
-        <Text style={styles.balance}>{INITIAL_TOKENS}</Text>
+        <Text style={styles.balance}>{wallet ? tokens : '…'}</Text>
         <Text style={styles.balanceLabel}>tokens</Text>
       </View>
 
@@ -38,15 +40,21 @@ export default function WalletScreen() {
       </Card>
 
       <View style={styles.buyCard}>
-        <Text style={styles.buyTitle}>Buy tokens</Text>
+        <Text style={styles.buyTitle}>How boosts work</Text>
         <Text style={typography.bodyMd}>
-          Token packs arrive in v1.1. For now, all tokens are earned by playing and learning.
+          Your first try of each boost is free. After that, every boost costs 1 token. You hold up to {WALLET_CAP}{' '}
+          tokens. Buying tokens with money is not ready yet. For now, all tokens are earned by playing and learning.
         </Text>
+        <Button
+          label="See the boosts"
+          onPress={() => router.push('/boosts')}
+          style={styles.button}
+        />
         <Button
           label="Back to Home"
           variant="secondary"
           onPress={() => router.replace('/home')}
-          style={styles.button}
+          style={styles.secondaryButton}
         />
       </View>
     </AppScreen>
@@ -139,5 +147,8 @@ const styles = StyleSheet.create({
   },
   button: {
     marginTop: spacing.md,
+  },
+  secondaryButton: {
+    marginTop: spacing.sm,
   },
 });

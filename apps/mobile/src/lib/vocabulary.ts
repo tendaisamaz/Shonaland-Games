@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { normaliseWord } from '../../../../packages/core/src/alphabet.ts';
 import { tokenise } from '../../../../packages/core/src/tokenise.ts';
 import { getGloss, wordKey } from './lexicon-bridge';
+import { recordVocabularyAdded } from './wallet';
 
 export interface VocabularyEntry {
   word: string;
@@ -118,6 +119,7 @@ export async function updateVocabularyEntry(
 }
 
 export async function addVocabularyWord(word: string): Promise<VocabularyEntry | null> {
+  let addedNewWord = false;
   await enqueue(async () => {
     const entries = await readRaw();
     const display = normaliseWord(word);
@@ -133,8 +135,13 @@ export async function addVocabularyWord(word: string): Promise<VocabularyEntry |
       entries[index] = entry;
     } else {
       entries.push(entry);
+      addedNewWord = true;
     }
     await writeVocabulary(entries);
   });
+  if (addedNewWord) {
+    // Learning earns tokens: 1 token per 10 words added, up to 3 a day.
+    void recordVocabularyAdded(1).catch(() => undefined);
+  }
   return getVocabularyEntry(word);
 }

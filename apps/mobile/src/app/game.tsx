@@ -31,7 +31,7 @@ import {
 } from '@/components/ui';
 import { DraggableRackTile } from '@/components/game/DraggableRackTile';
 import { ALPHABET_GROUPS } from '@/constants/alphabet';
-import { CURRENT_VERSIONS, getGloss, getLexicon, TILESET } from '@/engine/lexicon';
+import { CURRENT_VERSIONS, getGloss, getLexicon, TILESET, tokeniseWord } from '@/engine/lexicon';
 import {
   planBotAction,
   preloadBotTrie,
@@ -47,7 +47,12 @@ import {
 } from '@/engine/game-storage';
 import {
   applyAction,
+  boostPick,
+  boostRemaining,
   checkResumeCompatibility,
+  enumeratePlays,
+  type BotMove,
+  type BoostType,
   type GameState,
   type Move,
   type Player,
@@ -58,6 +63,15 @@ import { validatePlacement } from '../../../../packages/core/src/validate.ts';
 import { extractWords } from '../../../../packages/core/src/words.ts';
 import { addPlayedWords, addVocabularyWord } from '@/lib/vocabulary';
 import { recordFinishedGame } from '@/lib/stats';
+import {
+  BOOST_TOKEN_COST,
+  grantDailyToken,
+  hasFreeTrial,
+  spendToken,
+  useFreeTrial,
+  useWallet,
+  type TrialBoost,
+} from '@/lib/wallet';
 import { useSettings } from '@/lib/settings';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -93,7 +107,36 @@ type SheetName =
   | 'blank'
   | 'gloss'
   | 'version'
+  | 'boostOffer'
+  | 'hint'
+  | 'spy'
+  | 'swapPick'
+  | 'quick'
   | null;
+
+interface HintReveal {
+  word: string;
+  units: string[];
+  definitionEnglish?: string;
+  where: string;
+  placements: Array<{ row: number; col: number }>;
+}
+
+const BOOST_META: Record<BoostType, { label: string; button: string; detail: string }> = {
+  HINT: { label: 'Hint', button: 'Hint', detail: 'See one word you can play, with its meaning' },
+  SHOW_WHERE: { label: 'Show where', button: 'Where', detail: 'Highlight where the hint word fits' },
+  QUICK_WORD: { label: 'Quick Word', button: 'Quick', detail: 'Highlight one word you can play. You decide to play it or not' },
+  WORD_SPY: { label: 'Word Spy', button: 'Spy', detail: 'Reveal 3 tiles from the opponent rack until your turn ends' },
+  SWAP_TILE: { label: 'Swap a Tile', button: 'Swap', detail: 'Swap one rack tile for a new one. Your turn continues' },
+};
+const BOOST_BUTTONS: BoostType[] = ['HINT', 'QUICK_WORD', 'WORD_SPY', 'SWAP_TILE'];
+const BOOST_NAMES: Record<string, string> = {
+  HINT: 'a Hint',
+  SHOW_WHERE: 'Show where',
+  QUICK_WORD: 'Quick Word',
+  WORD_SPY: 'Word Spy',
+  SWAP_TILE: 'Swap a Tile',
+};
 
 interface Notice {
   message: string;
@@ -183,6 +226,16 @@ function engineErrorCopy(error?: string): string {
       return 'Choose a unit from the list.';
     case 'NO_TILES_SELECTED':
       return 'Choose at least one tile to exchange.';
+    case 'BOOST_CAP_REACHED':
+      return 'No uses of this boost left in this game.';
+    case 'BAG_EMPTY':
+      return 'The bag is empty.';
+    case 'NO_OPPONENT_RACK':
+      return 'There are no opponent tiles to reveal.';
+    case 'BOOST_UNKNOWN':
+      return 'That boost is not available.';
+    case 'ACTION_FAILED':
+      return 'That action is not possible now.';
     default:
       return 'That action is not possible now.';
   }
@@ -251,7 +304,16 @@ export default function GameScreen() {
   const isOnlineGame = onlineGameId !== null;
 
   const [game, setGame] = useState<GameState | null>(null);
-  const boosts = false;
+  const [boostsOn, setBoostsOn] = useState(true);
+  const boosts = !isOnlineGame && boostsOn;
+  const wallet = useWallet();
+  const [offerBoost, setOfferBoost] = useState<BoostType | null>(null);
+  const [offerFree, setOfferFree] = useState(false);
+  const [hintReveal, setHintReveal] = useState<HintReveal | null>(null);
+  const [quickMove, setQuickMove] = useState<BotMove | null>(null);
+  const [quickFree, setQuickFree] = useState(false);
+  const [swapTileId, setSwapTileId] = useState<string | null>(null);
+  const [swapFree, setSwapFree] = useState(false);
   const [mode, setMode] = useState<GameMode>('bot');
   const [difficulty, setDifficulty] = useState<BotDifficulty>('medium');
   const [loading, setLoading] = useState(true);
@@ -361,6 +423,34 @@ export default function GameScreen() {
   const rackPlayer = isOnlineGame && me ? me : player;
   const bagCount = isOnlineGame ? onlineBagCount : (game?.bag.length ?? 0);
 
+  // Top area mode: opponent rack tile backs, your boost buttons, or nothing.
+  const zoneMode: 'opponent' | 'boosts' | 'off' = !game || !player || game.status !== 'IN_PROGRESS'
+    ? 'off'
+    : player.isBot || (isOnlineGame && (!myUserId || player.id !== myUserId))
+      ? 'opponent'
+      : boosts
+        ? 'boosts'
+        : 'off';
+  const zoneSlide = useRef(new Animated.Value(0)).current;
+  const zoneOpacity = useRef(new Animated.Value(1)).current;
+  const zoneModeRef = useRef(zoneMode);
+  useEffect(() => {
+    if (zoneModeRef.current === zoneMode) return;
+    zoneModeRef.current = zoneMode;
+    if (reduceMotion) {
+      zoneSlide.setValue(0);
+      zoneOpacity.setValue(1);
+      return;
+    }
+    // Slide in from the right for boosts and from the left for the opponent rack.
+    zoneSlide.setValue(zoneMode === 'boosts' ? 48 : zoneMode === 'opponent' ? -48 : 0);
+    zoneOpacity.setValue(0);
+    Animated.parallel([
+      Animated.timing(zoneSlide, { toValue: 0, duration: 240, useNativeDriver: true }),
+      Animated.timing(zoneOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+    ]).start();
+  }, [zoneMode, reduceMotion, zoneSlide, zoneOpacity]);
+
   useEffect(() => {
     let cancelled = false;
     if (onlineGameId) {
@@ -438,6 +528,7 @@ export default function GameScreen() {
         setGame(saved.state);
         setMode(savedMode);
         setDifficulty(savedDifficulty);
+        setBoostsOn(savedMode === 'bot' && saved.boosts);
         if (compatibility.warnings.length > 0) {
           setVersionWarning(compatibility.warnings);
           setSheet('version');
@@ -589,6 +680,8 @@ export default function GameScreen() {
     if (finishingRef.current) return;
     finishingRef.current = true;
     void (async () => {
+      // First finished game of the day gives 1 token.
+      await grantDailyToken().catch(() => undefined);
       try {
         await saveLastResult(state, boostsOn, {
           mode,
@@ -739,6 +832,9 @@ export default function GameScreen() {
     setSheet(null);
     setBlankTarget(null);
     setExchangeSelected([]);
+    setOfferBoost(null);
+    setSwapTileId(null);
+    setQuickMove(null);
   }
 
   function markEnterCells(cells: ReadonlyArray<{ row: number; col: number }>): void {
@@ -1269,6 +1365,309 @@ export default function GameScreen() {
     }
   }
 
+  /** Valid plays for the human player, sorted from lowest to highest score. */
+  function hintCandidates(): BotMove[] {
+    if (!game || !player) return [];
+    const all = enumeratePlays(game, player.rack, ctx, getBotTrie(), { maxMs: 700 });
+    return [...all].sort((a, b) => a.score - b.score || a.mainWord.length - b.mainWord.length);
+  }
+
+  function boostBlockReason(boost: BoostType): string | null {
+    if (!game || !player) return 'No game in progress.';
+    if (!boosts) return 'Boosts are off in this game.';
+    if (!isHumanTurn) return 'Wait for your turn.';
+    if (boostRemaining(game, player.id, boost) <= 0) return 'No uses of this boost left in this game.';
+    if (boost !== 'HINT' && boost !== 'SHOW_WHERE' && game.pending.length > 0) {
+      return 'Recall your placed tiles first.';
+    }
+    if (boost === 'HINT' || boost === 'SHOW_WHERE' || boost === 'QUICK_WORD') {
+      if (hintCandidates().length === 0) {
+        return 'No play from your rack right now. Try Swap a Tile or Exchange tiles.';
+      }
+    }
+    if (boost === 'WORD_SPY') {
+      const opponent = game.players.find((item) => item.id !== player.id);
+      if (!opponent || opponent.rack.length === 0) return 'There are no opponent tiles to reveal.';
+    }
+    if (boost === 'SWAP_TILE' && game.bag.length < 1) return 'The bag is empty. You cannot swap a tile.';
+    return null;
+  }
+
+  /** True when the user still has the one free try of this boost. Show where has no free try. */
+  function freeTrialFor(boost: BoostType): boolean {
+    if (boost === 'SHOW_WHERE') return false;
+    return hasFreeTrial(wallet, boost as TrialBoost);
+  }
+
+  function requestBoost(boost: BoostType): void {
+    if (!game || !player) return;
+    if (!guardHumanTurn()) return;
+    const reason = boostBlockReason(boost);
+    if (reason) {
+      setNotice({ message: reason, kind: 'info' });
+      return;
+    }
+    setOfferBoost(boost);
+    setOfferFree(freeTrialFor(boost));
+    setSheet('boostOffer');
+  }
+
+  async function confirmBoost(source: 'free' | 'token'): Promise<void> {
+    if (!game || !player || !offerBoost) return;
+    const boost = offerBoost;
+    const reason = boostBlockReason(boost);
+    if (reason) {
+      closeSheet();
+      setNotice({ message: reason, kind: 'info' });
+      return;
+    }
+    if (source === 'free') {
+      if (!freeTrialFor(boost)) {
+        setNotice({ message: 'The free try of this boost is already used.', kind: 'info' });
+        return;
+      }
+    } else if ((wallet?.tokens ?? 0) < BOOST_TOKEN_COST) {
+      setNotice({ message: 'Not enough tokens. Earn tokens from daily games and new words.', kind: 'info' });
+      return;
+    }
+    const free = source === 'free';
+    const payBoost = async (): Promise<boolean> => {
+      if (free) return useFreeTrial(boost as TrialBoost);
+      return spendToken(BOOST_TOKEN_COST);
+    };
+    const start = game;
+
+    if (boost === 'HINT') {
+      const candidates = hintCandidates();
+      if (candidates.length === 0) {
+        closeSheet();
+        setNotice({ message: 'No play from your rack right now.', kind: 'info' });
+        return;
+      }
+      // The median score teaches without solving the turn for the player.
+      const pick = candidates[Math.floor((candidates.length - 1) / 2)];
+      const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'HINT' }, ctx);
+      if (!recorded.ok) {
+        setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
+        return;
+      }
+      if (!(await payBoost())) {
+        setNotice({ message: 'Not enough tokens.', kind: 'error' });
+        return;
+      }
+      const rows = new Set(pick.placements.map((item) => item.row));
+      const cols = pick.placements.map((item) => item.col);
+      const row = pick.placements[0]?.row ?? 1;
+      const where =
+        rows.size === 1
+          ? `Across row ${row}, column ${Math.min(...cols)} to ${Math.max(...cols)}.`
+          : `Down column ${pick.placements[0]?.col ?? 1}, row ${Math.min(...pick.placements.map((item) => item.row))} to ${Math.max(...pick.placements.map((item) => item.row))}.`;
+      closeSheet();
+      setHintReveal({
+        word: pick.mainWord,
+        units: tokeniseWord(pick.mainWord) ?? [pick.mainWord],
+        definitionEnglish: getGloss(pick.mainWord)?.definitionEnglish,
+        where,
+        placements: pick.placements.map((item) => ({ row: item.row, col: item.col })),
+      });
+      sfx('success');
+      acceptState(recorded.state);
+      setSheet('hint');
+      return;
+    }
+
+    if (boost === 'QUICK_WORD') {
+      const all = hintCandidates();
+      const strong = all.filter((move) => move.placements.length >= 3);
+      const pool = strong.length > 0 ? strong : all;
+      if (pool.length === 0) {
+        closeSheet();
+        setNotice({ message: 'No play from your rack right now.', kind: 'info' });
+        return;
+      }
+      const pick = pool[boostPick(start.seed, start.turnNumber, 11, pool.length)];
+      // Show the word on the board first. The free try or token is used only if the player plays it.
+      closeSheet();
+      setQuickMove(pick);
+      setQuickFree(free);
+      markEnterCells(pick.placements);
+      sfx('success');
+      setSheet('quick');
+      return;
+    }
+
+    if (boost === 'WORD_SPY') {
+      const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'WORD_SPY' }, ctx);
+      if (!recorded.ok) {
+        setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
+        return;
+      }
+      if (!(await payBoost())) {
+        setNotice({ message: 'Not enough tokens.', kind: 'error' });
+        return;
+      }
+      closeSheet();
+      sfx('success');
+      acceptState(recorded.state);
+      setSheet('spy');
+      return;
+    }
+
+    // Swap a Tile: pick the rack tile in the next sheet.
+    setSwapTileId(null);
+    setSwapFree(free);
+    setSheet('swapPick');
+  }
+
+  async function confirmQuickWord(): Promise<void> {
+    if (!game || !player || !quickMove) return;
+    if (!guardHumanTurn()) return;
+    const reason = boostBlockReason('QUICK_WORD');
+    if (reason) {
+      setNotice({ message: reason, kind: 'info' });
+      return;
+    }
+    const free = quickFree && freeTrialFor('QUICK_WORD');
+    if (!free && (wallet?.tokens ?? 0) < BOOST_TOKEN_COST) {
+      setNotice({ message: 'Not enough tokens.', kind: 'info' });
+      return;
+    }
+    const start = game;
+    const pick = quickMove;
+    const recorded = applyAction(start, { type: 'USE_BOOST', boost: 'QUICK_WORD' }, ctx);
+    if (!recorded.ok) {
+      setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
+      return;
+    }
+    let state = recorded.state;
+    let failed: string | null = null;
+    for (const placement of pick.placements) {
+      const placed = applyAction(
+        state,
+        {
+          type: 'PLACE_TILE',
+          tileId: placement.tileId,
+          row: placement.row,
+          col: placement.col,
+          blankToken: placement.blankToken,
+        },
+        ctx,
+      );
+      if (!placed.ok) {
+        failed = placed.error ?? 'ACTION_FAILED';
+        break;
+      }
+      state = placed.state;
+    }
+    if (failed) {
+      setNotice({ message: engineErrorCopy(failed), kind: 'error' });
+      return;
+    }
+    const submitted = applyAction(state, { type: 'SUBMIT' }, ctx);
+    if (!submitted.ok) {
+      setNotice({ message: rejectionCopy(submitted.error, submitted.word), kind: 'error' });
+      return;
+    }
+    if (!(free ? await useFreeTrial('QUICK_WORD') : await spendToken(BOOST_TOKEN_COST))) {
+      setNotice({ message: 'Not enough tokens.', kind: 'error' });
+      return;
+    }
+    closeSheet();
+    setInvalidCells([]);
+    setSelectedTileId(null);
+    setZoomFocus(null);
+    const move = submitted.move;
+    if (move && move.type === 'PLAY') {
+      void addPlayedWords(move.words.map((word) => word.text)).catch(() => undefined);
+      setNotice({
+        message: `Quick Word played ${move.words.map((word) => word.text).join(' + ')} for ${move.score} ${move.score === 1 ? 'point' : 'points'}.`,
+        kind: 'success',
+      });
+    }
+    if (submitted.state.status === 'FINISHED') {
+      sfx('success', true);
+      finishAndShowResults(submitted.state, boosts);
+      return;
+    }
+    rememberNewRackTiles(start, submitted.state);
+    markEnterCells(pick.placements);
+    sfx('submit', true);
+    acceptState(submitted.state);
+  }
+
+  function declineQuickWord(): void {
+    const pick = quickMove;
+    closeSheet();
+    if (pick) {
+      const keys = new Set(pick.placements.map((item) => cellKey(item.row, item.col)));
+      setEnterCells((previous) => previous.filter((key) => !keys.has(key)));
+    }
+    setNotice({ message: 'Quick Word not played. No token was spent.', kind: 'info' });
+  }
+
+  async function handleShowWhere(): Promise<void> {
+    if (!game || !player || !hintReveal) return;
+    const reason = boostBlockReason('SHOW_WHERE');
+    if (reason) {
+      setNotice({ message: reason, kind: 'info' });
+      return;
+    }
+    if ((wallet?.tokens ?? 0) < BOOST_TOKEN_COST) {
+      setNotice({ message: 'Show where needs 1 token.', kind: 'info' });
+      return;
+    }
+    const recorded = applyAction(game, { type: 'USE_BOOST', boost: 'SHOW_WHERE' }, ctx);
+    if (!recorded.ok) {
+      setNotice({ message: engineErrorCopy(recorded.error), kind: 'error' });
+      return;
+    }
+    if (!(await spendToken(BOOST_TOKEN_COST))) {
+      setNotice({ message: 'Not enough tokens.', kind: 'error' });
+      return;
+    }
+    const where = hintReveal.where;
+    closeSheet();
+    markEnterCells(hintReveal.placements);
+    setZoomFocus(null);
+    setHintReveal(null);
+    sfx('success');
+    acceptState(recorded.state);
+    setNotice({ message: `${where} The green outline shows the squares.`, kind: 'info' });
+  }
+
+  async function confirmSwap(tileId: string): Promise<void> {
+    if (!game || !player) return;
+    if (!guardHumanTurn()) return;
+    const reason = boostBlockReason('SWAP_TILE');
+    if (reason) {
+      closeSheet();
+      setNotice({ message: reason, kind: 'info' });
+      return;
+    }
+    const free = swapFree && freeTrialFor('SWAP_TILE');
+    if (!free && (wallet?.tokens ?? 0) < BOOST_TOKEN_COST) {
+      setNotice({ message: 'Not enough tokens.', kind: 'info' });
+      return;
+    }
+    const start = game;
+    const result = applyAction(start, { type: 'USE_BOOST', boost: 'SWAP_TILE', tileId }, ctx);
+    if (!result.ok) {
+      setNotice({ message: engineErrorCopy(result.error), kind: 'error' });
+      return;
+    }
+    if (!(free ? await useFreeTrial('SWAP_TILE') : await spendToken(BOOST_TOKEN_COST))) {
+      setNotice({ message: 'Not enough tokens.', kind: 'error' });
+      return;
+    }
+    closeSheet();
+    setSelectedTileId(null);
+    setInvalidCells([]);
+    rememberNewRackTiles(start, result.state);
+    sfx('success');
+    acceptState(result.state);
+    setNotice({ message: 'Tile swapped. Your turn continues.', kind: 'success' });
+  }
+
   const botKey =
     game &&
     player?.isBot &&
@@ -1574,6 +1973,12 @@ export default function GameScreen() {
   }
 
   const rackTiles = rackPlayer?.rack ?? [];
+  const opponent = game.players.find((item) => item.id !== rackPlayer?.id) ?? game.players[0];
+  const opponentBacks = opponent.rack.length > 0 ? Math.min(RACK_SLOTS, opponent.rack.length) : RACK_SLOTS;
+  const spyTiles =
+    game.spyReveal && player && game.spyReveal.playerId === player.id && game.spyReveal.turnNumber === game.turnNumber
+      ? game.spyReveal.tiles
+      : [];
   const pendingCount = game.pending.length;
   const nextPlayer = game.players[(game.currentPlayerIndex + 1) % game.players.length];
   const isMyOnlineTurn = isOnlineGame && Boolean(myUserId && player.id === myUserId);
@@ -1617,6 +2022,8 @@ export default function GameScreen() {
       statusText = `${lastMoveActor} played ${wordText} for ${lastMove.score} ${lastMove.score === 1 ? 'point' : 'points'}`;
     } else if (lastMove.type === 'EXCHANGE') {
       statusText = `${lastMoveActor} exchanged ${lastMove.count} ${lastMove.count === 1 ? 'tile' : 'tiles'}.`;
+    } else if (lastMove.type === 'BOOST') {
+      statusText = `${lastMoveActor} used ${BOOST_NAMES[lastMove.boost] ?? 'a boost'}.`;
     } else {
       statusText = `${lastMoveActor} passed.`;
     }
@@ -1748,6 +2155,77 @@ export default function GameScreen() {
       </View>
 
       {!online ? <OfflineBanner style={styles.offlineWrap} /> : null}
+
+      <View style={styles.turnZone}>
+        <Animated.View style={{ opacity: zoneOpacity, transform: [{ translateX: zoneSlide }] }}>
+        {game.status !== 'IN_PROGRESS' ? null : !isHumanTurn ? (
+          <View
+            style={styles.opponentRack}
+            accessibilityLabel={`${opponent.name} rack, ${opponentBacks} tiles`}
+          >
+            <Text style={styles.opponentLabel} numberOfLines={1}>
+              {opponent.name} · {botThinking ? 'thinking…' : 'waiting'}
+            </Text>
+            <View style={styles.tileBacks}>
+              {Array.from({ length: opponentBacks }, (_, index) => (
+                <View key={`back-${index}`} style={styles.tileBack} />
+              ))}
+            </View>
+          </View>
+        ) : boosts ? (
+          <View style={styles.boostZone}>
+            {spyTiles.length > 0 ? (
+              <View style={styles.spyRow}>
+                <Text style={styles.spyLabel}>Spy:</Text>
+                {spyTiles.map((tile) => (
+                  <Tile
+                    key={tile.id}
+                    unit={tile.isBlank ? null : tile.token}
+                    points={tile.isBlank || !tile.token ? 0 : (TILESET.points[tile.token] ?? 0)}
+                    blank={tile.isBlank}
+                    size={26}
+                  />
+                ))}
+              </View>
+            ) : null}
+            <View style={styles.boostRow}>
+              {BOOST_BUTTONS.map((boostType) => {
+                const left = boostRemaining(game, player.id, boostType);
+                const meta = BOOST_META[boostType];
+                const free = left > 0 && freeTrialFor(boostType);
+                return (
+                  <Pressable
+                    key={boostType}
+                    onPress={() => requestBoost(boostType)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${meta.label} boost, ${left} uses left${free ? ', free try' : ', 1 token'}`}
+                    style={({ pressed }) => [
+                      styles.boostButton,
+                      free && styles.boostButtonFree,
+                      left <= 0 && styles.boostButtonEmpty,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.boostButtonLabel} numberOfLines={1}>
+                      {meta.button}
+                    </Text>
+                    <Text style={styles.boostButtonMeta} numberOfLines={1}>
+                      {left <= 0 ? '0 left' : free ? 'Free try' : `${left} left`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : (
+          <View style={styles.boostOffRow}>
+            <Text style={styles.boostOffText}>
+              {isOnlineGame ? 'Boosts are off in online games.' : 'Boosts are off for this game.'}
+            </Text>
+          </View>
+        )}
+        </Animated.View>
+      </View>
 
       <View
         style={styles.boardZone}
@@ -1903,6 +2381,15 @@ export default function GameScreen() {
             detail={pendingCount > 0 ? 'Recall placed tiles first' : 'Score no points and hand over the turn'}
             disabled={pendingCount > 0 || player.isBot}
             onPress={openPassConfirm}
+          />
+          <OptionButton
+            icon="★"
+            label="Wallet & Boosts"
+            detail={`${wallet?.tokens ?? 0} ${(wallet?.tokens ?? 0) === 1 ? 'token' : 'tokens'} · boosts are ${boosts ? 'on' : 'off'}`}
+            onPress={() => {
+              closeSheet();
+              router.push('/wallet');
+            }}
           />
           <OptionButton
             icon="?"
@@ -2109,6 +2596,194 @@ export default function GameScreen() {
               </View>
             );
           })}
+        </Sheet>
+      ) : null}
+
+      {sheet === 'boostOffer' && offerBoost ? (
+        (() => {
+          const meta = BOOST_META[offerBoost];
+          const tokens = wallet?.tokens ?? 0;
+          const free = offerFree && freeTrialFor(offerBoost);
+          return (
+            <Sheet
+              onClose={closeSheet}
+              title={meta.label}
+              subtitle={meta.detail}
+              footer={<Button label="Cancel" variant="ghost" onPress={closeSheet} />}
+            >
+              <View style={styles.boostCard}>
+                <Text style={styles.boostCardTitle}>
+                  {free ? `Free try: ${meta.label}` : 'Cost: 1 token'}
+                </Text>
+                <Text style={[typography.body, styles.boostCardText]}>
+                  {free
+                    ? 'Your first try of each boost is free. After that, each use costs 1 token.'
+                    : `You have ${tokens} ${tokens === 1 ? 'token' : 'tokens'}. One boost costs 1 token. Earn tokens from daily games and new words.`}
+                </Text>
+              </View>
+              <View style={styles.boostOfferActions}>
+                {free ? (
+                  <Button
+                    label={`Use free ${meta.label}`}
+                    variant="primary"
+                    size="lg"
+                    onPress={() => void confirmBoost('free')}
+                  />
+                ) : null}
+                <Button
+                  label={`Use 1 token (${tokens} left)`}
+                  variant={free ? 'secondary' : 'primary'}
+                  size="lg"
+                  disabled={tokens < 1}
+                  onPress={() => void confirmBoost('token')}
+                />
+                <Button label="Watch a video" variant="secondary" size="lg" disabled onPress={() => {}} />
+                <Text style={[typography.caption, styles.sheetNote]}>
+                  Rewarded videos will come later. For now, boosts cost tokens after the free try.
+                </Text>
+              </View>
+            </Sheet>
+          );
+        })()
+      ) : null}
+
+      {sheet === 'hint' && hintReveal ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Hint"
+          subtitle="A word you can build from your rack"
+          footer={<Button label="Close" variant="secondary" onPress={closeSheet} />}
+        >
+          <View style={styles.glossTokens}>
+            {hintReveal.units.map((unit, index) => (
+              <Tile key={`${unit}-${index}`} unit={unit} points={TILESET.points[unit] ?? 0} size={40} />
+            ))}
+          </View>
+          <Text style={styles.glossWord}>{hintReveal.word}</Text>
+          <Text style={[typography.body, styles.glossText]}>
+            {hintReveal.definitionEnglish ?? 'No English meaning in this draft word list yet.'}
+          </Text>
+          <Text style={[typography.caption, styles.sheetNote]}>{hintReveal.where}</Text>
+          <View style={styles.boostOfferActions}>
+            <Button
+              label="Show where · 1 token"
+              variant="secondary"
+              disabled={(wallet?.tokens ?? 0) < 1 || boostRemaining(game, player.id, 'SHOW_WHERE') <= 0}
+              onPress={() => void handleShowWhere()}
+            />
+            <Button
+              label="Add to vocabulary"
+              variant="secondary"
+              onPress={() => {
+                void addVocabularyWord(hintReveal.word)
+                  .then(() => setNotice({ message: `${hintReveal.word} added to vocabulary.`, kind: 'success' }))
+                  .catch(() => setNotice({ message: 'Could not add the word.', kind: 'error' }));
+              }}
+            />
+            <Button
+              label="Open word detail"
+              variant="secondary"
+              onPress={() => {
+                const word = hintReveal.word;
+                closeSheet();
+                router.push(`/word/${encodeURIComponent(word)}`);
+              }}
+            />
+          </View>
+        </Sheet>
+      ) : null}
+
+      {sheet === 'spy' && game.spyReveal && game.spyReveal.turnNumber === game.turnNumber ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Word Spy"
+          subtitle={`Tiles from ${
+            game.players.find((item) => item.id === game.spyReveal?.targetPlayerId)?.name ?? 'the opponent'
+          }'s rack`}
+          footer={<Button label="Close" variant="secondary" onPress={closeSheet} />}
+        >
+          <View style={styles.glossTokens}>
+            {game.spyReveal.tiles.map((tile) => (
+              <Tile
+                key={tile.id}
+                unit={tile.isBlank ? null : tile.token}
+                points={tile.isBlank || !tile.token ? 0 : (TILESET.points[tile.token] ?? 0)}
+                blank={tile.isBlank}
+                size={44}
+              />
+            ))}
+          </View>
+          <Text style={[typography.body, styles.sheetText]}>
+            These tiles stay visible above the board until your turn ends.
+          </Text>
+          <Text style={[typography.caption, styles.sheetNote]}>
+            Picked at random from the opponent rack. The other tiles stay hidden.
+          </Text>
+        </Sheet>
+      ) : null}
+
+      {sheet === 'swapPick' ? (
+        <Sheet
+          onClose={closeSheet}
+          title="Swap a Tile"
+          subtitle={`Bag: ${bagCount} ${bagCount === 1 ? 'tile' : 'tiles'} · Pick 1 tile to swap`}
+          footer={<Button label="Cancel" variant="ghost" onPress={closeSheet} />}
+        >
+          <View style={styles.exchangeGrid}>
+            {rackTiles.map((tile) => {
+              const points = tile.isBlank ? 0 : tile.token ? TILESET.points[tile.token] : 0;
+              return (
+                <Pressable
+                  key={tile.id}
+                  onPress={() => void confirmSwap(tile.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={tile.isBlank ? 'Swap blank tile' : `Swap ${tile.token} tile`}
+                  style={[styles.exchangeSlot, swapTileId === tile.id && styles.exchangeSlotActive]}
+                >
+                  <Tile unit={tile.isBlank ? null : tile.token} points={points} blank={tile.isBlank} size={52} />
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={[typography.caption, styles.sheetNote]}>
+            The tile goes back into the bag and you draw a new tile.{' '}
+            {swapFree && freeTrialFor('SWAP_TILE') ? 'Uses your free try.' : 'Costs 1 token.'} Your turn does not
+            end.
+          </Text>
+        </Sheet>
+      ) : null}
+
+      {sheet === 'quick' && quickMove ? (
+        <Sheet
+          onClose={declineQuickWord}
+          title="Quick Word"
+          subtitle="A word you can play from your rack"
+          footer={<Button label="Don't play" variant="ghost" onPress={declineQuickWord} />}
+        >
+          <View style={styles.glossTokens}>
+            {(tokeniseWord(quickMove.mainWord) ?? [quickMove.mainWord]).map((unit, index) => (
+              <Tile key={`${unit}-${index}`} unit={unit} points={TILESET.points[unit] ?? 0} size={40} />
+            ))}
+          </View>
+          <Text style={styles.glossWord}>{quickMove.mainWord}</Text>
+          <Text style={[typography.body, styles.glossText]}>
+            {getGloss(quickMove.mainWord)?.definitionEnglish ?? 'No English meaning in this draft word list yet.'}
+          </Text>
+          <Text style={[typography.caption, styles.sheetNote]}>
+            The green outline on the board shows where it fits. It scores {quickMove.score}{' '}
+            {quickMove.score === 1 ? 'point' : 'points'}.
+            {quickFree && freeTrialFor('QUICK_WORD')
+              ? ' Play it to use your free try.'
+              : ' Play it to spend 1 token.'}{' '}
+            If you do not play it, nothing is used.
+          </Text>
+          <View style={styles.boostOfferActions}>
+            <Button
+              label={quickFree && freeTrialFor('QUICK_WORD') ? 'Play it · Free try' : 'Play it · 1 token'}
+              size="lg"
+              onPress={() => void confirmQuickWord()}
+            />
+          </View>
         </Sheet>
       ) : null}
 
@@ -2675,5 +3350,129 @@ const styles = StyleSheet.create({
   },
   glossText: {
     marginTop: spacing.xs,
+  },
+  turnZone: {
+    minHeight: 46,
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.xs,
+    justifyContent: 'center',
+  },
+  opponentRack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radii.pill,
+    borderWidth: 2,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    minHeight: 42,
+  },
+  opponentLabel: {
+    fontFamily: fonts.body,
+    color: colors.zambezi,
+    fontSize: 12,
+    lineHeight: 16,
+    flexShrink: 1,
+  },
+  tileBacks: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  tileBack: {
+    width: 17,
+    height: 24,
+    borderRadius: 5,
+    backgroundColor: colors.zambezi,
+    borderWidth: 1.5,
+    borderColor: colors.inversePrimary,
+  },
+  boostZone: {
+    gap: 2,
+  },
+  spyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    justifyContent: 'center',
+  },
+  spyLabel: {
+    fontFamily: fonts.body,
+    color: colors.zambezi,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  boostRow: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  boostButton: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: radii.card,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderBottomWidth: 3,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  boostButtonFree: {
+    backgroundColor: colors.marigoldSoft,
+    borderColor: colors.marigold,
+  },
+  boostButtonEmpty: {
+    opacity: 0.5,
+  },
+  boostButtonLabel: {
+    fontFamily: fonts.body,
+    color: colors.ink,
+    fontSize: 12,
+    lineHeight: 15,
+  },
+  boostButtonMeta: {
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 10,
+    lineHeight: 13,
+  },
+  boostOffRow: {
+    minHeight: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boostOffText: {
+    fontFamily: fonts.body,
+    color: colors.inkSoft,
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+  },
+  boostCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 24,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  boostCardTitle: {
+    fontFamily: fonts.display,
+    color: colors.zambezi,
+    fontSize: 22,
+    lineHeight: 26,
+    marginBottom: spacing.xs,
+  },
+  boostCardText: {
+    color: colors.inkSoft,
+  },
+  boostOfferActions: {
+    gap: spacing.sm + 2,
+  },
+  exchangeSlotActive: {
+    borderColor: colors.zambezi,
   },
 });

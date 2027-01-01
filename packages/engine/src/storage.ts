@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS games (
   tile_set_version TEXT NOT NULL,
   players_json TEXT NOT NULL,
   endgame_json TEXT,
+  boosts_json TEXT,
+  spy_json TEXT,
   finished_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS placed_tiles (
@@ -66,6 +68,14 @@ const schemaReady = new WeakSet<DatabaseSync>();
 export function ensureSchema(db: DatabaseSync): void {
   if (schemaReady.has(db)) return;
   db.exec(SCHEMA_SQL);
+  // Add boost columns to databases made before boosts existed.
+  const columns = db.prepare('PRAGMA table_info(games)').all() as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === 'boosts_json')) {
+    db.exec('ALTER TABLE games ADD COLUMN boosts_json TEXT');
+  }
+  if (!columns.some((column) => column.name === 'spy_json')) {
+    db.exec('ALTER TABLE games ADD COLUMN spy_json TEXT');
+  }
   schemaReady.add(db);
 }
 
@@ -127,8 +137,8 @@ export function saveGame(db: DatabaseSync, state: GameState, opts: SaveGameOptio
       `INSERT INTO games (
         game_id, seed, rng_state, status, current_player_index, turn_number,
         consecutive_scoreless_turns, lexicon_version, tile_set_version,
-        players_json, endgame_json, finished_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        players_json, endgame_json, boosts_json, spy_json, finished_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       state.gameId,
       state.seed,
@@ -141,6 +151,8 @@ export function saveGame(db: DatabaseSync, state: GameState, opts: SaveGameOptio
       state.tileSetVersion,
       JSON.stringify(state.players),
       state.endgame === null ? null : JSON.stringify(state.endgame),
+      JSON.stringify(state.boostsUsed ?? []),
+      state.spyReveal ? JSON.stringify(state.spyReveal) : null,
       finishedAt,
     );
 
@@ -278,6 +290,8 @@ export function loadGame(db: DatabaseSync, gameId: string): GameState | null {
     tileSetVersion: String(header.tile_set_version),
     moveLog,
     endgame: header.endgame_json == null ? null : (JSON.parse(String(header.endgame_json)) as GameState['endgame']),
+    boostsUsed: header.boosts_json == null ? [] : (JSON.parse(String(header.boosts_json)) as GameState['boostsUsed']),
+    spyReveal: header.spy_json == null ? null : (JSON.parse(String(header.spy_json)) as GameState['spyReveal']),
   };
 }
 

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Icon, Sheet } from '@/components/ui';
 import { OverlayBackground } from '@/components/OverlayBackground';
+import { useWallet } from '@/lib/wallet';
 import { colors, fonts, radii, shadows, spacing, type as typography } from '@/theme/theme';
 
 function BoostRow({
@@ -47,43 +48,50 @@ function BoostRow({
   );
 }
 
-/** S-17 Boost Tray shell. The four boosts and wallet arrive in Phase 10. */
+/** S-17 Boosts: the four boosts and the local token balance. Use boosts in a practice game. */
 export default function BoostsScreen() {
   const router = useRouter();
+  const wallet = useWallet();
+  const tokens = wallet?.tokens ?? 0;
   return (
     <OverlayBackground>
       <Sheet
         onClose={() => router.back()}
         title="Boosts"
         subtitle="Hints and extras, equal for every player"
-        footer={<Text style={styles.note}>Boost actions and wallet arrive in Phase 10.</Text>}
+        footer={
+          <Text style={styles.note}>
+            Tap the boost buttons above the board on your turn in a practice game. Boosts are off in online games.
+            Your first try of each boost is free. After that, each use costs 1 token.
+          </Text>
+        }
       >
         <View style={styles.balanceRow}>
           <View style={styles.balancePill}>
             <Icon name="star" size={18} color={colors.marigoldDeep} filled />
-            <Text style={styles.balanceText}>3 tokens</Text>
+            <Text style={styles.balanceText}>{wallet ? tokens : '…'} {tokens === 1 ? 'token' : 'tokens'}</Text>
           </View>
-          <Text style={styles.freeHint}>1 free Hint per game</Text>
+          <Text style={styles.freeHint}>1 free try of each boost</Text>
         </View>
         <BoostRow
           icon={<Text style={styles.hintGlyph}>?</Text>}
           iconBackground={colors.zambeziSoft}
           label="Hint"
           detail="Reveal a suggested word and its gloss"
-          pill="Free"
-          pillBackground={colors.marigold}
-          pillColor={colors.onMarigold}
-          onPress={() => router.push('/boost-offer')}
+          pill="1 token"
+          pillBackground={colors.zambeziSoft}
+          pillColor={colors.zambeziDeep}
+          onPress={() => router.push('/wallet')}
         />
         <BoostRow
           icon={<Icon name="star" size={22} color={colors.marigoldDeep} filled />}
           iconBackground={colors.marigoldSoft}
           label="Quick Word"
-          detail="Play a strong word for you"
+          detail="Highlight a word you can play. You decide"
           pill="1 token"
           pillBackground={colors.zambeziSoft}
           pillColor={colors.zambeziDeep}
-          onPress={() => router.push('/boost-offer')}
+          onPress={() => router.push('/wallet')}
         />
         <BoostRow
           icon={<Icon name="visibility" size={22} color={colors.matobo} />}
@@ -93,7 +101,7 @@ export default function BoostsScreen() {
           pill="1 token"
           pillBackground={colors.zambeziSoft}
           pillColor={colors.zambeziDeep}
-          onPress={() => router.push('/boost-offer')}
+          onPress={() => router.push('/wallet')}
         />
         <BoostRow
           icon={<Icon name="swap_horiz" size={22} color={colors.terracottaDeep} />}
@@ -103,7 +111,7 @@ export default function BoostsScreen() {
           pill="1 token"
           pillBackground={colors.zambeziSoft}
           pillColor={colors.zambeziDeep}
-          onPress={() => router.push('/boost-offer')}
+          onPress={() => router.push('/wallet')}
           last
         />
       </Sheet>

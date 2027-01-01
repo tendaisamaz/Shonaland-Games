@@ -10,6 +10,8 @@ export interface SavedGame {
   savedAt: number;
   difficulty?: BotDifficulty;
   mode?: GameMode;
+  /** True when the boosts choice was saved by the current app. Old saves default to bot On. */
+  boostsSet?: boolean;
 }
 
 export interface SaveGameOptions {
@@ -54,9 +56,12 @@ function parseSaved(raw: string | null): SavedGame | null {
     if (!mode) return null;
     if (mode === 'bot' && !hasBot) return null;
     if (state.players.filter((player) => !player.isBot).length > 1) return null;
+    const boostsSet = parsed.boostsSet === true;
     return {
       state,
-      boosts: parsed.boosts === true,
+      // Old bot saves had boosts off by mistake. Bot games now default to On.
+      boosts: boostsSet ? parsed.boosts === true : mode === 'bot',
+      boostsSet,
       savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now(),
       difficulty: parseDifficulty(parsed.difficulty) ?? (hasBot ? 'medium' : undefined),
       mode,
@@ -79,6 +84,7 @@ export function saveActiveGame(state: GameState, boosts: boolean, options: SaveG
   const payload: SavedGame = {
     state,
     boosts,
+    boostsSet: true,
     savedAt: Date.now(),
     difficulty: options.difficulty,
     mode: options.mode,
@@ -98,6 +104,7 @@ export function saveLastResult(state: GameState, boosts: boolean, options: SaveG
   const payload: SavedGame = {
     state,
     boosts,
+    boostsSet: true,
     savedAt: Date.now(),
     difficulty: options.difficulty,
     mode: options.mode,

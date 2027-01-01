@@ -6,6 +6,7 @@ import { validatePlacement, type LexiconLookup } from '../../core/src/validate.t
 import type { ExtractedWord } from '../../core/src/words.ts';
 import type { PlacedTile, Tile, TileSet } from '../../core/src/tileset.ts';
 import { drawFromBag, fillRack, shuffleWithRng } from './bag.ts';
+import { BOOST_TYPES, boostRemaining, getBoostUses, pickSpyTiles, type BoostType } from './boosts.ts';
 import { applyEndgame } from './endgame.ts';
 import {
   cloneGameState,
@@ -38,6 +39,8 @@ function currentPlayer(state: GameState): Player {
 function advanceTurn(state: GameState): void {
   state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length;
   state.turnNumber += 1;
+  // Word Spy reveals last until the end of the turn that used them.
+  state.spyReveal = null;
 }
 
 function finishIfNeeded(state: GameState, tileSet: TileSet, rackOut: boolean): void {
@@ -213,8 +216,62 @@ export function applyAction(state: GameState, action: GameAction, ctx: EngineCon
       return { ok: true, state: next, move };
     }
 
-    case 'USE_BOOST':
-      return fail(state, 'NOT_IMPLEMENTED');
+    case 'USE_BOOST': {
+      const boost = action.boost;
+      if (!BOOST_TYPES.includes(boost)) return fail(state, 'BOOST_UNKNOWN');
+      if (state.pending.length > 0) return fail(state, 'TILES_PLACED');
+      const before = currentPlayer(state);
+      if (boostRemaining(state, before.id, boost) <= 0) return fail(state, 'BOOST_CAP_REACHED');
+      if (boost === 'SWAP_TILE') {
+        if (!action.tileId) return fail(state, 'TILE_NOT_IN_RACK');
+        if (state.bag.length < 1) return fail(state, 'BAG_EMPTY');
+        if (!before.rack.some((tile) => tile.id === action.tileId)) return fail(state, 'TILE_NOT_IN_RACK');
+      }
+      if (boost === 'WORD_SPY') {
+        const opponent = state.players.find((item) => item.id !== before.id);
+        if (!opponent || opponent.rack.length === 0) return fail(state, 'NO_OPPONENT_RACK');
+      }
+
+      const next = cloneGameState(state);
+      const player = currentPlayer(next);
+      next.boostsUsed = [...getBoostUses(next), { boost: boost as BoostType, playerId: player.id, turnNumber: next.turnNumber }];
+      let tileIds: string[] | undefined;
+
+      if (boost === 'SWAP_TILE') {
+        const index = player.rack.findIndex((tile) => tile.id === action.tileId);
+        const returned = player.rack[index];
+        // Draw from the bag first, so the returned tile cannot come straight back.
+        const drawn = drawFromBag(next.bag, 1);
+        const shuffled = shuffleWithRng([...drawn.bag, returned], next.rngState);
+        next.rngState = shuffled.rngState;
+        next.bag = shuffled.items;
+        const replacement = drawn.drawn[0];
+        if (!replacement) return fail(state, 'BAG_EMPTY');
+        player.rack = player.rack.map((tile, i) => (i === index ? replacement : tile));
+        tileIds = [returned.id, replacement.id];
+      } else if (boost === 'WORD_SPY') {
+        const opponent = next.players.find((item) => item.id !== player.id)!;
+        const salt = getBoostUses(state).filter((use) => use.playerId === player.id && use.boost === 'WORD_SPY').length;
+        const tiles = pickSpyTiles(next.seed, next.turnNumber, opponent.rack, salt);
+        next.spyReveal = {
+          playerId: player.id,
+          targetPlayerId: opponent.id,
+          turnNumber: next.turnNumber,
+          tiles,
+        };
+        tileIds = tiles.map((tile) => tile.id);
+      }
+
+      const move: Move = {
+        type: 'BOOST',
+        playerId: player.id,
+        turnNumber: next.turnNumber,
+        boost: boost as BoostType,
+        ...(tileIds ? { tileIds } : {}),
+      };
+      next.moveLog.push(move);
+      return { ok: true, state: next, move };
+    }
 
     default:
       return fail(state, 'UNKNOWN_ACTION');

@@ -34,6 +34,28 @@ function CountUp({ value, style }: { value: number; style?: TextStyle }) {
   return <Text style={style}>{display}</Text>;
 }
 
+const BOOST_SUMMARY_LABELS: Record<string, string> = {
+  HINT: 'Hint',
+  SHOW_WHERE: 'Show where',
+  QUICK_WORD: 'Quick Word',
+  WORD_SPY: 'Word Spy',
+  SWAP_TILE: 'Swap a Tile',
+};
+
+/** Short end-of-game list of boosts used by one player, for example "1 Hint, 1 Swap a Tile". */
+function boostsSummaryFor(state: SavedGame['state'], playerId: string): string | null {
+  const uses = Array.isArray(state.boostsUsed) ? state.boostsUsed : [];
+  const counts = new Map<string, number>();
+  for (const use of uses) {
+    if (use.playerId !== playerId) continue;
+    counts.set(use.boost, (counts.get(use.boost) ?? 0) + 1);
+  }
+  if (counts.size === 0) return null;
+  return Array.from(counts.entries())
+    .map(([boost, count]) => `${count} ${BOOST_SUMMARY_LABELS[boost] ?? boost}`)
+    .join(', ');
+}
+
 /** S-21 Results: final scores and words from the local game that just ended. */
 export default function ResultsScreen() {
   const router = useRouter();
@@ -164,7 +186,7 @@ export default function ResultsScreen() {
         },
         TILESET,
       );
-      await saveActiveGame(state, false, {
+      await saveActiveGame(state, saved.boosts, {
         difficulty: saved.difficulty ?? 'medium',
         mode: 'bot',
       });
@@ -223,6 +245,9 @@ export default function ResultsScreen() {
               <View style={styles.scoreText}>
                 <Text style={styles.playerName}>{entry.name}</Text>
                 <Text style={typography.caption}>{detail}</Text>
+                {boostsSummaryFor(state, entry.playerId) ? (
+                  <Text style={typography.caption}>Boosts: {boostsSummaryFor(state, entry.playerId)}</Text>
+                ) : null}
               </View>
               <CountUp value={entry.finalScore} style={styles.finalScore} />
             </View>
