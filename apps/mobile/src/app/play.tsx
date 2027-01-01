@@ -69,7 +69,7 @@ export default function PlayScreen() {
   const [opening, setOpening] = useState(false);
   const [query, setQuery] = useState('');
 
-  type ModeHref = '/setup' | '/setup?mode=bot' | '/online-setup' | '/join';
+  type ModeHref = '/setup?mode=bot' | '/online-setup' | '/join';
   const openMode = async (href: ModeHref) => {
     if (opening) return;
     setOpening(true);
@@ -105,20 +105,6 @@ export default function PlayScreen() {
       glyphColor: colors.white,
       tile: 'M',
       section: 'Play vs the Computer',
-      action: ['PLAY', 'NOW'] as [string, string],
-    },
-    {
-      key: 'pass',
-      title: 'Pass & Play',
-      detail: '2–4 players on one device.',
-      search: 'pass and play player local friends device multiplayer',
-      href: '/setup' as const,
-      glyph: undefined as string | undefined,
-      icon: 'person' as string | undefined,
-      tone: colors.terracotta,
-      glyphColor: colors.white,
-      tile: '2+',
-      section: 'Play vs Player',
       action: ['PLAY', 'NOW'] as [string, string],
     },
     {
@@ -162,17 +148,6 @@ export default function PlayScreen() {
     <AppScreen
       title="New Game"
       contentStyle={styles.content}
-      right={
-        <Pressable
-          onPress={() => void openMode('/setup')}
-          accessibilityRole="button"
-          accessibilityLabel="Open Player Selection"
-          hitSlop={8}
-          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
-        >
-          <Icon name="group" size={20} color={colors.onZambezi} />
-        </Pressable>
-      }
     >
       <View style={styles.searchWrap}>
         <View style={styles.searchField}>
@@ -195,15 +170,10 @@ export default function PlayScreen() {
           <Text style={styles.emptyText}>No game modes match your search.</Text>
         </View>
       ) : (
-        ['Play vs the Computer', 'Play vs Player', 'Play Online'].map((section) => {
+        ['Play vs the Computer', 'Play Online'].map((section) => {
           const rows = visible.filter((mode) => mode.section === section);
           if (rows.length === 0) return null;
-          const tone =
-            section === 'Play vs the Computer'
-              ? colors.zambezi
-              : section === 'Play vs Player'
-                ? colors.terracotta
-                : colors.matobo;
+          const tone = section === 'Play vs the Computer' ? colors.zambezi : colors.matobo;
           return (
             <View key={section} style={styles.section}>
               <SectionBand label={section} tone={tone} />
@@ -231,20 +201,6 @@ export default function PlayScreen() {
       <View style={styles.section}>
         <SectionBand label="Others" tone={colors.matobo} />
         <View style={styles.othersRow}>
-          <Pressable
-            onPress={() => void openMode('/setup')}
-            accessibilityRole="button"
-            accessibilityLabel="Multiplayer. Pick local players."
-            style={({ pressed }) => [styles.otherButton, shadows.card, pressed && styles.pressed]}
-          >
-            <View style={[styles.otherIcon, { backgroundColor: colors.matoboSoft }]}>
-              <Icon name="group" size={20} color={colors.matobo} filled />
-            </View>
-            <View style={styles.otherText}>
-              <Text style={styles.otherTitle}>Multiplayer</Text>
-              <Text style={styles.otherDetail}>Pick local players</Text>
-            </View>
-          </Pressable>
           <Pressable
             onPress={() => router.push('/stats')}
             accessibilityRole="button"

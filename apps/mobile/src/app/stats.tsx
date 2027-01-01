@@ -23,7 +23,7 @@ export default function StatsScreen() {
           setWordsLearned(vocabulary.length);
         })
         .catch(() => {
-          if (active) setStats({ gamesFinished: 0, firstPlayerWins: 0, bestPlay: 0, bestWord: '', wordsPlayed: 0 });
+          if (active) setStats({ gamesFinished: 0, bestPlay: 0, bestWord: '', wordsPlayed: 0 });
         });
       return () => {
         active = false;
@@ -32,19 +32,18 @@ export default function StatsScreen() {
   );
 
   const games = stats?.gamesFinished ?? 0;
-  const winRate = games > 0 ? `${Math.round(((stats?.firstPlayerWins ?? 0) / games) * 100)}%` : '—';
   const cards = [
-    { label: 'Games', value: String(games), detail: 'Finished local games', tone: colors.zambezi },
-    {
-      label: 'Win rate',
-      value: winRate,
-      detail: 'Player 1 wins in local Pass & Play',
-      tone: colors.terracotta,
-    },
+    { label: 'Games', value: String(games), detail: 'Finished practice games', tone: colors.zambezi },
     {
       label: 'Best play',
       value: stats && stats.bestPlay > 0 ? String(stats.bestPlay) : '—',
-      detail: stats?.bestWord ? `Word: ${stats.bestWord}` : 'One move score',
+      detail: 'One move score',
+      tone: colors.terracotta,
+    },
+    {
+      label: 'Best word',
+      value: stats?.bestWord ? stats.bestWord : '—',
+      detail: 'Highest scoring word',
       tone: colors.marigoldDeep,
     },
     { label: 'Words learned', value: String(wordsLearned), detail: 'In your vocabulary', tone: colors.matobo },
@@ -67,12 +66,6 @@ export default function StatsScreen() {
           <Text style={styles.rowLabel}>Words played in finished games</Text>
           <Text style={styles.rowValue}>{stats?.wordsPlayed ?? 0}</Text>
         </View>
-        <View style={styles.row}>
-          <Text style={styles.rowLabel}>Player 1 wins (Pass &amp; Play only)</Text>
-          <Text style={styles.rowValue}>
-            {stats?.firstPlayerWins ?? 0} of {games}
-          </Text>
-        </View>
       </Card>
 
       {stats && games === 0 ? (
@@ -84,8 +77,7 @@ export default function StatsScreen() {
         </View>
       ) : (
         <Text style={styles.noteText}>
-          Win rate tracks Player 1 in local Pass &amp; Play games only. Games against a bot count toward Games, Best
-          play and Words learned, but not the win rate. Online stats will arrive with online play.
+          Stats track practice games against Muku. Online game stats will arrive later.
         </Text>
       )}
     </AppScreen>

@@ -6,7 +6,7 @@ import { Card, Toast } from '@/components/ui';
 import { colors, fonts, spacing, type as typography } from '@/theme/theme';
 
 const EXAMPLES = [
-  "'zzz' isn't in our word list",
+  "'zzz' is an invalid word",
   'Tiles must be in one row or column',
   "There's a gap between your tiles",
   'The first word must cover the centre star',
@@ -26,7 +26,7 @@ export default function RejectionToastScreen() {
       footer={
         visible ? (
           <Toast
-            message="'zzz' isn't in our word list"
+            message="'zzz' is an invalid word"
             actionLabel="Suggest this word"
             onAction={() => router.push('/suggest?word=zzz')}
             onDismiss={() => setVisible(false)}

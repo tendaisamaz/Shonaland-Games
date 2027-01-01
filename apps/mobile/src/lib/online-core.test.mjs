@@ -142,7 +142,7 @@ assert.equal(log.length, 1);
 assert.equal(appendMove(log, moveFromServerMove({ turn_number: 2, type: 'pass' }, guestId)).length, 2);
 
 assert.equal(onlineErrorCopy('NETWORK'), 'You are offline. Your move is kept and will be sent when you are back online.');
-assert.equal(onlineErrorCopy('NOT_IN_LEXICON', 'zzz'), "'zzz' isn't in our word list");
+assert.equal(onlineErrorCopy('NOT_IN_LEXICON', 'zzz'), "'zzz' is an invalid word");
 assert.equal(onlineErrorCopy('NOT_YOUR_TURN'), 'Wait for the other player to move.');
 assert.equal(onlineErrorCopy('CODE_NOT_FOUND'), 'No game found with that code. Check the code and try again.');
 assert.equal(onlineErrorCopy('GAME_FULL'), 'This game is full.');

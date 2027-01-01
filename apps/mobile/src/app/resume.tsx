@@ -20,7 +20,7 @@ export default function ResumePromptScreen() {
         }
       >
         <Card style={styles.card}>
-          <Text style={styles.title}>Pass &amp; Play</Text>
+          <Text style={styles.title}>Practice vs Muku</Text>
           <Text style={styles.detail}>Turn 14 · 2 players · 2 hours ago</Text>
           <Text style={[typography.bodyMd, styles.text]}>
             Your provisional tiles are saved. Resume restores the board and rack exactly.

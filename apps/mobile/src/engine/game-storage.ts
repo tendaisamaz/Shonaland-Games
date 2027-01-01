@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { GameState } from '../../../../packages/engine/src/state.ts';
 import type { BotDifficulty } from '../../../../packages/engine/src/bot.ts';
 
-export type GameMode = 'pass' | 'bot' | 'online';
+export type GameMode = 'bot' | 'online';
 
 export interface SavedGame {
   state: GameState;
@@ -34,7 +34,7 @@ function parseDifficulty(value: unknown): BotDifficulty | undefined {
 }
 
 function parseMode(value: unknown): GameMode | undefined {
-  return value === 'pass' || value === 'bot' || value === 'online' ? value : undefined;
+  return value === 'bot' || value === 'online' ? value : undefined;
 }
 
 function parseSaved(raw: string | null): SavedGame | null {
@@ -48,12 +48,18 @@ function parseSaved(raw: string | null): SavedGame | null {
     if (!Array.isArray(state.board) || !Array.isArray(state.pending) || !Array.isArray(state.bag)) return null;
     if (typeof state.currentPlayerIndex !== 'number' || typeof state.turnNumber !== 'number') return null;
     if (state.status !== 'IN_PROGRESS' && state.status !== 'FINISHED') return null;
+    const hasBot = state.players.some((player) => player.isBot);
+    const mode = parseMode(parsed.mode) ?? (hasBot ? 'bot' : undefined);
+    // Old Pass & Play saves and any one-phone multiplayer game cannot be resumed.
+    if (!mode) return null;
+    if (mode === 'bot' && !hasBot) return null;
+    if (state.players.filter((player) => !player.isBot).length > 1) return null;
     return {
       state,
       boosts: parsed.boosts === true,
       savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now(),
-      difficulty: parseDifficulty(parsed.difficulty) ?? (state.players.some((player) => player.isBot) ? 'medium' : undefined),
-      mode: parseMode(parsed.mode) ?? (state.players.some((player) => player.isBot) ? 'bot' : 'pass'),
+      difficulty: parseDifficulty(parsed.difficulty) ?? (hasBot ? 'medium' : undefined),
+      mode,
     };
   } catch {
     return null;

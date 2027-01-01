@@ -23,6 +23,13 @@ export const colors = {
   onMatobo: '#FFFFFF',
   matoboSoft: '#E0E7FF',
 
+  // Word feedback
+  success: '#1E9E56',
+  successDeep: '#0E6B38',
+  successSoft: '#E3F6E8',
+  lastMove: '#FFE38A',
+  lastMoveBorder: '#D9A514',
+
   // Soapstone surfaces and ink
   page: '#FAF6F0',
   pageInk: '#1D2432',

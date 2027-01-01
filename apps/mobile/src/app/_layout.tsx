@@ -9,11 +9,9 @@ import { colors, layout } from '@/theme/theme';
 import { useAppFonts } from '@/theme/use-app-fonts';
 
 const MODAL_ROUTES = [
-  'handoff',
   'exchange',
   'pause',
   'blank-picker',
-  'post-play',
   'boosts',
   'boost-offer',
   'hint-spy',

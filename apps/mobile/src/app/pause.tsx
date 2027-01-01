@@ -12,7 +12,7 @@ export default function PauseScreen() {
       <Sheet
         onClose={() => router.back()}
         title="Paused"
-        subtitle="Pass & Play · Turn 3 · 2 players"
+        subtitle="Practice vs Muku · Turn 3"
         footer={<Text style={styles.note}>The playable turn loop arrives in Phase 6.</Text>}
       >
         <OptionButton icon="▶" label="Resume" onPress={() => router.back()} />

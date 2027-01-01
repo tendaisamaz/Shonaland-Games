@@ -12,6 +12,8 @@ export interface DraggableRackTileProps {
   testID?: string;
   accessibilityLabel?: string;
   dragEnabled: boolean;
+  /** Hide the tile in its slot while it is being dragged, so only the ghost shows. */
+  hidden?: boolean;
   /** Play the rack refill entrance animation for a newly drawn tile. */
   animateIn?: boolean;
   reduceMotion?: boolean;
@@ -73,7 +75,10 @@ export function DraggableRackTile(props: DraggableRackTileProps) {
   if (!props.dragEnabled) return tile;
 
   return (
-    <View style={{ width: props.size, height: props.size }} {...panResponder.panHandlers}>
+    <View
+      style={{ width: props.size, height: props.size, opacity: props.hidden ? 0 : 1 }}
+      {...panResponder.panHandlers}
+    >
       {tile}
     </View>
   );

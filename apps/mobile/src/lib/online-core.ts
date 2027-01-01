@@ -318,7 +318,7 @@ export function bagCountFromPayload(payload: OnlineGamePayload): number {
 function rejectionText(reason?: string, word?: string): string | null {
   switch (reason) {
     case 'NOT_IN_LEXICON':
-      return `'${word ?? ''}' isn't in our word list`;
+      return `'${word ?? ''}' is an invalid word`;
     case 'NOT_IN_LINE':
       return 'Tiles must be in one row or column';
     case 'GAP':

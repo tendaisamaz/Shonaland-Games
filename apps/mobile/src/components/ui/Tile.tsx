@@ -10,6 +10,10 @@ export interface TileProps {
   disabled?: boolean;
   dimmed?: boolean;
   invalid?: boolean;
+  /** Green outline while the word on the board is valid. */
+  valid?: boolean;
+  /** Yellow tile from the last submitted move. */
+  lastMove?: boolean;
   testID?: string;
   onPress?: () => void;
   onLongPress?: () => void;
@@ -30,6 +34,8 @@ export function Tile({
   disabled = false,
   dimmed = false,
   invalid = false,
+  valid = false,
+  lastMove = false,
   testID,
   onPress,
   onLongPress,
@@ -40,11 +46,11 @@ export function Tile({
   const glyph = label || '·';
   const length = label.length;
   const fontSize = Math.max(8, Math.round(size * (length <= 1 ? 0.58 : length === 2 ? 0.4 : length === 3 ? 0.3 : 0.25)));
-  const pointSize = Math.max(7, Math.round(size * 0.2));
+  const pointSize = Math.max(8, Math.round(size * 0.24));
   const radius = Math.max(4, Math.round(size * 0.17));
   const borderWidth = size >= 30 ? 2 : 1;
   const lip = Math.max(1, Math.round(size * 0.075));
-  const showPoints = points !== undefined && size >= 22;
+  const showPoints = points !== undefined && size >= 16;
 
   return (
     <Pressable
@@ -71,6 +77,8 @@ export function Tile({
         },
         selected && styles.selected,
         invalid && styles.invalid,
+        lastMove && styles.lastMove,
+        valid && styles.valid,
         pressed && styles.pressed,
         style,
       ]}
@@ -146,6 +154,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.terracottaSoft,
     borderColor: colors.terracotta,
     borderBottomColor: colors.terracottaDeep,
+  },
+  valid: {
+    borderWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: colors.success,
+    borderBottomColor: colors.successDeep,
+  },
+  lastMove: {
+    backgroundColor: colors.lastMove,
+    borderColor: colors.lastMoveBorder,
+    borderBottomColor: colors.lastMoveBorder,
   },
   pressed: {
     transform: [{ scale: 0.96 }],

@@ -87,7 +87,7 @@ export default function ResultsScreen() {
         <Card style={styles.emptyCard}>
           <Text style={styles.emptyTitle}>No finished game yet</Text>
           <Text style={styles.emptyText}>
-            Start a Pass &amp; Play game or practice with Muku and finish it to see final scores here.
+            Practice with Muku and finish a game to see final scores here.
           </Text>
         </Card>
         <View style={styles.actions}>
@@ -138,7 +138,7 @@ export default function ResultsScreen() {
       ? `vs Muku · ${BOT_DIFFICULTY_LABELS[saved.difficulty ?? 'medium']}`
       : saved.mode === 'online'
         ? 'Online game'
-        : 'Pass & Play';
+        : 'Practice';
   const shareText = [
     `Shona Word Wars — ${winnerTitle}`,
     breakdown.map((entry) => `${entry.name} ${entry.finalScore}`).join(' · '),
@@ -146,7 +146,7 @@ export default function ResultsScreen() {
   ].join('\n');
 
   const handleRematch = async () => {
-    if (rematching) return;
+    if (rematching || saved.mode !== 'bot') return;
     setRematching(true);
     setShareNote(null);
     try {
@@ -165,8 +165,8 @@ export default function ResultsScreen() {
         TILESET,
       );
       await saveActiveGame(state, false, {
-        difficulty: saved.mode === 'bot' ? (saved.difficulty ?? 'medium') : undefined,
-        mode: saved.mode ?? (state.players.some((player) => player.isBot) ? 'bot' : 'pass'),
+        difficulty: saved.difficulty ?? 'medium',
+        mode: 'bot',
       });
       if (state.players.some((player) => player.isBot)) preloadBotTrie();
       router.replace('/game');
@@ -262,9 +262,9 @@ export default function ResultsScreen() {
 
       <View style={styles.actions}>
         <Button label="Share result" variant="secondary" onPress={() => void handleShare()} />
-        {saved.mode === 'online' ? null : (
+        {saved.mode === 'bot' ? (
           <Button label="Play Again" disabled={rematching} onPress={() => void handleRematch()} />
-        )}
+        ) : null}
         <Button label="Home" variant={saved.mode === 'online' ? 'primary' : 'secondary'} onPress={() => router.replace('/home')} />
       </View>
       <AddEmailSheet

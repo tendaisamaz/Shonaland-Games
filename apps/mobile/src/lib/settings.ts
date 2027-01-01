@@ -4,17 +4,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export interface AppSettings {
   soundEffects: boolean;
   haptics: boolean;
-  quickPass: boolean;
-  scorePreview: boolean;
-  autoZoom: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   soundEffects: true,
   haptics: true,
-  quickPass: false,
-  scorePreview: false,
-  autoZoom: true,
 };
 
 const SETTINGS_KEY = 'shona-word-wars.settings.v1';
@@ -39,9 +33,6 @@ export async function loadSettings(): Promise<AppSettings> {
             cached = {
               soundEffects: parsed.soundEffects !== false,
               haptics: parsed.haptics !== false,
-              quickPass: parsed.quickPass === true,
-              scorePreview: parsed.scorePreview === true,
-              autoZoom: parsed.autoZoom !== false,
             };
           } catch {
             cached = { ...DEFAULT_SETTINGS };

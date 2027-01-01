@@ -108,24 +108,6 @@ export default function SettingsScreen() {
           value={settings.haptics}
           onValueChange={(value) => void updateSettings({ haptics: value })}
         />
-        <SwitchRow
-          title="Quick pass mode"
-          detail="Skip the handoff screen and continue after the post-play card"
-          value={settings.quickPass}
-          onValueChange={(value) => void updateSettings({ quickPass: value })}
-        />
-        <SwitchRow
-          title="Score preview"
-          detail="Show points for the current placement before you submit. Off by default."
-          value={settings.scorePreview}
-          onValueChange={(value) => void updateSettings({ scorePreview: value })}
-        />
-        <SwitchRow
-          title="Auto zoom"
-          detail="Zoom the board when you place a tile. When off, double-tap the board to zoom. On by default."
-          value={settings.autoZoom}
-          onValueChange={(value) => void updateSettings({ autoZoom: value })}
-        />
       </Card>
 
       <LexiconUpdateCard />

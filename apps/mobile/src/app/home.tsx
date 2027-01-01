@@ -172,7 +172,7 @@ export default function HomeScreen() {
   const currentPlayer = savedGame ? savedGame.state.players[savedGame.state.currentPlayerIndex] : null;
   const isYourTurn = canResume && Boolean(currentPlayer && !currentPlayer.isBot);
   const isNotYourTurn = canResume && Boolean(currentPlayer && currentPlayer.isBot);
-  const savedModeLabel = savedGame?.mode === 'bot' ? 'vs Muku' : 'Pass & Play';
+  const savedModeLabel = 'vs Muku';
   const savedTitle = savedGame?.state.players.map((player) => player.name).join(' vs ') ?? '';
   const onlineSections = splitOnlineGames(onlineGames);
   const openOnlineGame = (game: OnlineGameSummary) => {
@@ -252,7 +252,7 @@ export default function HomeScreen() {
             onPress={() => router.push('/play')}
             style={styles.newGameButton}
           />
-          <Text style={styles.playHint}>Pass &amp; Play or practice against Muku · Free</Text>
+          <Text style={styles.playHint}>Practice against Muku or play online · Free</Text>
         </View>
 
         {!tourSeen && !tourDismissed ? (
@@ -331,7 +331,7 @@ export default function HomeScreen() {
               tone={colors.zambeziSoft}
               glyphLight
               title="No games where it is your turn"
-              detail="Start a local match against Muku or a friend."
+              detail="Start a practice match against Muku or play online with a friend."
               action={['New', 'Game']}
               onPress={() => router.push('/play')}
             />
@@ -379,7 +379,7 @@ export default function HomeScreen() {
               tone={colors.zambeziSoft}
               glyphLight
               title="No games waiting"
-              detail="Turns for Muku or other players show here."
+              detail="Turns for Muku or online games show here."
             />
           ) : null}
         </View>

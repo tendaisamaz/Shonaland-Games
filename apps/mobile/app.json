@@ -27,6 +27,11 @@
       "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
+    "extra": {
+      "eas": {
+        "projectId": "03b5cc30-5656-4374-9479-d10d17e7159f"
+      }
+    },
     "plugins": [
       "expo-router",
       "expo-dev-client",

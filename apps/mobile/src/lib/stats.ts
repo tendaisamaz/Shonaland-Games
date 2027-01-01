@@ -3,8 +3,6 @@ import type { GameState } from '../../../../packages/engine/src/state.ts';
 
 export interface AppStats {
   gamesFinished: number;
-  /** Games where the first player (Player 1) won. */
-  firstPlayerWins: number;
   bestPlay: number;
   bestWord: string;
   wordsPlayed: number;
@@ -12,7 +10,6 @@ export interface AppStats {
 
 export const DEFAULT_STATS: AppStats = {
   gamesFinished: 0,
-  firstPlayerWins: 0,
   bestPlay: 0,
   bestWord: '',
   wordsPlayed: 0,
@@ -29,7 +26,6 @@ async function readRaw(): Promise<AppStats> {
     const parsed = JSON.parse(raw) as Partial<AppStats>;
     return {
       gamesFinished: parsed.gamesFinished ?? 0,
-      firstPlayerWins: parsed.firstPlayerWins ?? 0,
       bestPlay: parsed.bestPlay ?? 0,
       bestWord: parsed.bestWord ?? '',
       wordsPlayed: parsed.wordsPlayed ?? 0,
@@ -44,16 +40,10 @@ export async function loadStats(): Promise<AppStats> {
   return readRaw();
 }
 
-export function recordFinishedGame(state: GameState, options: { mode?: 'pass' | 'bot' | 'online' } = {}): Promise<void> {
+export function recordFinishedGame(state: GameState, _options: { mode?: 'bot' | 'online' } = {}): Promise<void> {
   const next = queue.catch(() => undefined).then(async () => {
     const stats = await readRaw();
     stats.gamesFinished += 1;
-    const firstPlayer = state.players[0];
-    const isPassAndPlay =
-      options.mode !== 'bot' && options.mode !== 'online' && !state.players.some((player) => player.isBot);
-    if (isPassAndPlay && firstPlayer && state.endgame?.winnerIds.includes(firstPlayer.id)) {
-      stats.firstPlayerWins += 1;
-    }
     for (const move of state.moveLog) {
       if (move.type !== 'PLAY') continue;
       stats.wordsPlayed += move.words.length;
